@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Testes — bpmn-graph no browser</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; }
+  .ok { color: #1a7f37; } .fail { color: #cf222e; white-space: pre-wrap; }
+  #summary { font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>bpmn-graph — testes no browser</h1>
+<p>Abrir por <code>python3 -m http.server</code> na raiz do projeto: <code>http://localhost:8000/tests/graph.html</code>.</p>
+<p id="summary">a correr…</p>
+<ol id="out"></ol>
+
+<script src="../vendor/smol-toml/smol-toml.js"></script>
+<script src="../app/js/util.js"></script>
+<script src="../app/js/model.js"></script>
+<script src="../app/js/toml-io.js"></script>
+<script src="../app/js/bpmn-graph.js"></script>
+<script src="../app/js/engine.js"></script>
+<script>
+(async function () {
+  var out = document.getElementById('out'), pass = 0, fail = 0;
+  function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function t(name, fn) {
+    var li = document.createElement('li');
+    try { fn(); li.className = 'ok'; li.textContent = '✔ ' + name; pass++; }
+    catch (e) { li.className = 'fail'; li.textContent = '✘ ' + name + '\n   ' + e.message; fail++; }
+    out.appendChild(li);
+  }
+  function assert(c, msg) { if (!c) throw new Error(msg || 'falhou'); }
+  function assertEq(a, b, msg) { if (!eq(a, b)) throw new Error((msg || '') + '\n   obtido:   ' + JSON.stringify(a) + '\n   esperado: ' + JSON.stringify(b)); }
+
+  var G = WF.bpmnGraph, E = WF.engine, io = WF.tomlIo;
+  var get = function (p) { return fetch(p).then(function (r) { if (!r.ok) throw new Error(p + ': ' + r.status); return r.text(); }); };
+  var files;
+  try {
+    files = await Promise.all([
+      get('../exemplo/workflows/admissao.bpmn'),
+      get('../exemplo/workflows/admissao.toml'),
+      get('../exemplo/instances/admissao/2026-12-01-joao-silva.toml'),
+      get('../exemplo/instances/admissao/2026-12-02-maria-costa.toml')
+    ]);
+  } catch (e) {
+    document.getElementById('summary').textContent = 'Não foi possível ler os ficheiros de exemplo (' + e.message + '). Abrir por http.';
+    return;
+  }
+  var g = G.fromXml(files[0]), wf = io.parseWorkflow(files[1]);
+  var joao = io.parseInstance(files[2]), maria = io.parseInstance(files[3]);
+
+  t('exemplo: nós e tipos', function () {
+    var kinds = {};
+    Object.keys(g.nodes).forEach(function (id) { kinds[id] = g.nodes[id].kind; });
+    assertEq(kinds, {
+      Start_1: 'start', Activity_Docs: 'activity', Gateway_Valid: 'xor', Gateway_Fork: 'and',
+      Activity_Conta: 'activity', Activity_Equip: 'activity', Gateway_Join: 'and',
+      Activity_Acolh: 'activity', End_1: 'end'
+    });
+    assertEq(g.warnings, [], 'sem avisos');
+  });
+
+  t('exemplo: fluxos, nomes e ligações', function () {
+    assertEq(Object.keys(g.flows).length, 10);
+    assertEq(g.flows.Flow_Nao, { id: 'Flow_Nao', source: 'Gateway_Valid', target: 'Activity_Docs', name: 'Não' });
+    assertEq(g.nodes.Gateway_Valid.outgoing, ['Flow_Sim', 'Flow_Nao']);
+    assertEq(g.nodes.Activity_Docs.incoming, ['Flow_Start', 'Flow_Nao']);
+    assertEq(g.nodes.Gateway_Join.incoming, ['Flow_ContaJoin', 'Flow_EquipJoin']);
+    assertEq(g.nodes.Activity_Docs.name, 'Recolher documentos');
+  });
+
+  t('exemplo: Data Object ligado à atividade', function () {
+    assertEq(g.nodes.Activity_Docs.dataInputs, [{ id: 'DataObjectReference_Form', name: 'Formulário de admissão' }]);
+    assertEq(g.nodes.Activity_Conta.dataInputs, []);
+  });
+
+  t('exemplo: derivação da instância João Silva', function () {
+    var d = E.derive(g, wf, joao);
+    var s = {};
+    Object.keys(d.nodes).forEach(function (id) { s[id] = d.nodes[id].status; });
+    assertEq(s, {
+      Start_1: 'done', Activity_Docs: 'done', Gateway_Valid: 'done', Gateway_Fork: 'done',
+      Activity_Conta: 'active', Activity_Equip: 'active', Gateway_Join: 'pending',
+      Activity_Acolh: 'pending', End_1: 'pending'
+    });
+    assertEq(d.status, 'active');
+    assertEq(d.orphans, []);
+    assertEq(d.nodes.Activity_Conta.ruleOk, true);
+    assertEq(d.nodes.Activity_Docs.ruleText, 'Pelo menos 2 — 2/3 marcadas');
+    assertEq(d.nodes.Activity_Docs.inputs[2].label, 'Formulário de admissão');
+  });
+
+  t('exemplo: derivação da instância Maria Costa', function () {
+    var d = E.derive(g, wf, maria);
+    assertEq(d.nodes.Activity_Docs.status, 'active');
+    assertEq([d.nodes.Activity_Docs.checked, d.nodes.Activity_Docs.total, d.nodes.Activity_Docs.ruleOk], [1, 3, false]);
+    assertEq(d.summary, { activities: 4, done: 0, active: ['Activity_Docs'] });
+  });
+
+  var NS = 'xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"';
+  function wrap(body) { return '<bpmn:definitions ' + NS + ' id="D"><bpmn:process id="P">' + body + '</bpmn:process></bpmn:definitions>'; }
+
+  t('sub-processo: interior ignorado com aviso', function () {
+    var x = G.fromXml(wrap(
+      '<bpmn:startEvent id="S"/><bpmn:subProcess id="SP" name="Sub"><bpmn:startEvent id="S2"/><bpmn:task id="T2"/>' +
+      '<bpmn:sequenceFlow id="f2" sourceRef="S2" targetRef="T2"/></bpmn:subProcess>' +
+      '<bpmn:sequenceFlow id="f1" sourceRef="S" targetRef="SP"/>'));
+    assertEq(Object.keys(x.nodes), ['S', 'SP']);
+    assertEq(x.nodes.SP.kind, 'activity');
+    assert(x.warnings.some(function (w) { return w.element === 'SP'; }), 'aviso do sub-processo');
+  });
+
+  t('gateways não suportados tratados como exclusivos, com aviso', function () {
+    var x = G.fromXml(wrap('<bpmn:startEvent id="S"/><bpmn:inclusiveGateway id="I"/><bpmn:eventBasedGateway id="EB"/>' +
+      '<bpmn:boundaryEvent id="BE" attachedToRef="S"/>'));
+    assertEq([x.nodes.I.kind, x.nodes.EB.kind, x.nodes.BE.kind], ['xor', 'xor', 'pass']);
+    assertEq(x.warnings.map(function (w) { return w.element; }), ['I', 'EB', 'BE']);
+  });
+
+  t('sem evento de início e fluxo para elemento inexistente', function () {
+    var x = G.fromXml(wrap('<bpmn:task id="T"/><bpmn:sequenceFlow id="f" sourceRef="T" targetRef="Nada"/>'));
+    assertEq(Object.keys(x.flows), []);
+    assertEq(x.warnings.map(function (w) { return w.element; }), ['f', '']);
+  });
+
+  t('prefixos de namespace diferentes e tipos de tarefa', function () {
+    var x = G.fromXml('<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="P">' +
+      '<startEvent id="S"/><userTask id="U"/><manualTask id="M"/><callActivity id="C"/><intermediateThrowEvent id="IT"/>' +
+      '<sequenceFlow id="f" sourceRef="S" targetRef="U"/></process></definitions>');
+    assertEq([x.nodes.U.kind, x.nodes.U.type, x.nodes.M.kind, x.nodes.C.kind, x.nodes.IT.kind],
+      ['activity', 'userTask', 'activity', 'activity', 'pass']);
+    assertEq(x.warnings, []);
+  });
+
+  t('XML inválido lança erro', function () {
+    var threw = false;
+    try { G.fromXml('<isto não é xml'); } catch (e) { threw = true; }
+    assert(threw);
+  });
+
+  document.getElementById('summary').textContent = 'RESULTADO: ' + pass + ' passaram, ' + fail + ' falharam';
+  document.getElementById('summary').className = fail ? 'fail' : 'ok';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,570 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const G = require('../app/js/bpmn-graph.js');
+const E = require('../app/js/engine.js');
+const A = E.actions;
+
+const NOW = '2026-12-01T10:00:00Z';
+const LATER = '2026-12-01T11:00:00Z';
+const KIND = { s: 'start', e: 'end', a: 'activity', x: 'xor', p: 'and', i: 'pass' };
+
+// gr('S:s A:a E:e', 'S>A A>E')  — fluxo "X>Y" tem id "X_Y"; "X>Y=Nome" dá-lhe nome
+function gr(nodes, flows, extra) {
+  return G.assemble(
+    nodes.split(/\s+/).map(s => {
+      const [id, k] = s.split(':');
+      return Object.assign({ id, kind: KIND[k], name: id }, (extra || {})[id]);
+    }),
+    flows.split(/\s+/).map(s => {
+      const [st, name] = s.split('=');
+      const [a, b] = st.split('>');
+      return { id: a + '_' + b, source: a, target: b, name: name || '' };
+    }));
+}
+const man = (id) => ({ id, label: id, uri: '', dataObject: false });
+const act = (rule, inputs, min) => Object.assign({ name: '', rule, inputs: (inputs || []).map(man) }, rule === 'min' ? { min } : {});
+const wf = (acts) => ({ schema: 1, id: 'w', name: 'W', activities: acts || {} });
+const chk = (...ids) => Object.fromEntries(ids.map(id => [id, { checked: true, at: NOW, uri: '', note: '', value: '' }]));
+const D = { done: NOW };
+function inst(acts, gws, extra) {
+  return Object.assign({
+    schema: 1, id: 'i', workflow: 'w', title: 'T', created: NOW, updated: NOW, cancelled: false, notes: '',
+    gateways: gws || {},
+    activities: Object.fromEntries(Object.entries(acts || {}).map(([k, v]) =>
+      [k, Object.assign({ done: '', forced: false, skipped: false, checks: {} }, v)])),
+    log: []
+  }, extra);
+}
+const statuses = (d, ids) => Object.fromEntries(ids.map(id => [id, d.nodes[id].status]));
+const lastAct = (i, k) => i.log.filter(e => e.event !== 'start').at(-1 - (k || 0));
+const run = (g, w, i, name, args) => A[name](g, w, i, Object.assign({ now: LATER }, args));
+
+/* ------------------------------ fluxo básico ------------------------------ */
+
+test('sequência S→A→B→E', () => {
+  const g = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  let d = E.derive(g, wf(), inst());
+  assert.deepEqual(statuses(d, ['S', 'A', 'B', 'E']), { S: 'done', A: 'active', B: 'pending', E: 'pending' });
+  assert.equal(d.status, 'active');
+  assert.deepEqual(d.summary, { activities: 2, done: 0, active: ['A'] });
+
+  d = E.derive(g, wf(), inst({ A: D }));
+  assert.deepEqual(statuses(d, ['A', 'B', 'E']), { A: 'done', B: 'active', E: 'pending' });
+  assert.ok(d.takenFlows.A_B && !d.takenFlows.B_E);
+
+  d = E.derive(g, wf(), inst({ A: D, B: D }));
+  assert.equal(d.nodes.E.status, 'done');
+  assert.equal(d.status, 'done');
+});
+
+test('XOR sem decisão aguarda; com decisão segue só o ramo escolhido', () => {
+  const g = gr('S:s A:a X:x B:a C:a E:e', 'S>A A>X X>B=Sim X>C=Não B>E C>E');
+  let d = E.derive(g, wf(), inst({ A: D }));
+  assert.equal(d.nodes.X.status, 'active');
+  assert.equal(d.nodes.X.awaitingDecision, true);
+  assert.equal(d.nodes.B.status, 'pending');
+  assert.equal(d.status, 'active');
+
+  const i2 = run(g, wf(), inst({ A: D }), 'decide', { gateway: 'X', flow: 'X_C' });
+  assert.equal(i2.gateways.X, 'X_C');
+  assert.equal(lastAct(i2).event, 'decide');
+  d = E.derive(g, wf(), i2);
+  assert.deepEqual(statuses(d, ['X', 'B', 'C']), { X: 'done', B: 'pending', C: 'active' });
+
+  assert.throws(() => run(g, wf(), i2, 'decide', { gateway: 'X', flow: 'X_B' }), /aguardar/);
+  assert.throws(() => run(g, wf(), inst(), 'decide', { gateway: 'X', flow: 'X_B' }), /aguardar/);
+  assert.throws(() => run(g, wf(), inst({ A: D }), 'decide', { gateway: 'X', flow: 'A_X' }), /não sai/);
+});
+
+test('XOR com uma só saída passa sem decisão', () => {
+  const g = gr('S:s X:x A:a', 'S>X X>A');
+  assert.equal(E.derive(g, wf(), inst()).nodes.A.status, 'active');
+});
+
+test('AND fork/join', () => {
+  const g = gr('S:s F:p A:a B:a J:p C:a E:e', 'S>F F>A F>B A>J B>J J>C C>E');
+  let d = E.derive(g, wf(), inst());
+  assert.deepEqual(statuses(d, ['A', 'B', 'J']), { A: 'active', B: 'active', J: 'pending' });
+  assert.deepEqual(d.summary.active, ['A', 'B']);
+
+  d = E.derive(g, wf(), inst({ A: D }));
+  assert.deepEqual(statuses(d, ['A', 'B', 'J', 'C']), { A: 'done', B: 'active', J: 'waiting', C: 'pending' });
+
+  d = E.derive(g, wf(), inst({ A: D, B: D }));
+  assert.deepEqual(statuses(d, ['J', 'C']), { J: 'done', C: 'active' });
+});
+
+/* ------------------------------ retrabalho ------------------------------ */
+
+test('ciclo com retrabalho: decidir voltar reabre as atividades do ciclo', () => {
+  const g = gr('S:s A:a B:a X:x C:a E:e', 'S>A A>B B>X X>A=Não X>C=Sim C>E');
+  const w = wf({ A: act('all', ['a1']) });
+  const i0 = inst({ A: { done: NOW, checks: chk('a1') }, B: D });
+  assert.equal(E.derive(g, w, i0).nodes.X.awaitingDecision, true);
+
+  const i1 = run(g, w, i0, 'decide', { gateway: 'X', flow: 'X_A' });
+  assert.equal(i1.activities.A.done, '');
+  assert.ok(i1.activities.A.checks.a1.checked, 'mantém os checks');
+  assert.equal(i1.activities.B, undefined, 'B sem factos é removida');
+  assert.equal(i1.gateways.X, undefined, 'decisão de retrabalho não é gravada');
+  assert.deepEqual(lastAct(i1), { at: LATER, event: 'rework', element: 'X', note: 'X_A' });
+
+  let d = E.derive(g, w, i1);
+  assert.deepEqual(statuses(d, ['A', 'B', 'X']), { A: 'active', B: 'pending', X: 'pending' });
+
+  // segunda volta e saída pelo "Sim"
+  let i2 = run(g, w, i1, 'complete', { activity: 'A' });
+  i2 = run(g, w, i2, 'complete', { activity: 'B' });
+  i2 = run(g, w, i2, 'decide', { gateway: 'X', flow: 'X_C' });
+  d = E.derive(g, w, i2);
+  assert.equal(d.nodes.C.status, 'active');
+});
+
+test('retrabalho apaga decisões de gateways dentro do ciclo, mas não fora', () => {
+  const g = gr('S:s X0:x P:a Q:a A:a Y:x B:a X:x E:e',
+    'S>X0 X0>P X0>Q P>A Q>A A>Y Y>B Y>A B>X X>A X>E');
+  const w = wf();
+  const i0 = inst({ P: D, A: D, B: D }, { X0: 'X0_P', Y: 'Y_B' });
+  const i1 = run(g, w, i0, 'decide', { gateway: 'X', flow: 'X_A' });
+  assert.equal(i1.gateways.Y, undefined);
+  assert.equal(i1.gateways.X0, 'X0_P');
+  assert.ok(i1.activities.P.done);
+  assert.equal(i1.activities.A, undefined);
+});
+
+test('decidir para nó já alcançado que não está em ciclo grava a decisão normalmente', () => {
+  const g = gr('S:s F:p A:a X:x E:e E2:e', 'S>F F>A F>X X>A X>E2 A>E');
+  const i1 = run(g, wf(), inst(), 'decide', { gateway: 'X', flow: 'X_A' });
+  assert.equal(i1.gateways.X, 'X_A');
+  assert.equal(lastAct(i1).event, 'decide');
+});
+
+test('decisão de retorno escrita à mão não cria ciclo infinito', () => {
+  const g = gr('S:s A:a X:x E:e', 'S>A A>X X>A X>E');
+  const d = E.derive(g, wf(), inst({ A: D }, { X: 'X_A' }));
+  assert.equal(d.nodes.A.status, 'done');
+  assert.equal(d.status, 'stuck');
+});
+
+/* ------------------------------ condições ------------------------------ */
+
+test('condições: none, any, all, min', () => {
+  const g = gr('S:s A:a E:e', 'S>A A>E');
+  const cases = [
+    [act('none'), [], true],
+    [act('none', ['a', 'b']), [], true],
+    [act('any', ['a', 'b']), [], false],
+    [act('any', ['a', 'b']), ['b'], true],
+    [act('all', ['a', 'b']), ['a'], false],
+    [act('all', ['a', 'b']), ['a', 'b'], true],
+    [act('all', []), [], true],
+    [act('min', ['a', 'b', 'c'], 2), ['a'], false],
+    [act('min', ['a', 'b', 'c'], 2), ['a', 'c'], true],
+  ];
+  for (const [cfg, checked, ok] of cases) {
+    const d = E.derive(g, wf({ A: cfg }), inst({ A: { checks: chk(...checked) } }));
+    assert.equal(d.nodes.A.ruleOk, ok, cfg.rule + ' ' + checked.join(','));
+    assert.equal(d.nodes.A.checked, checked.length);
+  }
+  assert.equal(E.ruleText('min', 2, 1, 3), 'Pelo menos 2 — 1/3 marcadas');
+  assert.equal(E.ruleText('none', 0, 0, 0), 'Sem condição');
+});
+
+test('checks desmarcados não contam', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const d = E.derive(g, wf({ A: act('any', ['a']) }), inst({ A: { checks: { a: { checked: false, at: '', uri: 'x', note: '', value: '' } } } }));
+  assert.equal(d.nodes.A.checked, 0);
+  assert.equal(d.nodes.A.ruleOk, false);
+});
+
+test('Data Objects ligados contam como entradas', () => {
+  const g = gr('S:s A:a', 'S>A', { A: { dataInputs: [{ id: 'DO1', name: 'Formulário' }] } });
+  const w = wf({ A: act('all', ['a']) });
+  let d = E.derive(g, w, inst({ A: { checks: chk('a') } }));
+  assert.equal(d.nodes.A.total, 2);
+  assert.equal(d.nodes.A.ruleOk, false);
+  assert.equal(d.nodes.A.inputs[1].label, 'Formulário');
+  d = E.derive(g, w, inst({ A: { checks: chk('a', 'DO1') } }));
+  assert.equal(d.nodes.A.ruleOk, true);
+});
+
+/* ------------------------------ ações ------------------------------ */
+
+test('toggleCheck, setCheckUri, setCheckNote', () => {
+  const g = gr('S:s A:a B:a', 'S>A A>B');
+  const w = wf({ A: act('any', ['a']), B: act('all', ['b']) });
+  let i = run(g, w, inst(), 'toggleCheck', { activity: 'A', input: 'a' });
+  assert.deepEqual(i.activities.A.checks.a, { checked: true, at: LATER, uri: '', note: '', value: '' });
+  assert.deepEqual(lastAct(i), { at: LATER, event: 'check', element: 'A', note: 'a' });
+  assert.equal(i.updated, LATER);
+
+  i = run(g, w, i, 'toggleCheck', { activity: 'A', input: 'a' });
+  assert.equal(i.activities.A.checks.a.checked, false);
+  assert.equal(i.activities.A.checks.a.at, '');
+  assert.equal(lastAct(i).event, 'uncheck');
+
+  i = run(g, w, i, 'toggleCheck', { activity: 'A', input: 'a', checked: true });
+  i = run(g, w, i, 'toggleCheck', { activity: 'A', input: 'a', checked: true });
+  assert.equal(i.activities.A.checks.a.checked, true);
+
+  // permitido em atividade pendente (documento chega cedo)
+  i = run(g, w, i, 'toggleCheck', { activity: 'B', input: 'b' });
+  assert.equal(i.activities.B.checks.b.checked, true);
+
+  const n = i.log.length;
+  i = run(g, w, i, 'setCheckUri', { activity: 'A', input: 'a', value: 'https://x' });
+  i = run(g, w, i, 'setCheckNote', { activity: 'A', input: 'a', value: 'nota' });
+  assert.equal(i.activities.A.checks.a.uri, 'https://x');
+  assert.equal(i.activities.A.checks.a.note, 'nota');
+  assert.equal(i.log.length, n + 2, 'URI e nota ficam no histórico');
+  assert.deepEqual(lastAct(i, 1), { at: LATER, event: 'uri', element: 'A', note: 'a: https://x' });
+  assert.equal(lastAct(i).event, 'note');
+  i = run(g, w, i, 'setNotes', { notes: 'olá' });
+  assert.equal(lastAct(i).event, 'notes');
+
+  assert.throws(() => run(g, w, i, 'toggleCheck', { activity: 'A', input: 'zz' }), /inexistente/);
+  assert.throws(() => run(g, w, i, 'toggleCheck', { activity: 'Q', input: 'a' }), /inexistente/);
+  const done = run(g, w, i, 'complete', { activity: 'A' });
+  assert.throws(() => run(g, w, done, 'toggleCheck', { activity: 'A', input: 'a' }), /reabra/);
+  assert.throws(() => run(g, w, done, 'setCheckUri', { activity: 'A', input: 'a', value: 'y' }), /reabra/);
+});
+
+test('ações não alteram a instância original', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const w = wf({ A: act('any', ['a']) });
+  const i0 = inst();
+  const before = JSON.stringify(i0);
+  run(g, w, i0, 'toggleCheck', { activity: 'A', input: 'a' });
+  assert.equal(JSON.stringify(i0), before);
+});
+
+test('complete exige atividade ativa e condição cumprida', () => {
+  const g = gr('S:s A:a B:a', 'S>A A>B');
+  const w = wf({ A: act('all', ['a']) });
+  assert.throws(() => run(g, w, inst(), 'complete', { activity: 'A' }), /condição/);
+  assert.throws(() => run(g, w, inst(), 'complete', { activity: 'B' }), /ativa/);
+  const i = run(g, w, inst({ A: { checks: chk('a') } }), 'complete', { activity: 'A' });
+  assert.equal(i.activities.A.done, LATER);
+  assert.equal(lastAct(i).event, 'complete');
+  assert.equal(E.derive(g, w, i).nodes.B.status, 'active');
+});
+
+test('force, skip e reopen', () => {
+  const g = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const w = wf({ A: act('all', ['a']) });
+  assert.throws(() => run(g, w, inst(), 'force', { activity: 'A', note: '  ' }), /justificação/);
+
+  let i = run(g, w, inst(), 'force', { activity: 'A', note: 'urgente' });
+  assert.deepEqual(i.activities.A, { done: LATER, forced: true, skipped: false, checks: {} });
+  assert.deepEqual(lastAct(i), { at: LATER, event: 'force', element: 'A', note: 'urgente' });
+  let d = E.derive(g, w, i);
+  assert.equal(d.nodes.A.status, 'done');
+  assert.equal(d.nodes.A.forced, true);
+  assert.equal(d.nodes.A.stale, false, 'forçada não fica stale');
+
+  // saltar uma atividade ainda pendente: fica concluída antecipadamente
+  const j = run(g, w, inst(), 'skip', { activity: 'B', note: 'não se aplica' });
+  d = E.derive(g, w, j);
+  assert.equal(d.nodes.B.status, 'pending');
+  assert.equal(d.nodes.B.ahead, true);
+  assert.equal(d.nodes.B.skipped, true);
+  assert.equal(lastAct(j).event, 'skip');
+
+  assert.throws(() => run(g, w, i, 'force', { activity: 'A', note: 'x' }), /já está concluída/);
+  i = run(g, w, i, 'reopen', { activity: 'A' });
+  assert.equal(i.activities.A, undefined, 'sem factos, a entrada é removida');
+  assert.equal(lastAct(i).event, 'reopen');
+  assert.equal(E.derive(g, w, i).nodes.A.status, 'active');
+  assert.throws(() => run(g, w, i, 'reopen', { activity: 'A' }), /não está concluída/);
+
+  // reopen mantém os checks
+  let k = run(g, w, inst({ A: { checks: chk('a') } }), 'complete', { activity: 'A' });
+  k = run(g, w, k, 'reopen', { activity: 'A' });
+  assert.equal(k.activities.A.checks.a.checked, true);
+  assert.equal(k.activities.A.done, '');
+});
+
+test('cancelar e reativar', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const w = wf({ A: act('any', ['a']) });
+  const c = run(g, w, inst(), 'cancel', { note: 'desistiu' });
+  assert.equal(c.cancelled, true);
+  assert.equal(E.derive(g, w, c).status, 'cancelled');
+  assert.throws(() => run(g, w, c, 'toggleCheck', { activity: 'A', input: 'a' }), /cancelada/);
+  assert.throws(() => run(g, w, c, 'cancel', {}), /cancelada/);
+  const r = run(g, w, c, 'reactivate', {});
+  assert.equal(r.cancelled, false);
+  assert.deepEqual(r.log.map(e => e.event).filter(e => e !== 'start'), ['cancel', 'reactivate']);
+  assert.throws(() => run(g, w, r, 'reactivate', {}), /não está cancelada/);
+});
+
+/* ------------------------------ estado da instância ------------------------------ */
+
+test('stuck: junção paralela à espera de ramo cortado por XOR', () => {
+  const g = gr('S:s X:x A:a B:a J:p E:e', 'S>X X>A X>B A>J B>J J>E');
+  const d = E.derive(g, wf(), inst({ A: D }, { X: 'X_A' }));
+  assert.equal(d.nodes.J.status, 'waiting');
+  assert.equal(d.status, 'stuck');
+  assert.ok(d.warnings.some(w => w.element === 'J'));
+});
+
+test('stuck: diagrama sem evento de início', () => {
+  const g = gr('A:a E:e', 'A>E');
+  const d = E.derive(g, wf(), inst());
+  assert.equal(d.status, 'stuck');
+  assert.ok(d.warnings.some(w => /início/.test(w.message)));
+});
+
+/* ------------------------------ propagação de alterações ao workflow ------------------------------ */
+
+test('propagação: nova atividade antes do ponto atual', () => {
+  const g1 = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const g2 = gr('S:s A:a X:a B:a E:e', 'S>A A>X X>B B>E');
+  const i1 = inst({ A: D });
+  const i2 = inst({ A: D, B: D });
+  assert.equal(E.derive(g1, wf(), i2).status, 'done');
+
+  let d = E.derive(g2, wf(), i1);
+  assert.deepEqual(statuses(d, ['A', 'X', 'B']), { A: 'done', X: 'active', B: 'pending' });
+  d = E.derive(g2, wf(), i2);
+  assert.deepEqual(statuses(d, ['X', 'B']), { X: 'active', B: 'pending' });
+  assert.equal(d.nodes.B.ahead, true);
+  assert.equal(d.status, 'active');
+});
+
+test('propagação: atividade removida deixa factos órfãos e o fluxo segue', () => {
+  const g2 = gr('S:s A:a X:a B:a E:e', 'S>A A>X X>B B>E');
+  const g1 = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const i = inst({ A: D, X: D });
+  assert.equal(E.derive(g2, wf(), i).nodes.B.status, 'active');
+  const d = E.derive(g1, wf(), i);
+  assert.equal(d.nodes.B.status, 'active');
+  assert.deepEqual(d.orphans, [{ kind: 'activity', id: 'X' }]);
+  // desfazer a alteração recupera o estado
+  assert.deepEqual(E.derive(g2, wf(), i).orphans, []);
+});
+
+test('propagação: entrada acrescentada deixa concluída com aviso stale', () => {
+  const g = gr('S:s B:a E:e', 'S>B B>E');
+  const i = inst({ B: { done: NOW, checks: chk('b1', 'b2') } });
+  assert.equal(E.derive(g, wf({ B: act('all', ['b1', 'b2']) }), i).nodes.B.stale, false);
+  const d = E.derive(g, wf({ B: act('all', ['b1', 'b2', 'b3']) }), i);
+  assert.equal(d.nodes.B.status, 'done');
+  assert.equal(d.nodes.B.stale, true);
+  assert.equal(d.nodes.B.total, 3);
+  assert.equal(d.status, 'done');
+});
+
+test('propagação: entrada removida e condição alterada são reavaliadas', () => {
+  const g = gr('S:s B:a E:e', 'S>B B>E');
+  const i = inst({ B: { checks: chk('b1') } });
+  assert.equal(E.derive(g, wf({ B: act('all', ['b1', 'b2']) }), i).nodes.B.ruleOk, false);
+  assert.equal(E.derive(g, wf({ B: act('all', ['b1']) }), i).nodes.B.ruleOk, true);
+  assert.equal(E.derive(g, wf({ B: act('any', ['b1', 'b2']) }), i).nodes.B.ruleOk, true);
+
+  // check de entrada removida fica órfão e deixa de contar
+  const d = E.derive(g, wf({ B: act('any', ['b2']) }), i);
+  assert.equal(d.nodes.B.ruleOk, false);
+  assert.deepEqual(d.orphans, [{ kind: 'check', activity: 'B', id: 'b1' }]);
+});
+
+test('propagação: renomear, mudar tipo ou mover não altera o estado', () => {
+  const g1 = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const g2 = gr('S:s A:a B:a E:e', 'S>A A>B B>E', { A: { name: 'Outro nome', type: 'userTask' } });
+  const i = inst({ A: D });
+  const strip = d => JSON.stringify(Object.values(d.nodes).map(n => [n.id, n.status, n.ruleOk]));
+  assert.equal(strip(E.derive(g1, wf(), i)), strip(E.derive(g2, wf(), i)));
+});
+
+test('propagação: apagar e recriar elemento (id novo) deixa o estado antigo órfão', () => {
+  const g2 = gr('S:s A2:a E:e', 'S>A2 A2>E');
+  const d = E.derive(g2, wf(), inst({ A: D }));
+  assert.equal(d.nodes.A2.status, 'active');
+  assert.deepEqual(d.orphans, [{ kind: 'activity', id: 'A' }]);
+});
+
+test('órfãos de gateway e limpeza', () => {
+  const g = gr('S:s X:x B:a C:a', 'S>X X>B X>C');
+  const i = inst({ Old: D, B: { checks: chk('gone') } }, { X: 'X_Old', Z: 'Z_1' });
+  const d = E.derive(g, wf(), i);
+  assert.equal(d.nodes.X.awaitingDecision, true);
+  assert.deepEqual(d.orphans, [
+    { kind: 'activity', id: 'Old' },
+    { kind: 'check', activity: 'B', id: 'gone' },
+    { kind: 'gateway', id: 'X' },
+    { kind: 'gateway', id: 'Z' }
+  ]);
+  const c = run(g, wf(), i, 'clearOrphans', {});
+  assert.deepEqual(c.activities, {});
+  assert.deepEqual(c.gateways, {});
+  assert.equal(lastAct(c).event, 'cleanup');
+  assert.deepEqual(E.derive(g, wf(), c).orphans, []);
+  assert.equal(run(g, wf(), c, 'clearOrphans', {}), c, 'sem órfãos devolve a mesma instância');
+});
+
+test('reopenDecision apaga a decisão e o gateway volta a aguardar', () => {
+  const g = gr('S:s X:x B:a C:a', 'S>X X>B X>C');
+  const i0 = inst({}, { X: 'X_B' });
+  assert.equal(E.derive(g, wf(), i0).nodes.B.status, 'active');
+  const i1 = run(g, wf(), i0, 'reopenDecision', { gateway: 'X' });
+  assert.equal(i1.gateways.X, undefined);
+  assert.deepEqual(lastAct(i1), { at: LATER, event: 'undecide', element: 'X', note: 'X_B' });
+  const d = E.derive(g, wf(), i1);
+  assert.equal(d.nodes.X.awaitingDecision, true);
+  assert.equal(d.nodes.B.status, 'pending');
+  assert.throws(() => run(g, wf(), i1, 'reopenDecision', { gateway: 'X' }), /sem decisão|não tem decisão/);
+  assert.throws(() => run(g, wf(), i1, 'reopenDecision', { gateway: 'B' }), /inexistente/);
+  // pode decidir de novo
+  assert.equal(run(g, wf(), i1, 'decide', { gateway: 'X', flow: 'X_C' }).gateways.X, 'X_C');
+});
+
+/* ------------------------------ impacto ------------------------------ */
+
+test('impact: lista só as instâncias que mudam, com texto legível', () => {
+  const g1 = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const g2 = gr('S:s A:a X:a B:a E:e', 'S>A A>X X>B B>E');
+  const its = [
+    { id: 'i1', title: 'Uma', inst: inst({ A: D }) },
+    { id: 'i2', title: 'Duas', inst: inst({ A: D, B: D }) },
+    { id: 'i3', title: 'Tres', inst: inst({}) },
+  ];
+  const r = E.impact(g1, wf(), g2, wf(), its, { active: 'Em curso', done: 'Concluída' });
+  assert.deepEqual(r.map(x => x.id), ['i1', 'i2']);
+  assert.ok(r[0].changes.includes('Passa a ativa: X') && r[0].changes.includes('Deixa de estar ativa: B'));
+  assert.ok(r[1].changes.includes('Estado: Concluída → Em curso'));
+});
+
+test('impact: órfãos novos e condição já não cumprida', () => {
+  const g = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const its = [{ id: 'i', title: 'T', inst: inst({ A: { done: NOW, checks: chk('a1', 'a2') } }) }];
+  const wOld = wf({ A: act('all', ['a1', 'a2']) });
+  const r1 = E.impact(g, wOld, g, wf({ A: act('all', ['a1', 'a2', 'a3']) }), its);
+  assert.deepEqual(r1[0].changes, ['Concluída(s) sem cumprir a nova condição: A']);
+  const r2 = E.impact(g, wOld, g, wf({ A: act('all', ['a1']) }), its);
+  assert.deepEqual(r2[0].changes, ['1 registo(s) passam a órfão(s)']);
+  assert.deepEqual(E.impact(g, wOld, g, wOld, its), []);
+});
+
+test('início das atividades é registado e alimenta o cronograma', () => {
+  const g = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const w = wf({ A: act('none', []), B: act('none', []) });
+  let i = E.stamp(g, w, inst(), NOW);
+  assert.deepEqual(i.log.at(-1), { at: NOW, event: 'start', element: 'A', note: '' });
+  assert.equal(E.stamp(g, w, i, LATER), i, 'idempotente');
+  i = run(g, w, i, 'complete', { activity: 'A' });
+  assert.deepEqual(i.log.slice(-2).map(e => [e.event, e.element, e.at]), [['complete', 'A', LATER], ['start', 'B', LATER]]);
+  i = run(g, w, i, 'reopen', { activity: 'A' });
+  assert.equal(i.log.filter(e => e.event === 'start' && e.element === 'A').length, 2, 'reabrir inicia novo segmento');
+  const tl = E.timeline(g, w, i, '2026-12-01T12:00:00Z');
+  const a = tl.rows.find(r => r.id === 'A');
+  assert.deepEqual(a.segments.map(x => [x.start, x.end, x.kind]), [[NOW, LATER, 'complete'], [LATER, '', '']]);
+});
+
+test('setCheckValue valida pelo tipo e fica no histórico', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const w = wf({ A: { name: 'A', rule: 'none', inputs: [{ id: 'd', label: 'D', uri: '', link: false, type: 'date', dataObject: false }, { id: 'm', label: 'M', uri: '', link: false, type: 'money', dataObject: false }] } });
+  let i = run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'd', value: '2026-12-02' });
+  i = run(g, w, i, 'setCheckValue', { activity: 'A', input: 'm', value: '1.234,5' });
+  assert.equal(i.activities.A.checks.d.value, '2026-12-02');
+  assert.equal(i.activities.A.checks.m.value, '1234.50');
+  assert.deepEqual(lastAct(i), { at: LATER, event: 'value', element: 'A', note: 'm: 1234.50' });
+  assert.throws(() => run(g, w, i, 'setCheckValue', { activity: 'A', input: 'd', value: 'ontem' }), /Data inválida/);
+  assert.throws(() => run(g, w, i, 'setCheckValue', { activity: 'A', input: 'm', value: 'x' }), /inválido/);
+});
+
+test('tipos lista e checklist: validação, ordem das opções e histórico', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const w = wf({ A: { name: 'A', rule: 'none', inputs: [
+    { id: 'l', label: 'L', uri: '', link: false, type: 'list', options: ['x', 'y'], dataObject: false },
+    { id: 'c', label: 'C', uri: '', link: false, type: 'checklist', options: ['a', 'b', 'c'], dataObject: false }] } });
+  let i = run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'l', value: 'y' });
+  assert.equal(i.activities.A.checks.l.value, 'y');
+  assert.throws(() => run(g, w, i, 'setCheckValue', { activity: 'A', input: 'l', value: 'z' }), /Opção inválida/);
+  i = run(g, w, i, 'setCheckValue', { activity: 'A', input: 'c', value: ['c', 'a', 'a'] });
+  assert.deepEqual(i.activities.A.checks.c.values, ['a', 'c']);
+  assert.deepEqual(lastAct(i), { at: LATER, event: 'value', element: 'A', note: 'c: a; c' });
+  assert.throws(() => run(g, w, i, 'setCheckValue', { activity: 'A', input: 'c', value: ['q'] }), /Opção inválida/);
+  assert.equal(run(g, w, i, 'setCheckValue', { activity: 'A', input: 'c', value: ['a', 'c'] }), i, 'sem alteração');
+});
+
+test('setDone edita a data de conclusão, regista e atualiza o cronograma', () => {
+  const g = gr('S:s A:a E:e', 'S>A A>E');
+  const w = wf({ A: act('none', []) });
+  let i = E.stamp(g, w, inst(), NOW);
+  assert.throws(() => run(g, w, i, 'setDone', { activity: 'A', at: LATER }), /não está concluída/);
+  i = run(g, w, i, 'complete', { activity: 'A' });
+  const NEW = '2026-12-01T10:30:00Z';
+  i = run(g, w, i, 'setDone', { activity: 'A', at: NEW });
+  assert.equal(i.activities.A.done, NEW);
+  assert.deepEqual(lastAct(i), { at: LATER, event: 'redate', element: 'A', note: LATER + ' → ' + NEW });
+  assert.equal(E.timeline(g, w, i, LATER).rows[0].segments[0].end, NEW);
+  assert.throws(() => run(g, w, i, 'setDone', { activity: 'A', at: '2026-12-01T09:00:00Z' }), /anterior ao início/);
+  assert.throws(() => run(g, w, i, 'setDone', { activity: 'A', at: 'ontem' }), /inválida/);
+});
+
+test('setStart edita o início, regista e atualiza o cronograma', () => {
+  const g = gr('S:s A:a E:e', 'S>A A>E');
+  const w = wf({ A: act('none', []) });
+  let i = E.stamp(g, w, inst(), NOW);
+  const NEW = '2026-12-01T09:30:00Z';
+  i = run(g, w, i, 'setStart', { activity: 'A', at: NEW });
+  assert.equal(E.startOf(i, 'A'), NEW);
+  assert.deepEqual(lastAct(i), { at: LATER, event: 'redate_start', element: 'A', note: NOW + ' → ' + NEW });
+  assert.equal(E.timeline(g, w, i, LATER).rows[0].segments[0].start, NEW);
+  assert.throws(() => run(g, w, i, 'setStart', { activity: 'A', at: 'x' }), /inválida/);
+  i = run(g, w, i, 'complete', { activity: 'A' });
+  assert.throws(() => run(g, w, i, 'setStart', { activity: 'A', at: '2026-12-01T12:00:00Z' }), /posterior/);
+  assert.throws(() => run(g, w, i, 'setDone', { activity: 'A', at: '2026-12-01T09:00:00Z' }), /anterior ao início/);
+  i = run(g, w, i, 'reopen', { activity: 'A' });
+  assert.equal((i.activities.A || {}).started || '', '', 'reabrir limpa o início editado');
+  assert.equal(E.startOf(i, 'A'), LATER);
+});
+
+test('eventos de fronteira: disparo manual, interrompente e não interrompente', () => {
+  const mk = (interrupting) => {
+    const g = gr('S:s A:a B:a C:a E:e', 'S>A A>B B>E');
+    g.nodes.T = { id: 'T', kind: 'boundary', type: 'boundaryEvent', name: 'prazo', incoming: [], outgoing: ['T_C'], dataInputs: [], attachedTo: 'A', interrupting, trigger: 'timer' };
+    g.flows.T_C = { id: 'T_C', source: 'T', target: 'C', name: '' };
+    g.nodes.C.incoming.push('T_C'); g.nodes.C.outgoing = ['C_E'];
+    g.flows.C_E = { id: 'C_E', source: 'C', target: 'E', name: '' };
+    g.nodes.E.incoming.push('C_E');
+    return g;
+  };
+  const w = wf({ A: act('none', []), B: act('none', []), C: act('none', []) });
+  // não interrompente: A continua ativa e C passa a ativa
+  let g = mk(false), i = E.stamp(g, w, inst(), NOW);
+  let d = E.derive(g, w, i);
+  assert.equal(d.nodes.T.armed, true);
+  i = run(g, w, i, 'fireBoundary', { event: 'T', note: 'n' });
+  d = E.derive(g, w, i);
+  assert.equal(d.nodes.A.status, 'active'); assert.equal(d.nodes.C.status, 'active'); assert.equal(d.nodes.T.status, 'done');
+  assert.throws(() => run(g, w, i, 'fireBoundary', { event: 'T' }), /já foi disparado/);
+  assert.deepEqual(lastAct(i), { at: LATER, event: 'boundary', element: 'T', note: 'n' });
+  // reabrir/concluir limpa-se com reopen
+  const done = run(g, w, i, 'complete', { activity: 'A' });
+  assert.throws(() => run(g, w, done, 'fireBoundary', { event: 'T' }), /já foi/);
+  // interrompente: A termina sem seguir B; C ativa
+  g = mk(true); i = E.stamp(g, w, inst(), NOW);
+  i = run(g, w, i, 'fireBoundary', { event: 'T' });
+  d = E.derive(g, w, i);
+  assert.equal(d.nodes.A.status, 'done'); assert.equal(d.nodes.A.interrupted, true);
+  assert.equal(d.nodes.B.status, 'pending'); assert.equal(d.nodes.C.status, 'active');
+  assert.ok(i.log.some(e => e.event === 'interrupt' && e.element === 'A'));
+  assert.equal(E.timeline(g, w, i, LATER).rows[0].segments[0].kind, 'interrupt');
+  i = run(g, w, i, 'reopen', { activity: 'A' });
+  assert.equal(E.derive(g, w, i).nodes.T.armed, true, 'reabrir rearma o evento');
+  // só com a atividade ativa
+  g = mk(false);
+  assert.throws(() => run(g, w, run(g, w, inst(), 'complete', { activity: 'A' }), 'fireBoundary', { event: 'T' }), /só pode ser disparado/);
+});
+
+test('label (bool) tem caixa, conta para a condição e aceita URI', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const w = wf({ A: { name: 'A', rule: 'all', inputs: [
+    { id: 'l', label: 'Ver instruções', uri: 'https://x', link: true, type: 'bool', dataObject: false }] } });
+  let i = inst();
+  assert.equal(E.derive(g, w, i).nodes.A.ruleOk, false);
+  i = run(g, w, i, 'setCheckUri', { activity: 'A', input: 'l', value: 'https://doc' });
+  i = run(g, w, i, 'toggleCheck', { activity: 'A', input: 'l' });
+  assert.equal(E.derive(g, w, i).nodes.A.ruleOk, true);
+});

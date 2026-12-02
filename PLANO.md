@@ -1,0 +1,327 @@
+# Plano — Aplicação de workflows BPMN sem servidor
+
+## Contexto
+
+Pretende-se uma aplicação para **desenhar workflows em BPMN** e **seguir instâncias** desses workflows, acedida pelo browser, **sem servidor e sem base de dados**: todos os registos vivem em ficheiros de texto (`.toml`, com o diagrama em `.bpmn`) numa pasta local. Alterar um workflow tem de se refletir de imediato em todas as suas instâncias. Cada atividade tem uma lista editável de entradas (ex.: documentos), cada uma com checkbox e link opcional, e uma condição sobre as checkboxes para poder ser concluída.
+
+A pasta do projeto (`/Users/abs/Projects/Workflow`) está vazia (`index.html` com 0 bytes), por isso é uma construção de raiz. O plano está escrito para ser executado por Opus ou Sonnet, um marco por sessão.
+
+### Decisões já tomadas com o utilizador
+
+| Tema | Decisão |
+|---|---|
+| Armazenamento | Pasta local via File System Access API (Chrome/Edge). Noutros browsers: modo só de leitura. |
+| Formato | **TOML** para workflows e instâncias; diagrama num ficheiro **`.bpmn`** normal ao lado. (Preferido a md + frontmatter YAML: os registos são estado aninhado quase sem prosa, e o TOML é mais robusto à edição manual e à sincronização.) |
+| Progressão | Guiada pelo fluxo BPMN, com override (forçar/saltar) registado no histórico. |
+| Entradas | Lista editável no painel da atividade **e** Data Objects BPMN ligados à atividade entram automaticamente na lista. |
+| Links | URI de referência no workflow + URI do documento concreto em cada instância. |
+
+### Ideia central da arquitetura
+
+**A instância não guarda cópia do workflow nem "posição atual".** Guarda apenas *factos* indexados por ids estáveis (atividade X concluída em tal data; entrada Y marcada; gateway Z decidiu o fluxo W). O estado visível (o que está ativo, pendente, concluído) é **sempre derivado** em tempo real a partir de `definição atual do workflow + factos da instância`. Assim, qualquer alteração ao workflow aplica-se a todas as instâncias sem migrações.
+
+---
+
+## Stack e restrições (obrigatórias)
+
+- **Sem build em execução, sem framework.** HTML + CSS + JavaScript em *scripts clássicos* (não ES modules — não carregam em `file://`). Namespace global único `WF`.
+- Bibliotecas em `vendor/`, com versão fixa:
+  - `bpmn-js@18.33.1` (descarregar de unpkg com `curl`): `dist/bpmn-modeler.production.min.js`, `dist/bpmn-navigated-viewer.production.min.js`, `dist/assets/diagram-js.css`, `dist/assets/bpmn-js.css`, `dist/assets/bpmn-font/` (usar `css/bpmn-embedded.css`, que embute a fonte).
+  - `smol-toml@1.9.1` — só publica ESM/CJS, por isso gera-se **uma única vez** um bundle clássico e guarda-se o resultado em `vendor/`. Numa pasta temporária fora do projeto:
+    ```
+    npm init -y && npm install smol-toml@1.9.1 esbuild
+    npx esbuild node_modules/smol-toml/dist/index.js --bundle --minify --format=iife --global-name=TOML \
+      --footer:js="if(typeof module==='object'&&module.exports)module.exports=TOML;" \
+      --outfile=/Users/abs/Projects/Workflow/vendor/smol-toml/smol-toml.js
+    ```
+    O rodapé permite `require()` nos testes em Node. Registar o comando no README. O projeto não fica com `package.json` nem `node_modules`.
+- Os dois UMD do bpmn-js definem ambos `window.BpmnJS`. Carregar o viewer, guardar `window.BpmnViewer = window.BpmnJS` num `<script>` inline, depois carregar o modeler e guardar `window.BpmnModeler = window.BpmnJS`.
+- Interface em português (pt-PT), textos diretamente no código.
+- A lógica (formatos, grafo, motor) fica em módulos **puros**, sem DOM, utilizáveis no browser e em Node para testes (`node --test`, sem dependências). Padrão de cada módulo puro:
+  ```js
+  (function (root, factory) {
+    var api = factory();
+    if (typeof module === 'object' && module.exports) module.exports = api;
+    else (root.WF = root.WF || {}).engine = api;   // nome do módulo
+  })(typeof self !== 'undefined' ? self : globalThis, function () { /* ... */ return {}; });
+  ```
+
+## Estrutura do projeto
+
+```
+index.html                 entrada única; carrega vendor + app/js por ordem
+app/css/app.css
+app/js/util.js             slug, ids aleatórios, datas ISO, helper h() para DOM
+app/js/toml-io.js          [puro] leitura (smol-toml) e escrita (serializador próprio) de workflows e instâncias
+app/js/model.js            [puro] normalização/validação de workflow e instância; fusão com Data Objects
+app/js/bpmn-graph.js       XML BPMN → grafo simples (DOMParser)
+app/js/engine.js           [puro] derive(), avaliação de condições, ações
+app/js/storage.js          adaptadores de pasta (leitura/escrita, só leitura) + persistência do handle
+app/js/repo.js             carregar/gravar workflows e instâncias, cache, deteção de conflitos
+app/js/ui/router.js        router por hash
+app/js/ui/home.js          lista de workflows
+app/js/ui/workflow.js      página do workflow (instâncias)
+app/js/ui/designer.js      editor BPMN + painel de propriedades
+app/js/ui/instance.js      seguimento de uma instância
+app/js/main.js             arranque
+vendor/bpmn-js/…  vendor/smol-toml/smol-toml.js
+tests/*.test.js            node --test
+exemplo/                   pasta de dados de exemplo (workflows/ e instances/)
+PLANO.md  README.md
+```
+
+---
+
+## Formato dos dados
+
+Pasta de dados escolhida pelo utilizador (independente da pasta da app):
+
+```
+<pasta>/workflows/<workflow-id>.toml      configuração: condições e entradas por atividade
+<pasta>/workflows/<workflow-id>.bpmn      diagrama BPMN 2.0 (XML normal, abre em qualquer editor BPMN)
+<pasta>/instances/<workflow-id>/<instance-id>.toml
+```
+
+### Leitura e escrita (`toml-io.js`)
+
+- **Leitura** com `TOML.parse` (tolera qualquer TOML válido escrito à mão). Valores de data vêm como objetos `Date`: normalizar para string `AAAA-MM-DDTHH:MM:SSZ` (UTC, sem milissegundos) logo após o parse; aceitar também datas entre aspas.
+- **Escrita com serializador próprio**, não com `TOML.stringify`: o esquema é fixo, por isso emite-se exatamente a disposição dos exemplos abaixo (ordem de chaves canónica, uma entrada por linha, histórico no fim). Diffs estáveis e legíveis.
+  - Strings entre aspas duplas, a escapar `\`, `"` e caracteres de controlo. `notes` em string multilinha `"""`, a escapar `\` e sequências `"""`.
+  - Datas como datetime TOML nativo, sem aspas.
+  - Chaves de tabela que não cumpram `^[A-Za-z0-9_-]+$` (ids BPMN podem ter `.` ou letras acentuadas) vão entre aspas.
+  - Omitir campos opcionais vazios (`forced`, `skipped`, `note`, `uri`, `min`).
+- Campo `schema = 1` em todos os ficheiros. Comentários escritos à mão não sobrevivem a uma regravação pela app (documentar no README).
+
+### Workflow — `workflows/admissao.toml` (+ `workflows/admissao.bpmn`)
+
+```toml
+schema = 1
+id = "admissao"                      # = nome dos ficheiros; imutável depois de criado
+name = "Admissão de colaborador"
+description = "Processo de entrada de novos colaboradores"
+updated = 2026-12-01T16:00:00Z
+notes = """
+Notas livres sobre o workflow.
+"""
+
+[activities.Activity_1a2b3c]         # id do elemento BPMN
+name = "Recolher documentos"         # informativo: reescrito a cada gravação a partir do diagrama, ignorado na leitura
+rule = "min"                         # none | any | all | min
+min = 2                              # só quando rule = "min"
+inputs = [
+  { id = "in_k3f9aq", label = "Cartão de cidadão", uri = "https://exemplo.pt/modelos/cc.pdf" },
+  { id = "DataObjectReference_0x7", dataObject = true },
+]
+```
+
+- `inputs[].id` de entradas manuais: aleatório (`in_` + 6 caracteres), nunca reutilizado, estável quando o rótulo muda. `uri` é o link de referência (opcional).
+- Entradas com `dataObject = true` vêm de um Data Object do diagrama: `id` = id do `dataObjectReference`, rótulo = nome do Data Object (não se guarda `label`).
+- **O `.bpmn` é a fonte de verdade** para que atividades existem, os seus nomes e fluxos. O `.toml` guarda só o que o BPMN não tem: condição e entradas.
+- Atividade sem tabela em `activities` ⇒ `rule = "none"`, sem entradas.
+- **Fusão com Data Objects** (`model.effectiveInputs`): para cada atividade, parte-se da lista do `.toml`; entradas `dataObject` cujo Data Object já não está ligado à atividade são descartadas; Data Objects ligados (via `dataInputAssociation`) que não constam da lista são acrescentados no fim.
+- Gravação de um workflow: escrever primeiro o `.bpmn`, depois o `.toml`. `.toml` sem `.bpmn` ⇒ abrir com diagrama mínimo e aviso. O `.bpmn` pode ser editado por fora (ex.: Camunda Modeler); a app recarrega-o.
+
+### Instância — `instances/admissao/2026-12-01-joao-silva.toml`
+
+```toml
+schema = 1
+id = "2026-12-01-joao-silva"         # <data>-<slug do título>; sufixo -2, -3… se já existir
+workflow = "admissao"
+title = "João Silva"
+created = 2026-12-01T16:10:00Z
+updated = 2026-12-02T10:00:00Z
+cancelled = false
+notes = """
+Notas livres da instância.
+"""
+
+[gateways]
+Gateway_0abc = "Flow_0xyz"           # fluxo de saída escolhido
+
+[activities.Activity_1a2b3c]
+done = 2026-12-02T10:00:00Z          # ausente = não concluída
+forced = true                        # concluída sem cumprir a condição (opcional)
+skipped = true                       # saltada (opcional; implica forced)
+
+[activities.Activity_1a2b3c.checks.in_k3f9aq]
+checked = true
+at = 2026-12-01T17:00:00Z
+uri = "https://drive.exemplo.pt/joao/cc.pdf"   # documento concreto desta instância
+note = "cópia certificada"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "complete"
+element = "Activity_1a2b3c"
+note = ""
+```
+
+Eventos de `log`: `create`, `check`, `uncheck`, `complete`, `force`, `skip`, `reopen`, `decide`, `rework`, `cancel`, `reactivate`, `start` (atividade passa a ativa; alimenta o cronograma/Gantt), `undecide`, `redate` e `redate_start` (edição das datas de conclusão e de início; a de início fica em `started` nos factos da atividade), `cleanup`, `uri`, `note`, `value`, `notes`. Todas as ações sobre uma instância são registadas. Os blocos `[[log]]` ficam sempre no fim do ficheiro, por ordem cronológica.
+
+---
+
+## Grafo e motor
+
+### `bpmn-graph.js` — extração do grafo
+
+`parse(xml)` com `DOMParser`, a comparar por `localName` (ignora prefixos de namespace). Devolve:
+
+```
+{ nodes: { [id]: { id, kind, type, name, incoming: [flowId], outgoing: [flowId], dataInputs: [{id, name}] } },
+  flows: { [id]: { id, source, target, name } },
+  warnings: [ ... ] }
+```
+
+| `kind` | Elementos BPMN |
+|---|---|
+| `activity` | `task`, `userTask`, `manualTask`, `serviceTask`, `sendTask`, `receiveTask`, `scriptTask`, `businessRuleTask`, `subProcess`, `callActivity` |
+| `start` / `end` | `startEvent` / `endEvent` |
+| `xor` | `exclusiveGateway` |
+| `and` | `parallelGateway` |
+| `pass` | eventos intermédios e qualquer outro nó de fluxo |
+
+- Só o nível de topo de cada `process`; o interior de sub-processos é ignorado (aviso). Pools/lanes são apenas visuais; `messageFlow` é ignorado. `inclusiveGateway` e `eventBasedGateway` geram aviso (tratados como `xor`). Eventos de fronteira (`boundaryEvent`) são **disparados manualmente** na instância enquanto a atividade está ativa: facto `[boundaries] <id> = <data>`, eventos de log `boundary` e `interrupt`; interrompentes (por omissão em BPMN) terminam a atividade sem seguir o fluxo normal, os de `cancelActivity="false"` seguem em paralelo. Reabrir a atividade rearma o evento.
+- `dataInputs` de uma atividade: para cada `dataInputAssociation` filho, o `sourceRef` aponta para um `dataObjectReference`/`dataStoreReference` — recolher `id` e `name`.
+
+### `engine.js` — derivação (função pura)
+
+`derive(graph, workflow, instance)` → `{ nodes: {[id]: NodeState}, takenFlows, status, orphans, warnings }`
+
+```
+fired = {}  arrivals = {}  takenFlows = {}
+para cada nó start: fire(nó)
+
+arrive(fluxo):  takenFlows += fluxo; n = alvo; arrivals[n] += fluxo; n.reached = true
+                se n não disparou: evaluate(n)
+evaluate(n):
+  start / end / pass : fire(n)
+  activity : se factos.done → fire(n)   senão estado = active
+  xor      : se outgoing ≤ 1 → fire(n)
+             senão c = instance.gateways[n.id]; se c ∈ outgoing → fire(n, [c])  senão estado = active (aguarda decisão)
+  and      : se |arrivals[n]| == |incoming| → fire(n)   senão estado = waiting
+fire(n, fluxos = n.outgoing):  fired += n; estado = done; para cada fluxo: arrive(fluxo)
+```
+
+- `fired` impede re-disparo, logo ciclos no diagrama não criam ciclos infinitos. Implementar com fila explícita.
+- Nós nunca alcançados: `pending`. Atividade com `done` mas não alcançada: `pending` com `ahead: true` ("concluída antecipadamente"); passa sozinha quando o fluxo lá chegar.
+- `NodeState` de atividade inclui: `status`, `reached`, `ahead`, `inputs` (lista efetiva), `checked`, `total`, `ruleOk`, `forced`, `skipped`, `stale` (= `done && !ruleOk && !forced` — concluída, mas a condição atual já não é cumprida).
+- Condição: `none` → sempre; `any` → marcadas ≥ 1; `all` → marcadas = total; `min` → marcadas ≥ `min`. Só contam checks de entradas que existem na lista efetiva.
+- `status` da instância: `cancelled` se `instance.cancelled`; `done` se algum `end` disparou e não há nós `active`/`waiting`; `stuck` se não há nós `active` nem `end` disparado; senão `active`.
+- `orphans`: chaves em `instance.activities`, `checks` e `gateways` que já não existem no workflow. **Nunca são apagadas automaticamente** (desfazer a alteração ao workflow recupera o estado); a UI lista-as e permite limpar.
+
+### Ações (redutores puros `(graph, workflow, instance, args) → nova instância`, cada um acrescenta ao `log` e atualiza `updated`)
+
+| Ação | Regra |
+|---|---|
+| `toggleCheck`, `setCheckUri`, `setCheckNote` | Permitidas em atividades não concluídas, mesmo ainda pendentes (documentos podem chegar cedo). |
+| `complete(activity)` | Exige `active` e `ruleOk`. |
+| `force(activity, note)` | Conclui sem `ruleOk` ou sem estar `active`; `note` obrigatória; grava `forced = true`. |
+| `skip(activity, note)` | Como `force`, mais `skipped = true`. |
+| `reopen(activity)` | Remove `done`/`forced`/`skipped`; mantém os checks. |
+| `decide(gateway, flow)` | Se o alvo do fluxo **ainda não foi alcançado**: grava a decisão. Se **já foi alcançado** (arco de retorno = retrabalho): calcular R = (nós alcançáveis a partir do alvo) ∩ (nós que alcançam o gateway) ∪ {gateway}; remover `done`/`forced`/`skipped` das atividades de R e as decisões dos gateways de R (mantém checks); registar `rework`; não gravar a decisão. |
+| `cancel` / `reactivate` | Alterna `cancelled`. |
+
+### Como as alterações ao workflow se propagam
+
+| Alteração no workflow | Efeito nas instâncias |
+|---|---|
+| Nova atividade antes do ponto atual | Passa a `active`; as seguintes já concluídas ficam `ahead`. |
+| Atividade removida | Os seus factos ficam órfãos; o fluxo segue pelo novo caminho. |
+| Entrada acrescentada | Aparece por marcar; atividades já concluídas mantêm-se concluídas mas com aviso `stale`. |
+| Entrada removida / condição alterada | Reavaliado; checks sem entrada ficam órfãos. |
+| Renomear, mover, mudar tipo de tarefa | Sem efeito no estado (ids mantêm-se). |
+| Apagar e recriar um elemento | Id novo ⇒ o estado antigo fica órfão (documentar no README). |
+
+---
+
+## Armazenamento (`storage.js`, `repo.js`)
+
+Interface comum dos adaptadores: `list(dir)`, `read(path) → {text, lastModified}`, `write(path, text)`, `remove(path)`, `readOnly`.
+
+- **`FolderStorage(dirHandle)`** — recebe qualquer `FileSystemDirectoryHandle`. Escrita com `createWritable()`; cria subpastas com `getDirectoryHandle(nome, {create: true})`.
+- **Pasta real**: `showDirectoryPicker({mode: 'readwrite', id: 'workflow-dados'})`. Guardar o handle em IndexedDB; no arranque, `queryPermission` e, se necessário, botão "Reabrir pasta «nome»" que chama `requestPermission` (exige gesto do utilizador).
+- **Modo demonstração `?demo`**: usa a raiz do OPFS (`navigator.storage.getDirectory()`) como `dirHandle`, semeada com o conteúdo de `exemplo/` (embutido como strings num `app/js/exemplo.js`). Exercita exatamente o mesmo código da pasta real sem o seletor nativo — é o que permite testar a UI de forma automatizada.
+- **`ReadOnlyStorage`**: quando `showDirectoryPicker` não existe (Safari/Firefox), abrir a pasta com `<input type="file" webkitdirectory>`; `readOnly = true`, a UI desativa todas as ações de edição e mostra um aviso.
+- **Conflitos**: `repo` guarda o `lastModified` de cada ficheiro lido (incluindo o `.bpmn`); antes de gravar, relê-o; se mudou, pergunta "recarregar" ou "substituir". Recarregar a vista quando a janela recupera o foco e algum `lastModified` mudou.
+- Workflows = ficheiros `*.toml` em `workflows/`. Apagar um workflow remove o `.toml`, o `.bpmn` e a pasta de instâncias, após confirmação que indica quantas instâncias existem.
+
+---
+
+## Interface
+
+Router por hash; cabeçalho com nome da pasta, botão de trocar pasta e indicador de modo (edição / só leitura / demo).
+
+1. **`#/` Início** — sem pasta: ecrã "Escolher pasta de dados". Com pasta: lista de workflows (nome, descrição, n.º de ficheiros de instância) e "Novo workflow" (pede nome → id = slug; cria o `.toml` e um `.bpmn` mínimo com um evento de início).
+2. **`#/w/<id>` Workflow** — tabela de instâncias (título, estado, atividades ativas, n.º de concluídas, atualizado), filtro por estado e texto, "Nova instância", botão "Desenhar". O estado de cada linha vem de `derive` aplicado na hora.
+3. **`#/w/<id>/edit` Desenhar** — `BpmnModeler` à esquerda; painel próprio à direita (não usar `bpmn-js-properties-panel`):
+   - nada selecionado: nome e descrição do workflow, notas, avisos de validação;
+   - atividade selecionada: nome (sincronizado com o diagrama via `modeling.updateProperties`), condição (select + N quando `min`), lista de entradas (adicionar, editar rótulo e URI, reordenar, remover). Entradas de Data Objects têm ícone e rótulo só de leitura, mas URI editável;
+   - reagir a `selection.changed` e `commandStack.changed` (marca "por gravar" e refaz a fusão com Data Objects).
+   - Gravar (botão e Ctrl/Cmd+S): `saveXML({format: true})` → reconstruir `activities` (apagar tabelas de atividades que já não existem) → escrever `.bpmn` e `.toml`. Botão "Importar .bpmn" substitui o diagrama.
+   - Validação (avisos, não bloqueia): sem evento de início; elementos não suportados; `any` sem entradas; `min` maior que o n.º de entradas; saídas de gateway exclusivo sem nome.
+4. **`#/w/<id>/i/<instId>` Instância** — `BpmnViewer` (navigated) à esquerda com marcadores CSS por estado (`canvas.addMarker`: concluída, ativa, à espera, pendente, forçada/saltada; Data Object marcado fica a verde) e etiqueta "2/3" por atividade (`overlays.add`). Clicar num elemento seleciona-o no painel. Painel à direita:
+   - cartões das atividades ativas: checklist (checkbox, rótulo, link para o URI de referência, campo URI da instância com link, nota), texto da condição ("Pelo menos 2 — 1/3 marcadas"), **Concluir** (desativado até `ruleOk`), menu "Forçar… / Saltar…" (pede justificação);
+   - gateways a aguardar decisão: um botão por fluxo de saída (nome do fluxo ou, na falta, nome do alvo);
+   - lista de todas as atividades com estado, "Reabrir" nas concluídas, avisos `stale` e `ahead`;
+   - órfãos (com "limpar"), histórico (`log`), notas, cancelar/reativar.
+   - Cada ação grava o ficheiro de imediato; campos de texto com debounce.
+
+---
+
+## Marcos (um por sessão, pela ordem)
+
+Cada marco termina com os critérios verificados e descritos no fim da sessão. Modelo sugerido entre parênteses; os testes do marco são o critério, não o modelo.
+
+Escolha de modelo e esforço: Sonnet com esforço *medium* nos marcos M0, M1, M3, M5 e M6; Opus com esforço *high* em M2 e M4 (ou Opus em todos, se se preferir um só modelo: *medium* nos simples, *high* em M2 e M4). Se o Sonnet falhar os critérios de um marco à segunda tentativa, repetir esse marco com Opus. *Extra high* só para diagnosticar um marco que falhou ou rever o M2. Fable só para essa revisão ou se um marco obrigar a repensar o desenho.
+
+**M0 — Esqueleto e prova técnica** (Sonnet)
+Copiar este plano para `PLANO.md`. Descarregar `vendor/bpmn-js` e gerar `vendor/smol-toml/smol-toml.js`. `index.html` com os scripts por ordem e o truque `BpmnViewer`/`BpmnModeler`. Página de prova: modeler a abrir um diagrama mínimo, `TOML.parse` a funcionar, escolher pasta e escrever/ler um ficheiro.
+*Critérios:* em Chrome, via `file://`, o modeler desenha, o global `TOML` existe e a escrita na pasta funciona; `node -e "require('./vendor/smol-toml/smol-toml.js').parse('a = 1')"` corre sem erro. Se `showDirectoryPicker` ou IndexedDB falharem em `file://`, registar no README que a app se abre por `python3 -m http.server` ou alojamento estático (os dados continuam locais) e prosseguir.
+
+**M1 — Formatos e modelo** (Sonnet)
+`util.js`, `toml-io.js`, `model.js`, pasta `exemplo/` com um workflow (inclui gateway exclusivo, paralelo, um ciclo de retrabalho e um Data Object) e duas instâncias.
+*Critérios:* `node --test tests/` verde — `serialize(parse(ficheiro)) === ficheiro` byte a byte para os ficheiros de exemplo; `parse(serialize(obj))` igual a `obj`; strings com aspas, `\`, quebras de linha, `#` e acentos; chaves com `.`; normalização de datas; ficheiro reformatado à mão (ordem de chaves diferente, tabelas inline vs. normais) é lido corretamente; `effectiveInputs` (acrescenta, descarta, mantém ordem); validações.
+
+**M2 — Grafo e motor** (Opus recomendado)
+`bpmn-graph.js`, `engine.js` conforme a secção "Grafo e motor".
+*Critérios:* testes com grafos em objetos simples a cobrir: sequência; XOR com e sem decisão; AND fork/join; ciclo com retrabalho; cada tipo de condição; `force`/`skip`/`reopen`; todas as linhas da tabela de propagação (derivar a mesma instância contra o workflow antes e depois da alteração); órfãos; `stuck`. `bpmn-graph.parse` testado no browser com o XML de exemplo (página `tests/graph.html` que mostra passou/falhou).
+
+**M3 — Armazenamento e navegação** (Sonnet)
+`storage.js`, `repo.js`, `router.js`, `home.js`, `workflow.js`, modo `?demo`, modo só de leitura.
+*Critérios:* em `?demo`, lista de workflows e de instâncias com estados corretos; criar workflow e instância cria os ficheiros; conflito detetado quando o ficheiro é alterado por fora.
+
+**M4 — Editor de workflows** (Opus recomendado)
+`designer.js` completo.
+*Critérios:* criar atividades, editar condição e entradas, ligar um Data Object a uma atividade e vê-lo surgir na lista; gravar, recarregar a página e encontrar tudo igual; o `.toml` gravado segue a disposição dos exemplos e o `.bpmn` abre sem erros em https://demo.bpmn.io; importar um `.bpmn` externo.
+
+**M5 — Seguimento de instâncias** (Sonnet)
+`instance.js` completo.
+*Critérios:* percorrer o workflow de exemplo do início ao fim, incluindo decisão num gateway, ramo paralelo, retrabalho, forçar e reabrir; o ficheiro da instância reflete cada ação; marcadores e etiquetas do diagrama coincidem com o painel.
+
+**M6 — Acabamentos** (Sonnet)
+Resumo de impacto ao gravar um workflow (derivar todas as instâncias antes/depois e listar as que mudam de estado ou ganham órfãos, com confirmação); estados vazios e mensagens de erro; `README.md` (como abrir, formato dos ficheiros, como regenerar `vendor/`, limitações).
+
+### Fora de âmbito na v1
+Entradas ad hoc só de uma instância; saídas de atividades (`dataOutputAssociation`); execução do interior de sub-processos; gateways inclusivos e baseados em eventos; temporizadores; multiutilizador/GitHub (a interface de `storage` já permite acrescentar um adaptador mais tarde).
+
+---
+
+## Verificação ponta a ponta
+
+1. `node --test tests/` — todos os testes verdes.
+2. `python3 -m http.server 8000` na raiz e abrir `http://localhost:8000/?demo` em Chrome; consola sem erros.
+3. Cenário de propagação (o requisito central):
+   1. criar workflow `A → B → Fim`, com B em `all` e duas entradas;
+   2. criar duas instâncias; na primeira concluir A; na segunda concluir A e B;
+   3. editar o workflow: inserir X entre A e B e acrescentar uma terceira entrada a B; gravar (ver resumo de impacto);
+   4. instância 1: X ativa, B pendente com 3 entradas; instância 2: X ativa, B "concluída antecipadamente" com aviso `stale`;
+   5. remover X: ambas voltam ao estado anterior e o estado de X aparece como órfão.
+4. Abrir `index.html` por duplo clique (`file://`) em Chrome, escolher uma pasta real, repetir o passo 3.1–3.2, fechar e reabrir o browser: a pasta reabre com um clique e os `.toml`/`.bpmn` no disco correspondem ao que se vê.
+5. Editar um `.toml` de instância num editor de texto (pôr `checked = true` numa entrada), voltar à app: a alteração aparece.
+6. Abrir em Safari ou Firefox: modo só de leitura, sem ações de edição.
+
+### Tipos de entrada e links (adenda)
+
+Cada entrada do workflow tem `type` (`text` por omissão, `date` AAAA-MM-DD, `money` `#.##0,00 €`, `number` `#.##0,00`, `bool` = «Label»: rótulo com caixa de validação e link opcional, sem campo de texto; `label` lê-se como `bool`) e `link = true` opcional (só então há URI de referência no workflow e URI da instância). `date`/`money`/`number` guardam `value` canónico na instância (`2026-12-02`, `1234.50`); `text` usa o campo `note`; `bool` não tem campo de texto. Entradas antigas com `uri` e sem `link` são lidas como `link = true`.
+
+Tipos `list` (escolha de uma opção) e `checklist` (várias): as opções definem-se no workflow (`options = ["a", "b"]`, uma por linha no desenhador). Na instância, `list` guarda `value` e `checklist` guarda `values = [...]` (pela ordem das opções). Opções entretanto removidas do workflow continuam visíveis, marcadas "(removida)".

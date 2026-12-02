@@ -1,0 +1,22 @@
+schema = 1
+id = "2026-12-02-maria-costa"
+workflow = "admissao"
+title = "Maria Costa"
+created = 2026-12-02T09:00:00Z
+updated = 2026-12-02T09:20:00Z
+cancelled = false
+
+[activities.Activity_Docs.checks.in_cc0001]
+checked = true
+at = 2026-12-02T09:20:00Z
+uri = "https://drive.exemplo.pt/maria/cc.pdf"
+
+[[log]]
+at = 2026-12-02T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-02T09:20:00Z
+event = "check"
+element = "Activity_Docs"
+note = "in_cc0001"

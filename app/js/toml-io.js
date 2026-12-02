@@ -1,0 +1,239 @@
+/*
+ * Leitura (smol-toml) e escrita (serializador próprio) de workflows e instâncias.
+ * Os parse* devolvem objetos normalizados (campos por defeito preenchidos);
+ * os serialize* emitem sempre a mesma disposição canónica.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else (root.WF = root.WF || {}).tomlIo = api;
+})(typeof self !== 'undefined' ? self : globalThis, function () {
+
+  var T = (typeof TOML !== 'undefined') ? TOML : require('../../vendor/smol-toml/smol-toml.js');
+
+  var RULES = ['none', 'any', 'all', 'min'];
+  var ISO_Z = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
+
+  /* ------------------------------ leitura ------------------------------ */
+
+  function dateStr(v) {
+    if (v == null) return '';
+    // TomlDate sobrepõe toISOString (devolve o texto original): normalizar pelo instante.
+    if (v instanceof Date) return new Date(v.getTime()).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    return String(v);
+  }
+  function str(v) { return v == null ? '' : String(v); }
+  // Um bloco """\n…\n""" guarda o texto com um '\n' final a mais: retira-o.
+  function notesStr(v) { return str(v).replace(/\n$/, ''); }
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date); }
+  function obj(v) { return isObj(v) ? v : {}; }
+
+  function checkSchema(raw, what) {
+    var s = raw.schema == null ? 1 : raw.schema;
+    if (s !== 1) throw new Error(what + ': versão de esquema não suportada (' + s + ')');
+  }
+  function required(raw, key, what) {
+    if (typeof raw[key] !== 'string' || !raw[key]) throw new Error(what + ': campo obrigatório em falta: ' + key);
+    return raw[key];
+  }
+
+  function parseWorkflow(text) {
+    var raw = T.parse(text);
+    checkSchema(raw, 'workflow');
+    var wf = {
+      schema: 1,
+      id: required(raw, 'id', 'workflow'),
+      name: str(raw.name),
+      description: str(raw.description),
+      updated: dateStr(raw.updated),
+      notes: notesStr(raw.notes),
+      activities: {}
+    };
+    var acts = obj(raw.activities);
+    Object.keys(acts).forEach(function (aid) {
+      var a = obj(acts[aid]);
+      var rule = a.rule == null ? 'none' : String(a.rule);
+      if (RULES.indexOf(rule) < 0) throw new Error('atividade ' + aid + ': regra inválida "' + rule + '"');
+      var act = { name: str(a.name), rule: rule, inputs: [] };
+      if (rule === 'min') {
+        var n = Number(a.min);
+        if (!Number.isInteger(n) || n < 1) throw new Error('atividade ' + aid + ': "min" tem de ser um inteiro ≥ 1');
+        act.min = n;
+      }
+      (Array.isArray(a.inputs) ? a.inputs : []).forEach(function (i) {
+        i = obj(i);
+        if (typeof i.id !== 'string' || !i.id) throw new Error('atividade ' + aid + ': entrada sem id');
+        var isDo = i.dataObject === true;
+        var ty = str(i.type); if (ty === 'label') ty = 'bool'; // 'label' = antigo nome de 'bool'
+        act.inputs.push({ id: i.id, label: isDo ? '' : str(i.label), uri: str(i.uri),
+          link: i.link === true || (i.link === undefined && !!str(i.uri)),
+          type: ['text', 'date', 'money', 'number', 'list', 'checklist', 'bool'].indexOf(ty) >= 0 ? ty : 'text', dataObject: isDo });
+        var last = act.inputs[act.inputs.length - 1];
+        if (last.type === 'list' || last.type === 'checklist') last.options = (Array.isArray(i.options) ? i.options : []).map(str).filter(Boolean);
+      });
+      wf.activities[aid] = act;
+    });
+    return wf;
+  }
+
+  function parseInstance(text) {
+    var raw = T.parse(text);
+    checkSchema(raw, 'instância');
+    var inst = {
+      schema: 1,
+      id: required(raw, 'id', 'instância'),
+      workflow: required(raw, 'workflow', 'instância'),
+      title: str(raw.title),
+      created: dateStr(raw.created),
+      updated: dateStr(raw.updated),
+      cancelled: raw.cancelled === true,
+      notes: notesStr(raw.notes),
+      gateways: {},
+      activities: {},
+      log: []
+    };
+    var bds = obj(raw.boundaries);
+    if (Object.keys(bds).length) {
+      inst.boundaries = {};
+      Object.keys(bds).forEach(function (b) { inst.boundaries[b] = dateStr(bds[b]); });
+    }
+    var gws = obj(raw.gateways);
+    Object.keys(gws).forEach(function (g) { inst.gateways[g] = str(gws[g]); });
+    var acts = obj(raw.activities);
+    Object.keys(acts).forEach(function (aid) {
+      var a = obj(acts[aid]);
+      var act = {
+        done: dateStr(a.done),
+        forced: a.forced === true,
+        skipped: a.skipped === true,
+        checks: {}
+      };
+      if (a.started !== undefined && dateStr(a.started)) act.started = dateStr(a.started);
+      var checks = obj(a.checks);
+      Object.keys(checks).forEach(function (cid) {
+        var c = obj(checks[cid]);
+        act.checks[cid] = { checked: c.checked === true, at: dateStr(c.at), uri: str(c.uri), note: str(c.note), value: str(c.value) };
+        if (Array.isArray(c.values)) act.checks[cid].values = c.values.map(str);
+      });
+      inst.activities[aid] = act;
+    });
+    (Array.isArray(raw.log) ? raw.log : []).forEach(function (e) {
+      e = obj(e);
+      inst.log.push({ at: dateStr(e.at), event: str(e.event), element: str(e.element), note: str(e.note) });
+    });
+    return inst;
+  }
+
+  /* ------------------------------ escrita ------------------------------ */
+
+  var ESC = { '\\': '\\\\', '"': '\\"', '\b': '\\b', '\t': '\\t', '\n': '\\n', '\f': '\\f', '\r': '\\r' };
+  function esc(c) {
+    if (ESC[c]) return ESC[c];
+    return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4);
+  }
+
+  function q(s) { return '"' + String(s).replace(/[\\"\u0000-\u001f\u007f]/g, esc) + '"'; }
+
+  // Texto multilinha: \n e \t ficam literais, o resto escapa-se.
+  function mq(s) {
+    var body = String(s)
+      .replace(/[\\\u0000-\u0008\u000b-\u001f\u007f]/g, esc)
+      .replace(/"""/g, '""\\"');
+    return '"""\n' + body + '\n"""';
+  }
+
+  function key(k) { return /^[A-Za-z0-9_-]+$/.test(k) ? k : q(k); }
+  function dt(s) { return ISO_Z.test(s) ? s : q(s); }
+
+  function kv(name, value) { return name + ' = ' + value; }
+
+  function inputLine(i) {
+    var p = [kv('id', q(i.id))];
+    if (i.dataObject) p.push('dataObject = true');
+    else p.push(kv('label', q(i.label || '')));
+    if (i.type && i.type !== 'text') p.push(kv('type', q(i.type)));
+    if (i.options && (i.type === 'list' || i.type === 'checklist')) p.push('options = [' + i.options.map(q).join(', ') + ']');
+    if (i.link) p.push('link = true');
+    if (i.uri) p.push(kv('uri', q(i.uri)));
+    return '  { ' + p.join(', ') + ' },';
+  }
+
+  function serializeWorkflow(wf) {
+    var head = ['schema = 1', kv('id', q(wf.id)), kv('name', q(wf.name || ''))];
+    if (wf.description) head.push(kv('description', q(wf.description)));
+    if (wf.updated) head.push(kv('updated', dt(wf.updated)));
+    if (wf.notes) head.push(kv('notes', mq(wf.notes)));
+    var blocks = [head.join('\n')];
+    Object.keys(wf.activities || {}).forEach(function (aid) {
+      var a = wf.activities[aid];
+      var l = ['[activities.' + key(aid) + ']'];
+      if (a.name) l.push(kv('name', q(a.name)));
+      l.push(kv('rule', q(a.rule || 'none')));
+      if (a.rule === 'min') l.push(kv('min', String(a.min)));
+      if (a.inputs && a.inputs.length) {
+        l.push('inputs = [');
+        a.inputs.forEach(function (i) { l.push(inputLine(i)); });
+        l.push(']');
+      }
+      blocks.push(l.join('\n'));
+    });
+    return blocks.join('\n\n') + '\n';
+  }
+
+  function serializeInstance(inst) {
+    var head = ['schema = 1', kv('id', q(inst.id)), kv('workflow', q(inst.workflow)), kv('title', q(inst.title || ''))];
+    if (inst.created) head.push(kv('created', dt(inst.created)));
+    if (inst.updated) head.push(kv('updated', dt(inst.updated)));
+    head.push(kv('cancelled', inst.cancelled ? 'true' : 'false'));
+    if (inst.notes) head.push(kv('notes', mq(inst.notes)));
+    var blocks = [head.join('\n')];
+
+    var gk = Object.keys(inst.gateways || {});
+    if (gk.length) {
+      blocks.push(['[gateways]'].concat(gk.map(function (g) { return kv(key(g), q(inst.gateways[g])); })).join('\n'));
+    }
+
+    var bk = Object.keys(inst.boundaries || {});
+    if (bk.length) {
+      blocks.push(['[boundaries]'].concat(bk.map(function (b) { return kv(key(b), dt(inst.boundaries[b])); })).join('\n'));
+    }
+
+    Object.keys(inst.activities || {}).forEach(function (aid) {
+      var a = inst.activities[aid];
+      var ck = Object.keys(a.checks || {});
+      var l = [];
+      if (a.started) l.push(kv('started', dt(a.started)));
+      if (a.done) l.push(kv('done', dt(a.done)));
+      if (a.forced) l.push('forced = true');
+      if (a.skipped) l.push('skipped = true');
+      if (l.length || !ck.length) blocks.push(['[activities.' + key(aid) + ']'].concat(l).join('\n'));
+      ck.forEach(function (cid) {
+        var c = a.checks[cid];
+        var cl = ['[activities.' + key(aid) + '.checks.' + key(cid) + ']', kv('checked', c.checked ? 'true' : 'false')];
+        if (c.at) cl.push(kv('at', dt(c.at)));
+        if (c.uri) cl.push(kv('uri', q(c.uri)));
+        if (c.value) cl.push(kv('value', q(c.value)));
+        if (c.values && c.values.length) cl.push('values = [' + c.values.map(q).join(', ') + ']');
+        if (c.note) cl.push(kv('note', q(c.note)));
+        blocks.push(cl.join('\n'));
+      });
+    });
+
+    (inst.log || []).forEach(function (e) {
+      var l = ['[[log]]', kv('at', dt(e.at)), kv('event', q(e.event))];
+      if (e.element) l.push(kv('element', q(e.element)));
+      if (e.note) l.push(kv('note', q(e.note)));
+      blocks.push(l.join('\n'));
+    });
+
+    return blocks.join('\n\n') + '\n';
+  }
+
+  return {
+    RULES: RULES,
+    parseWorkflow: parseWorkflow,
+    parseInstance: parseInstance,
+    serializeWorkflow: serializeWorkflow,
+    serializeInstance: serializeInstance
+  };
+});

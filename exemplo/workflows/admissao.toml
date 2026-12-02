@@ -1,0 +1,37 @@
+schema = 1
+id = "admissao"
+name = "Admissão de colaborador"
+description = "Processo de entrada de novos colaboradores"
+updated = 2026-12-01T16:00:00Z
+notes = """
+Exemplo com gateway exclusivo (com retrabalho), ramo paralelo e um Data Object.
+"""
+
+[activities.Activity_Docs]
+name = "Recolher documentos"
+rule = "min"
+min = 2
+inputs = [
+  { id = "in_cc0001", label = "Cartão de cidadão", link = true, uri = "https://exemplo.pt/modelos/cc.pdf" },
+  { id = "in_iban01", label = "IBAN válido", type = "bool" },
+  { id = "DataObjectReference_Form", dataObject = true, link = true, uri = "https://exemplo.pt/modelos/formulario.pdf" },
+]
+
+[activities.Activity_Conta]
+name = "Criar conta de utilizador"
+rule = "all"
+inputs = [
+  { id = "in_pedido", label = "Data do pedido", type = "date" },
+]
+
+[activities.Activity_Equip]
+name = "Preparar equipamento"
+rule = "any"
+inputs = [
+  { id = "in_termo1", label = "Valor do equipamento", type = "money" },
+  { id = "in_guia01", label = "Guia de entrega", link = true, uri = "https://exemplo.pt/modelos/guia.pdf" },
+]
+
+[activities.Activity_Acolh]
+name = "Acolhimento"
+rule = "none"

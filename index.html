@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Workflows BPMN</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="vendor/bpmn-js/assets/diagram-js.css">
+<link rel="stylesheet" href="vendor/bpmn-js/assets/bpmn-js.css">
+<link rel="stylesheet" href="vendor/bpmn-js/assets/bpmn-font/css/bpmn-embedded.css">
+<link rel="stylesheet" href="app/css/app.css">
+</head>
+<body>
+<header id="hdr"></header>
+<main id="app"><p class="empty">A carregar…</p></main>
+
+<!-- bpmn-js: os dois UMD definem window.BpmnJS; guardar cada um com nome próprio -->
+<script src="vendor/bpmn-js/bpmn-navigated-viewer.production.min.js"></script>
+<script>window.BpmnViewer = window.BpmnJS;</script>
+<script src="vendor/bpmn-js/bpmn-modeler.production.min.js"></script>
+<script>window.BpmnModeler = window.BpmnJS;</script>
+<script src="vendor/smol-toml/smol-toml.js"></script>
+
+<script src="app/js/util.js"></script>
+<script src="app/js/toml-io.js"></script>
+<script src="app/js/model.js"></script>
+<script src="app/js/bpmn-graph.js"></script>
+<script src="app/js/engine.js"></script>
+<script src="app/js/exemplo.js"></script>
+<script src="app/js/storage.js"></script>
+<script src="app/js/repo.js"></script>
+<script src="app/js/ui/dialog.js"></script>
+<script src="app/js/ui/router.js"></script>
+<script src="app/js/ui/home.js"></script>
+<script src="app/js/ui/workflow.js"></script>
+<script src="app/js/ui/designer.js"></script>
+<script src="app/js/ui/instance.js"></script>
+<script src="app/js/main.js"></script>
+</body>
+</html>

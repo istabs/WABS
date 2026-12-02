@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Admissao" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_Admissao" isExecutable="false">
+    <bpmn:startEvent id="Start_1" name="Novo colaborador">
+      <bpmn:outgoing>Flow_Start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Activity_Docs" name="Recolher documentos">
+      <bpmn:incoming>Flow_Start</bpmn:incoming>
+      <bpmn:incoming>Flow_Nao</bpmn:incoming>
+      <bpmn:outgoing>Flow_DocsValid</bpmn:outgoing>
+      <bpmn:dataInputAssociation id="DataInputAssociation_1">
+        <bpmn:sourceRef>DataObjectReference_Form</bpmn:sourceRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:task>
+    <bpmn:dataObject id="DataObject_Form" />
+    <bpmn:dataObjectReference id="DataObjectReference_Form" name="Formulário de admissão" dataObjectRef="DataObject_Form" />
+    <bpmn:exclusiveGateway id="Gateway_Valid" name="Documentos válidos?">
+      <bpmn:incoming>Flow_DocsValid</bpmn:incoming>
+      <bpmn:outgoing>Flow_Sim</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Nao</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="Gateway_Fork">
+      <bpmn:incoming>Flow_Sim</bpmn:incoming>
+      <bpmn:outgoing>Flow_ForkConta</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ForkEquip</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:task id="Activity_Conta" name="Criar conta de utilizador">
+      <bpmn:incoming>Flow_ForkConta</bpmn:incoming>
+      <bpmn:outgoing>Flow_ContaJoin</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Activity_Equip" name="Preparar equipamento">
+      <bpmn:incoming>Flow_ForkEquip</bpmn:incoming>
+      <bpmn:outgoing>Flow_EquipJoin</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:parallelGateway id="Gateway_Join">
+      <bpmn:incoming>Flow_ContaJoin</bpmn:incoming>
+      <bpmn:incoming>Flow_EquipJoin</bpmn:incoming>
+      <bpmn:outgoing>Flow_JoinAcolh</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:task id="Activity_Acolh" name="Acolhimento">
+      <bpmn:incoming>Flow_JoinAcolh</bpmn:incoming>
+      <bpmn:outgoing>Flow_AcolhEnd</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_1" name="Concluído">
+      <bpmn:incoming>Flow_AcolhEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start" sourceRef="Start_1" targetRef="Activity_Docs" />
+    <bpmn:sequenceFlow id="Flow_DocsValid" sourceRef="Activity_Docs" targetRef="Gateway_Valid" />
+    <bpmn:sequenceFlow id="Flow_Sim" name="Sim" sourceRef="Gateway_Valid" targetRef="Gateway_Fork" />
+    <bpmn:sequenceFlow id="Flow_Nao" name="Não" sourceRef="Gateway_Valid" targetRef="Activity_Docs" />
+    <bpmn:sequenceFlow id="Flow_ForkConta" sourceRef="Gateway_Fork" targetRef="Activity_Conta" />
+    <bpmn:sequenceFlow id="Flow_ForkEquip" sourceRef="Gateway_Fork" targetRef="Activity_Equip" />
+    <bpmn:sequenceFlow id="Flow_ContaJoin" sourceRef="Activity_Conta" targetRef="Gateway_Join" />
+    <bpmn:sequenceFlow id="Flow_EquipJoin" sourceRef="Activity_Equip" targetRef="Gateway_Join" />
+    <bpmn:sequenceFlow id="Flow_JoinAcolh" sourceRef="Gateway_Join" targetRef="Activity_Acolh" />
+    <bpmn:sequenceFlow id="Flow_AcolhEnd" sourceRef="Activity_Acolh" targetRef="End_1" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_Admissao">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="128" y="145" width="85" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Docs_di" bpmnElement="Activity_Docs">
+        <dc:Bounds x="240" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectReference_Form_di" bpmnElement="DataObjectReference_Form">
+        <dc:Bounds x="172" y="205" width="36" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="150" y="262" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Valid_di" bpmnElement="Gateway_Valid" isMarkerVisible="true">
+        <dc:Bounds x="400" y="95" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="386" y="65" width="78" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Fork_di" bpmnElement="Gateway_Fork">
+        <dc:Bounds x="520" y="95" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Conta_di" bpmnElement="Activity_Conta">
+        <dc:Bounds x="620" y="20" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Equip_di" bpmnElement="Activity_Equip">
+        <dc:Bounds x="620" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Join_di" bpmnElement="Gateway_Join">
+        <dc:Bounds x="780" y="95" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Acolh_di" bpmnElement="Activity_Acolh">
+        <dc:Bounds x="880" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_1_di" bpmnElement="End_1">
+        <dc:Bounds x="1032" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1020" y="145" width="60" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_di" bpmnElement="Flow_Start">
+        <di:waypoint x="188" y="120" /><di:waypoint x="240" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DocsValid_di" bpmnElement="Flow_DocsValid">
+        <di:waypoint x="340" y="120" /><di:waypoint x="400" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Sim_di" bpmnElement="Flow_Sim">
+        <di:waypoint x="450" y="120" /><di:waypoint x="520" y="120" />
+        <bpmndi:BPMNLabel><dc:Bounds x="475" y="102" width="20" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Nao_di" bpmnElement="Flow_Nao">
+        <di:waypoint x="425" y="145" /><di:waypoint x="425" y="300" /><di:waypoint x="290" y="300" /><di:waypoint x="290" y="160" />
+        <bpmndi:BPMNLabel><dc:Bounds x="432" y="200" width="22" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ForkConta_di" bpmnElement="Flow_ForkConta">
+        <di:waypoint x="545" y="95" /><di:waypoint x="545" y="60" /><di:waypoint x="620" y="60" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ForkEquip_di" bpmnElement="Flow_ForkEquip">
+        <di:waypoint x="545" y="145" /><di:waypoint x="545" y="210" /><di:waypoint x="620" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ContaJoin_di" bpmnElement="Flow_ContaJoin">
+        <di:waypoint x="720" y="60" /><di:waypoint x="805" y="60" /><di:waypoint x="805" y="95" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_EquipJoin_di" bpmnElement="Flow_EquipJoin">
+        <di:waypoint x="720" y="210" /><di:waypoint x="805" y="210" /><di:waypoint x="805" y="145" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_JoinAcolh_di" bpmnElement="Flow_JoinAcolh">
+        <di:waypoint x="830" y="120" /><di:waypoint x="880" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AcolhEnd_di" bpmnElement="Flow_AcolhEnd">
+        <di:waypoint x="980" y="120" /><di:waypoint x="1032" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataInputAssociation_1_di" bpmnElement="DataInputAssociation_1">
+        <di:waypoint x="206" y="205" /><di:waypoint x="253" y="160" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

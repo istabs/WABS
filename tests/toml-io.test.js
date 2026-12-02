@@ -1,0 +1,144 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const io = require('../app/js/toml-io.js');
+
+const EX = path.join(__dirname, '..', 'exemplo');
+const read = (...p) => fs.readFileSync(path.join(EX, ...p), 'utf8');
+
+test('workflow de exemplo: serialize(parse(f)) === f', () => {
+  const f = read('workflows', 'admissao.toml');
+  assert.equal(io.serializeWorkflow(io.parseWorkflow(f)), f);
+});
+
+test('instâncias de exemplo: serialize(parse(f)) === f', () => {
+  for (const n of ['2026-12-01-joao-silva.toml', '2026-12-02-maria-costa.toml']) {
+    const f = read('instances', 'admissao', n);
+    assert.equal(io.serializeInstance(io.parseInstance(f)), f, n);
+  }
+});
+
+test('parse do workflow de exemplo', () => {
+  const wf = io.parseWorkflow(read('workflows', 'admissao.toml'));
+  assert.equal(wf.id, 'admissao');
+  assert.equal(wf.updated, '2026-12-01T16:00:00Z');
+  assert.equal(wf.activities.Activity_Docs.rule, 'min');
+  assert.equal(wf.activities.Activity_Docs.min, 2);
+  assert.equal(wf.activities.Activity_Docs.inputs.length, 3);
+  assert.deepEqual(wf.activities.Activity_Docs.inputs[2],
+    { id: 'DataObjectReference_Form', label: '', uri: 'https://exemplo.pt/modelos/formulario.pdf', link: true, type: 'text', dataObject: true });
+  assert.equal(wf.activities.Activity_Acolh.rule, 'none');
+  assert.deepEqual(wf.activities.Activity_Acolh.inputs, []);
+  assert.equal(wf.notes, 'Exemplo com gateway exclusivo (com retrabalho), ramo paralelo e um Data Object.');
+});
+
+test('parse da instância: datas normalizadas e defaults', () => {
+  const i = io.parseInstance(read('instances', 'admissao', '2026-12-01-joao-silva.toml'));
+  assert.equal(i.created, '2026-12-01T16:10:00Z');
+  assert.equal(i.activities.Activity_Docs.done, '2026-12-02T10:00:00Z');
+  assert.equal(i.activities.Activity_Docs.checks.in_cc0001.note, 'cópia certificada');
+  assert.equal(i.activities.Activity_Conta.done, '');
+  assert.equal(i.activities.Activity_Conta.forced, false);
+  assert.equal(i.gateways.Gateway_Valid, 'Flow_Sim');
+  assert.equal(i.log.length, 6);
+  assert.equal(i.notes, 'Entra a 15 de dezembro.\nFalta confirmar o equipamento.');
+});
+
+test('parse(serialize(obj)) deep-equal obj (workflow)', () => {
+  const wf = {
+    schema: 1, id: 'x', name: 'Nome "com" \\ aspas', description: 'd\tcom tab', updated: '2026-01-02T03:04:05Z',
+    notes: 'linha 1\n  linha 2 com """ aspas e \\ e # cardinal\n\nfim',
+    activities: {
+      'Activity.com.ponto': { name: 'Ação ç', rule: 'min', min: 3, inputs: [
+        { id: 'in_a', label: 'Rótulo # não é comentário', uri: 'https://x/?a=1&b="2"', link: true, type: 'date', dataObject: false },
+        { id: 'DO_1', label: '', uri: '', link: false, type: 'money', dataObject: true }] },
+      Act_B: { name: '', rule: 'all', inputs: [] }
+    }
+  };
+  assert.deepEqual(io.parseWorkflow(io.serializeWorkflow(wf)), wf);
+});
+
+test('parse(serialize(obj)) deep-equal obj (instância)', () => {
+  const inst = {
+    schema: 1, id: 'i-1', workflow: 'x', title: 'Título "q" \\ ç', created: '2026-01-02T03:04:05Z', updated: '2026-01-02T03:04:06Z',
+    cancelled: true, notes: 'a\nb\tc\u0001d',
+    gateways: { 'Gateway.1': 'Flow_1' },
+    activities: {
+      'Act.1': { done: '2026-01-02T03:04:07Z', forced: true, skipped: true, checks: {
+        'in.a': { checked: true, at: '2026-01-02T03:04:08Z', uri: 'u', note: 'n "x"', value: '1234.50' },
+        in_b: { checked: false, at: '', uri: '', note: '', value: '' } } },
+      Act_2: { done: '', forced: false, skipped: false, checks: { in_c: { checked: true, at: '', uri: '', note: '', value: '' } } },
+      Act_3: { done: '', forced: false, skipped: false, checks: {} }
+    },
+    log: [{ at: '2026-01-02T03:04:05Z', event: 'create', element: '', note: '' },
+          { at: '2026-01-02T03:04:09Z', event: 'force', element: 'Act.1', note: 'porque sim' }]
+  };
+  assert.deepEqual(io.parseInstance(io.serializeInstance(inst)), inst);
+});
+
+test('serialização é idempotente e põe o log no fim', () => {
+  const f = read('instances', 'admissao', '2026-12-01-joao-silva.toml');
+  const once = io.serializeInstance(io.parseInstance(f));
+  assert.equal(io.serializeInstance(io.parseInstance(once)), once);
+  assert.ok(once.indexOf('[[log]]') > once.lastIndexOf('[activities.'));
+});
+
+test('ficheiro reformatado à mão é lido corretamente', () => {
+  const hand = `
+# comentário
+cancelled = false
+workflow = "admissao"
+id = "i-1"
+title = 'Sem escapes'
+created = "2026-12-01T16:10:00Z"
+updated = 2026-12-01T16:10:00.500+00:00
+log = [ { at = 2026-12-01T16:10:00Z, event = "create" } ]
+
+[activities]
+Activity_Docs = { done = 2026-12-02T10:00:00Z, checks = { in_a = { checked = true, uri = "u" } } }
+`;
+  const i = io.parseInstance(hand);
+  assert.equal(i.title, 'Sem escapes');
+  assert.equal(i.created, '2026-12-01T16:10:00Z');
+  assert.equal(i.updated, '2026-12-01T16:10:00Z');
+  assert.equal(i.activities.Activity_Docs.done, '2026-12-02T10:00:00Z');
+  assert.deepEqual(i.activities.Activity_Docs.checks.in_a, { checked: true, at: '', uri: 'u', note: '', value: '' });
+  assert.deepEqual(i.log, [{ at: '2026-12-01T16:10:00Z', event: 'create', element: '', note: '' }]);
+
+  const w = io.parseWorkflow(`id = "w"\nname = "W"\nactivities = { A = { rule = "any", inputs = [ { id = "x", label = "L" } ] } }`);
+  assert.deepEqual(w.activities.A, { name: '', rule: 'any', inputs: [{ id: 'x', label: 'L', uri: '', link: false, type: 'text', dataObject: false }] });
+});
+
+test('erros claros em ficheiros inválidos', () => {
+  assert.throws(() => io.parseWorkflow('name = "x"'), /id/);
+  assert.throws(() => io.parseWorkflow('id = "w"\n[activities.A]\nrule = "xpto"'), /regra inválida/);
+  assert.throws(() => io.parseWorkflow('id = "w"\n[activities.A]\nrule = "min"\nmin = 0'), /min/);
+  assert.throws(() => io.parseWorkflow('id = "w"\nschema = 2'), /esquema/);
+  assert.throws(() => io.parseInstance('id = "i"'), /workflow/);
+  assert.throws(() => io.parseWorkflow('isto não é toml ='), /./);
+});
+
+test('opções e valores de lista/checklist fazem round-trip', () => {
+  const io = require('../app/js/toml-io.js');
+  const wf = { schema: 1, id: 'x', name: 'X', description: '', updated: '2026-01-02T03:04:05Z', notes: '', activities: { A: { name: 'A', rule: 'none',
+    inputs: [{ id: 'l', label: 'L', uri: '', link: false, type: 'list', options: ['um, dois', 'tr"ês'], dataObject: false }] } } };
+  assert.deepEqual(io.parseWorkflow(io.serializeWorkflow(wf)), wf);
+  const inst = { schema: 1, id: 'i', workflow: 'x', title: 't', created: '2026-01-02T03:04:05Z', updated: '2026-01-02T03:04:05Z', cancelled: false, notes: '', gateways: {},
+    activities: { A: { done: '', forced: false, skipped: false, checks: { c: { checked: false, at: '', uri: '', note: '', value: '', values: ['a', 'b'] } } } }, log: [] };
+  assert.deepEqual(io.parseInstance(io.serializeInstance(inst)), inst);
+});
+
+test('started faz round-trip', () => {
+  const io = require('../app/js/toml-io.js');
+  const inst = { schema: 1, id: 'i', workflow: 'x', title: 't', created: '2026-01-02T03:04:05Z', updated: '2026-01-02T03:04:05Z', cancelled: false, notes: '', gateways: {},
+    activities: { A: { done: '2026-01-03T00:00:00Z', started: '2026-01-02T05:00:00Z', forced: false, skipped: false, checks: {} } }, log: [] };
+  assert.deepEqual(io.parseInstance(io.serializeInstance(inst)), inst);
+});
+
+test('boundaries fazem round-trip', () => {
+  const io = require('../app/js/toml-io.js');
+  const inst = { schema: 1, id: 'i', workflow: 'x', title: 't', created: '2026-01-02T03:04:05Z', updated: '2026-01-02T03:04:05Z', cancelled: false, notes: '', gateways: {},
+    boundaries: { 'Event.1': '2026-01-03T00:00:00Z' }, activities: {}, log: [] };
+  assert.deepEqual(io.parseInstance(io.serializeInstance(inst)), inst);
+});

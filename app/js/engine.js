@@ -1,0 +1,592 @@
+/*
+ * Motor: deriva o estado de uma instância a partir de (grafo do workflow + configuração + factos da instância)
+ * e aplica ações (redutores puros que devolvem uma nova instância).
+ * A instância nunca guarda "posição atual": só factos (concluída, marcada, decisão).
+ */
+(function (root, factory) {
+  var node = typeof require === 'function' && typeof module === 'object';
+  var api = factory(node ? require('./model.js') : root.WF.model, node ? require('./util.js') : root.WF.util);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else (root.WF = root.WF || {}).engine = api;
+})(typeof self !== 'undefined' ? self : globalThis, function (model, util) {
+
+  /* ------------------------------ condições ------------------------------ */
+
+  function ruleOk(rule, min, checked, total) {
+    switch (rule) {
+      case 'any': return checked >= 1;
+      case 'all': return checked === total;
+      case 'min': return checked >= min;
+      default: return true;
+    }
+  }
+
+  function ruleText(rule, min, checked, total) {
+    var base = { none: 'Sem condição', any: 'Pelo menos uma', all: 'Todas', min: 'Pelo menos ' + min }[rule] || 'Sem condição';
+    return total ? base + ' — ' + checked + '/' + total + ' marcadas' : base;
+  }
+
+  function blankActivity() { return { done: '', forced: false, skipped: false, checks: {} }; }
+
+  /* ------------------------------ derivação ------------------------------ */
+
+  function derive(graph, workflow, instance) {
+    var wfActs = (workflow && workflow.activities) || {};
+    var facts = instance.activities || {};
+    var decisions = instance.gateways || {};
+    var fires = instance.boundaries || {};
+    var st = {};
+
+    Object.keys(graph.nodes).forEach(function (id) {
+      var n = graph.nodes[id];
+      var s = { id: id, kind: n.kind, type: n.type, name: n.name, status: 'pending', reached: false };
+      if (n.kind === 'activity') {
+        var cfg = wfActs[id];
+        var f = facts[id] || blankActivity();
+        var inputs = model.effectiveInputs(cfg, n.dataInputs);
+        var checks = f.checks || {};
+        var counted = inputs;
+        var checked = counted.filter(function (i) { return checks[i.id] && checks[i.id].checked; }).length;
+        s.rule = cfg ? cfg.rule : 'none';
+        s.min = cfg && cfg.rule === 'min' ? cfg.min : 0;
+        s.inputs = inputs;
+        s.checks = checks;
+        s.checked = checked;
+        s.total = counted.length;
+        s.ruleOk = ruleOk(s.rule, s.min, checked, counted.length);
+        s.ruleText = ruleText(s.rule, s.min, checked, counted.length);
+        s.done = f.done || '';
+        s.forced = !!(f.done && f.forced);
+        s.skipped = !!(f.done && f.skipped);
+        s.ahead = false;
+        s.stale = !!f.done && !s.ruleOk && !s.forced;
+      }
+      if (n.kind === 'boundary') {
+        s.attachedTo = n.attachedTo; s.interrupting = n.interrupting; s.trigger = n.trigger;
+        s.firedAt = fires[id] || ''; s.armed = false;
+      }
+      if (n.kind === 'xor') { s.decision = decisions[id] || ''; s.awaitingDecision = false; }
+      st[id] = s;
+    });
+
+    function boundariesOf(aid) {
+      return Object.keys(graph.nodes).filter(function (b) { return graph.nodes[b].kind === 'boundary' && graph.nodes[b].attachedTo === aid; });
+    }
+
+    var fired = {}, arrivals = {}, takenFlows = {}, queue = [];
+
+    function fire(id, outs) {
+      fired[id] = true;
+      st[id].status = 'done';
+      if (st[id].kind === 'xor') st[id].awaitingDecision = false;
+      outs.forEach(function (f) { queue.push(f); });
+    }
+
+    function evaluate(id) {
+      var n = graph.nodes[id], s = st[id];
+      switch (n.kind) {
+        case 'activity':
+          var bds = boundariesOf(id);
+          var cut = bds.filter(function (b) { return st[b].firedAt && st[b].interrupting; });
+          if (s.done) {
+            if (cut.length) { s.interrupted = true; fire(id, []); } // interrompida: o fluxo normal não segue
+            else fire(id, n.outgoing);
+          } else s.status = 'active';
+          bds.forEach(function (b) {
+            if (st[b].firedAt) { st[b].reached = true; if (!fired[b]) fire(b, graph.nodes[b].outgoing); }
+            else if (s.status === 'active') st[b].armed = true;
+          });
+          break;
+        case 'xor':
+          if (n.outgoing.length <= 1) { fire(id, n.outgoing); break; }
+          if (s.decision && n.outgoing.indexOf(s.decision) >= 0) fire(id, [s.decision]);
+          else { s.status = 'active'; s.awaitingDecision = true; }
+          break;
+        case 'and':
+          if (Object.keys(arrivals[id]).length >= n.incoming.length) fire(id, n.outgoing);
+          else s.status = 'waiting';
+          break;
+        default: // start, end, pass
+          fire(id, n.outgoing);
+      }
+    }
+
+    Object.keys(graph.nodes).forEach(function (id) {
+      if (graph.nodes[id].kind === 'start') { st[id].reached = true; fire(id, graph.nodes[id].outgoing); }
+    });
+    while (queue.length) {
+      var fid = queue.shift();
+      var target = graph.flows[fid].target;
+      takenFlows[fid] = true;
+      (arrivals[target] = arrivals[target] || {})[fid] = true;
+      st[target].reached = true;
+      if (!fired[target]) evaluate(target);
+    }
+
+    var hasActive = false, endFired = false, waiting = [];
+    var summary = { activities: 0, done: 0, active: [] };
+    Object.keys(st).forEach(function (id) {
+      var s = st[id];
+      if (s.kind === 'activity') {
+        summary.activities++;
+        if (s.status === 'done') summary.done++;
+        if (s.status === 'active') summary.active.push(id);
+        if (!s.reached && s.done) s.ahead = true;
+      }
+      if (s.status === 'active') hasActive = true;
+      if (s.status === 'waiting') waiting.push(id);
+      if (s.kind === 'end' && s.status === 'done') endFired = true;
+    });
+
+    var status;
+    if (instance.cancelled) status = 'cancelled';
+    else if (hasActive) status = 'active';
+    else if (endFired) status = 'done';
+    else status = 'stuck';
+
+    var warnings = (graph.warnings || []).slice();
+    if (!hasActive && !endFired) {
+      waiting.forEach(function (id) {
+        warnings.push({ element: id, message: 'A junção paralela ' + (st[id].name ? '«' + st[id].name + '»' : id) + ' espera por um ramo que não foi seguido.' });
+      });
+    }
+
+    return {
+      nodes: st,
+      takenFlows: takenFlows,
+      status: status,
+      summary: summary,
+      orphans: orphans(graph, st, instance),
+      warnings: warnings
+    };
+  }
+
+  // Factos da instância que já não correspondem a nada no workflow. Nunca são apagados automaticamente.
+  function orphans(graph, st, instance) {
+    var out = [];
+    Object.keys(instance.activities || {}).forEach(function (aid) {
+      var n = graph.nodes[aid];
+      if (!n || n.kind !== 'activity') { out.push({ kind: 'activity', id: aid }); return; }
+      var ids = {};
+      st[aid].inputs.forEach(function (i) { ids[i.id] = true; });
+      Object.keys(instance.activities[aid].checks || {}).forEach(function (cid) {
+        if (!ids[cid]) out.push({ kind: 'check', activity: aid, id: cid });
+      });
+    });
+    Object.keys(instance.gateways || {}).forEach(function (gid) {
+      var n = graph.nodes[gid];
+      if (!n || n.kind !== 'xor' || n.outgoing.indexOf(instance.gateways[gid]) < 0) out.push({ kind: 'gateway', id: gid });
+    });
+    Object.keys(instance.boundaries || {}).forEach(function (bid) {
+      var n = graph.nodes[bid];
+      if (!n || n.kind !== 'boundary') out.push({ kind: 'boundary', id: bid });
+    });
+    return out;
+  }
+
+  /* ------------------------------ impacto de alterações ------------------------------ */
+
+  function nm(d, id) { return d.nodes[id].name || id; }
+
+  /*
+   * Compara o estado derivado de cada instância contra o workflow antigo e o novo.
+   * instances: [{id, title, inst}] -> [{id, title, before, after, changes: [texto]}], só as que mudam.
+   * statusLabels: {active:'Em curso', ...} (opcional, para o texto)
+   */
+  function impact(oldGraph, oldWf, newGraph, newWf, instances, statusLabels) {
+    var L = statusLabels || {};
+    var out = [];
+    instances.forEach(function (it) {
+      var a = derive(oldGraph, oldWf, it.inst), b = derive(newGraph, newWf, it.inst);
+      var changes = [];
+      if (a.status !== b.status) changes.push('Estado: ' + (L[a.status] || a.status) + ' → ' + (L[b.status] || b.status));
+      var wasActive = {}, nowActive = {};
+      a.summary.active.forEach(function (x) { wasActive[x] = true; });
+      b.summary.active.forEach(function (x) { nowActive[x] = true; });
+      var gained = b.summary.active.filter(function (x) { return !wasActive[x]; }).map(function (x) { return nm(b, x); });
+      var lost = a.summary.active.filter(function (x) { return !nowActive[x] && b.nodes[x]; }).map(function (x) { return nm(a, x); });
+      if (gained.length) changes.push('Passa a ativa: ' + gained.join(', '));
+      if (lost.length) changes.push('Deixa de estar ativa: ' + lost.join(', '));
+      var oldOrph = {};
+      a.orphans.forEach(function (o) { oldOrph[o.kind + '|' + (o.activity || '') + '|' + o.id] = true; });
+      var newOrph = b.orphans.filter(function (o) { return !oldOrph[o.kind + '|' + (o.activity || '') + '|' + o.id]; });
+      if (newOrph.length) changes.push(newOrph.length + ' registo(s) passam a órfão(s)');
+      var stale = Object.keys(b.nodes).filter(function (x) { return b.nodes[x].stale && !(a.nodes[x] && a.nodes[x].stale); }).map(function (x) { return nm(b, x); });
+      if (stale.length) changes.push('Concluída(s) sem cumprir a nova condição: ' + stale.join(', '));
+      if (changes.length) out.push({ id: it.id, title: it.title, before: a.status, after: b.status, changes: changes });
+    });
+    return out;
+  }
+
+  /* ------------------------------ ações ------------------------------ */
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function begin(instance, args) {
+    var inst = clone(instance);
+    inst.activities = inst.activities || {};
+    inst.gateways = inst.gateways || {};
+    inst.log = inst.log || [];
+    return { inst: inst, now: (args && args.now) || util.nowIso() };
+  }
+
+  function finish(ctx, event, element, note) {
+    ctx.inst.updated = ctx.now;
+    if (event) ctx.inst.log.push({ at: ctx.now, event: event, element: element || '', note: note || '' });
+    return ctx.inst;
+  }
+
+  function factsOf(inst, aid) { return inst.activities[aid] || (inst.activities[aid] = blankActivity()); }
+
+  // Remove a entrada da atividade se ficou sem factos (ficheiro mais limpo)
+  function prune(inst, aid) {
+    var a = inst.activities[aid];
+    if (a && !a.done && !a.started && !Object.keys(a.checks || {}).length) delete inst.activities[aid];
+  }
+
+  function notCancelled(instance) {
+    if (instance.cancelled) throw new Error('A instância está cancelada.');
+  }
+
+  function activityState(graph, workflow, instance, aid) {
+    var n = graph.nodes[aid];
+    if (!n || n.kind !== 'activity') throw new Error('Atividade inexistente: ' + aid);
+    return derive(graph, workflow, instance).nodes[aid];
+  }
+
+  function editableInput(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var s = activityState(graph, workflow, instance, args.activity);
+    if (s.done) throw new Error('A atividade já está concluída; reabra-a para alterar as entradas.');
+    if (!s.inputs.some(function (i) { return i.id === args.input; })) throw new Error('Entrada inexistente: ' + args.input);
+    return s;
+  }
+
+  function checkOf(inst, aid, cid) {
+    var a = factsOf(inst, aid);
+    return a.checks[cid] || (a.checks[cid] = { checked: false, at: '', uri: '', note: '', value: '' });
+  }
+
+  // args: {activity, input, checked?}  (sem `checked` alterna)
+  function toggleCheck(graph, workflow, instance, args) {
+    editableInput(graph, workflow, instance, args);
+    var ctx = begin(instance, args);
+    var c = checkOf(ctx.inst, args.activity, args.input);
+    c.checked = args.checked == null ? !c.checked : !!args.checked;
+    c.at = c.checked ? ctx.now : '';
+    return finish(ctx, c.checked ? 'check' : 'uncheck', args.activity, args.input);
+  }
+
+  function clip(v) { v = String(v); return v.length > 200 ? v.slice(0, 200) + '…' : v; }
+
+  // URI e nota do documento concreto: registados no histórico (evento 'uri'/'note', nota = entrada: valor)
+  function setCheckField(field) {
+    return function (graph, workflow, instance, args) {
+      var st = editableInput(graph, workflow, instance, args);
+      var ctx = begin(instance, args);
+      var c = checkOf(ctx.inst, args.activity, args.input), v = String(args.value == null ? '' : args.value);
+      if (field === 'value') {
+        var inp = st.inputs.filter(function (i) { return i.id === args.input; })[0];
+        if (inp.type === 'checklist') {
+          var want = [].concat(args.value || []).map(String), opts = inp.options || [];
+          if (want.some(function (x) { return opts.indexOf(x) < 0; })) throw new Error('Opção inválida.');
+          var arr = opts.filter(function (o) { return want.indexOf(o) >= 0; }); // ordem das opções, sem repetidas
+          if ((c.values || []).join('\n') === arr.join('\n')) return instance;
+          c.values = arr;
+          return finish(ctx, 'value', args.activity, args.input + ': ' + clip(arr.join('; ')));
+        }
+        var norm = model.normalizeValue(inp.type, v, inp.options);
+        if (norm === null) throw new Error(inp.type === 'date' ? 'Data inválida (use AAAA-MM-DD).' : inp.type === 'list' ? 'Opção inválida.' : (inp.type === 'money' ? 'Valor inválido (use o formato 1.234,50 €).' : 'Número inválido (use o formato 1.234,50).'));
+        v = norm;
+      }
+      if (c[field] === v) return instance;
+      c[field] = v;
+      return finish(ctx, field === 'value' ? 'value' : field, args.activity, args.input + ': ' + clip(v));
+    };
+  }
+
+  function complete(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var s = activityState(graph, workflow, instance, args.activity);
+    if (s.status !== 'active') throw new Error('Só é possível concluir uma atividade ativa.');
+    if (!s.ruleOk) throw new Error('A condição das entradas não está cumprida (' + s.ruleText + ').');
+    var ctx = begin(instance, args);
+    var a = factsOf(ctx.inst, args.activity);
+    a.done = ctx.now; a.forced = false; a.skipped = false;
+    return finish(ctx, 'complete', args.activity, args.note);
+  }
+
+  function forceOrSkip(skipped) {
+    return function (graph, workflow, instance, args) {
+      notCancelled(instance);
+      var s = activityState(graph, workflow, instance, args.activity);
+      if (s.done) throw new Error('A atividade já está concluída.');
+      var note = String(args.note || '').trim();
+      if (!note) throw new Error('É obrigatório indicar uma justificação.');
+      var ctx = begin(instance, args);
+      var a = factsOf(ctx.inst, args.activity);
+      a.done = ctx.now; a.forced = true; a.skipped = skipped;
+      return finish(ctx, skipped ? 'skip' : 'force', args.activity, note);
+    };
+  }
+
+  function reopen(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var s = activityState(graph, workflow, instance, args.activity);
+    if (!s.done) throw new Error('A atividade não está concluída.');
+    var ctx = begin(instance, args);
+    var a = factsOf(ctx.inst, args.activity);
+    a.done = ''; a.forced = false; a.skipped = false; a.started = '';
+    clearBoundaries(graph, ctx.inst, args.activity);
+    prune(ctx.inst, args.activity);
+    return finish(ctx, 'reopen', args.activity, args.note);
+  }
+
+  // Edita a data/hora de conclusão de uma atividade concluída. args: {activity, at: ISO UTC, note?}
+  function setDone(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var s = activityState(graph, workflow, instance, args.activity);
+    if (!s.done) throw new Error('A atividade não está concluída.');
+    var at = String(args.at || '');
+    var t = Date.parse(at);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(t)) throw new Error('Data/hora inválida.');
+    var st = startOf(instance, args.activity);
+    if (st && t < Date.parse(st)) throw new Error('A conclusão não pode ser anterior ao início da atividade.');
+    if (at === s.done) return instance;
+    var ctx = begin(instance, args);
+    ctx.inst.activities[args.activity].done = at;
+    return finish(ctx, 'redate', args.activity, s.done + ' → ' + at);
+  }
+
+  // Edita a data/hora de início de uma atividade ativa ou concluída. args: {activity, at: ISO UTC}
+  function setStart(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var s = activityState(graph, workflow, instance, args.activity);
+    if (s.status !== 'active' && !s.done) throw new Error('Só é possível editar o início de uma atividade ativa ou concluída.');
+    var at = String(args.at || '');
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error('Data/hora inválida.');
+    if (s.done && Date.parse(at) > Date.parse(s.done)) throw new Error('O início não pode ser posterior à conclusão.');
+    var old = startOf(instance, args.activity);
+    if (at === old) return instance;
+    var ctx = begin(instance, args);
+    factsOf(ctx.inst, args.activity).started = at;
+    return finish(ctx, 'redate_start', args.activity, (old || '—') + ' → ' + at);
+  }
+
+  // Disparo manual de um evento de fronteira (ex.: temporizador «1/3 prazo») de uma atividade ativa.
+  // Interrompente: a atividade termina (sem seguir o fluxo normal). Não interrompente: segue em paralelo.
+  function fireBoundary(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var b = graph.nodes[args.event];
+    if (!b || b.kind !== 'boundary') throw new Error('Evento de fronteira inexistente: ' + args.event);
+    if ((instance.boundaries || {})[b.id]) throw new Error('Este evento já foi disparado.');
+    var d = derive(graph, workflow, instance);
+    if (!d.nodes[b.id].armed) throw new Error('O evento só pode ser disparado enquanto a atividade «' + nm(d, b.attachedTo) + '» está ativa.');
+    var ctx = begin(instance, args);
+    ctx.inst.boundaries = ctx.inst.boundaries || {};
+    ctx.inst.boundaries[b.id] = ctx.now;
+    if (b.interrupting) {
+      var a = factsOf(ctx.inst, b.attachedTo);
+      a.done = ctx.now; a.forced = true; a.skipped = false;
+      ctx.inst.log.push({ at: ctx.now, event: 'interrupt', element: b.attachedTo, note: b.id });
+    }
+    return finish(ctx, 'boundary', b.id, args.note);
+  }
+
+  function clearBoundaries(graph, inst, aid) {
+    Object.keys(inst.boundaries || {}).forEach(function (bid) {
+      if (graph.nodes[bid] && graph.nodes[bid].attachedTo === aid) delete inst.boundaries[bid];
+    });
+  }
+
+  function reach(graph, from, forward) {
+    var seen = {}, stack = [from];
+    seen[from] = true;
+    while (stack.length) {
+      var n = graph.nodes[stack.pop()];
+      (forward ? n.outgoing : n.incoming).forEach(function (fid) {
+        var next = forward ? graph.flows[fid].target : graph.flows[fid].source;
+        if (!seen[next]) { seen[next] = true; stack.push(next); }
+      });
+    }
+    return seen;
+  }
+
+  /*
+   * Decisão num gateway exclusivo que aguarda decisão.
+   * Se o fluxo escolhido volta a um nó já alcançado que está num ciclo com o gateway (retrabalho),
+   * reabre as atividades do ciclo e apaga as decisões dos gateways do ciclo, sem gravar esta decisão.
+   */
+  function decide(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var g = graph.nodes[args.gateway];
+    if (!g || g.kind !== 'xor') throw new Error('Gateway exclusivo inexistente: ' + args.gateway);
+    if (g.outgoing.indexOf(args.flow) < 0) throw new Error('O fluxo ' + args.flow + ' não sai deste gateway.');
+    var d = derive(graph, workflow, instance);
+    if (!d.nodes[g.id].awaitingDecision) throw new Error('Este gateway não está a aguardar decisão.');
+
+    var target = graph.flows[args.flow].target;
+    var ctx = begin(instance, args);
+    var back = reach(graph, g.id, false);
+    if (d.nodes[target].reached && back[target]) {
+      var fwd = reach(graph, target, true);
+      Object.keys(fwd).forEach(function (id) {
+        if (!(back[id] || id === g.id)) return;
+        var kind = graph.nodes[id].kind;
+        if (kind === 'activity' && ctx.inst.activities[id]) {
+          var a = ctx.inst.activities[id];
+          a.done = ''; a.forced = false; a.skipped = false; a.started = '';
+          clearBoundaries(graph, ctx.inst, id);
+          prune(ctx.inst, id);
+        }
+        if (kind === 'xor') delete ctx.inst.gateways[id];
+      });
+      return finish(ctx, 'rework', g.id, args.flow);
+    }
+    ctx.inst.gateways[g.id] = args.flow;
+    return finish(ctx, 'decide', g.id, args.flow);
+  }
+
+  // Apaga a decisão gravada num gateway exclusivo: volta a aguardar decisão.
+  // As atividades a jusante mantêm os factos (ficam "concluídas antecipadamente" se deixarem de ser alcançadas).
+  function reopenDecision(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var g = graph.nodes[args.gateway];
+    if (!g || g.kind !== 'xor') throw new Error('Gateway exclusivo inexistente: ' + args.gateway);
+    var old = (instance.gateways || {})[args.gateway];
+    if (!old) throw new Error('Este gateway não tem decisão gravada.');
+    var ctx = begin(instance, args);
+    delete ctx.inst.gateways[args.gateway];
+    return finish(ctx, 'undecide', args.gateway, old);
+  }
+
+  function cancel(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var ctx = begin(instance, args);
+    ctx.inst.cancelled = true;
+    return finish(ctx, 'cancel', '', args && args.note);
+  }
+
+  function reactivate(graph, workflow, instance, args) {
+    if (!instance.cancelled) throw new Error('A instância não está cancelada.');
+    var ctx = begin(instance, args);
+    ctx.inst.cancelled = false;
+    return finish(ctx, 'reactivate', '', args && args.note);
+  }
+
+  // Apaga os factos órfãos (ação explícita do utilizador)
+  function clearOrphans(graph, workflow, instance, args) {
+    var list = derive(graph, workflow, instance).orphans;
+    if (!list.length) return instance;
+    var ctx = begin(instance, args);
+    list.forEach(function (o) {
+      if (o.kind === 'activity') delete ctx.inst.activities[o.id];
+      if (o.kind === 'gateway') delete ctx.inst.gateways[o.id];
+      if (o.kind === 'boundary') delete ctx.inst.boundaries[o.id];
+      if (o.kind === 'check') { delete ctx.inst.activities[o.activity].checks[o.id]; prune(ctx.inst, o.activity); }
+    });
+    return finish(ctx, 'cleanup', '', list.length + ' registo(s) órfão(s)');
+  }
+
+  function setNotes(graph, workflow, instance, args) {
+    var ctx = begin(instance, args);
+    var v = String(args.notes || '');
+    if ((instance.notes || '') === v) return instance;
+    ctx.inst.notes = v;
+    return finish(ctx, 'notes', '', clip(v));
+  }
+
+  /* ------------------------------ cronograma ------------------------------ */
+
+  var CLOSE = { complete: 1, force: 1, skip: 1, interrupt: 1 };
+
+  // Segmentos [{id, start, end, kind}] reconstruídos do histórico: 'start' abre, complete/force/skip fecha.
+  // end === '' → ainda em curso. Atividades concluídas sem 'start' (dados antigos) dão um marco (start === end).
+  function segments(instance) {
+    var open = {}, out = [];
+    (instance.log || []).forEach(function (e) {
+      if (e.event === 'start') {
+        if (open[e.element]) { open[e.element].end = e.at; open[e.element].kind = 'restart'; }
+        open[e.element] = { id: e.element, start: e.at, end: '', kind: '' };
+        out.push(open[e.element]);
+      } else if (CLOSE[e.event] && e.element) {
+        var seg = open[e.element];
+        if (!seg) { seg = { id: e.element, start: e.at, end: '', kind: '' }; out.push(seg); }
+        seg.end = e.at; seg.kind = e.event;
+        delete open[e.element];
+      }
+    });
+    // a data de conclusão editada (factos) prevalece sobre a do evento de conclusão
+    var lastOf = {};
+    out.forEach(function (g) { lastOf[g.id] = g; });
+    Object.keys(lastOf).forEach(function (id) {
+      var g = lastOf[id], f = (instance.activities || {})[id];
+      if (g.end && f && f.done) g.end = f.done;
+      if (f && f.started) g.start = f.started;
+    });
+    return out;
+  }
+
+  // Início efetivo da execução atual de uma atividade ('' se desconhecido): data editada, senão o último evento 'start'
+  function startOf(instance, aid) {
+    var f = (instance.activities || {})[aid];
+    if (f && f.started) return f.started;
+    var segs = segments(instance).filter(function (g) { return g.id === aid; });
+    return segs.length ? segs[segs.length - 1].start : '';
+  }
+
+  // Regista (evento 'start') o momento em que cada atividade passa a ativa e ainda não tem segmento aberto.
+  // Atividades que só passam a ativas por alteração ao workflow ficam marcadas na ação seguinte.
+  function stamp(graph, workflow, instance, now) {
+    if (instance.cancelled) return instance;
+    var open = {};
+    segments(instance).forEach(function (g) { if (!g.end) open[g.id] = true; });
+    var d = derive(graph, workflow, instance), fresh = [];
+    Object.keys(d.nodes).forEach(function (id) {
+      if (d.nodes[id].kind === 'activity' && d.nodes[id].status === 'active' && !open[id]) fresh.push(id);
+    });
+    if (!fresh.length) return instance;
+    var inst = clone(instance);
+    inst.log = inst.log || [];
+    var at = now || util.nowIso();
+    fresh.forEach(function (id) { inst.log.push({ at: at, event: 'start', element: id, note: '' }); });
+    return inst;
+  }
+
+  // Dados para o gráfico de Gantt: uma linha por atividade (ordem do diagrama), com os respetivos segmentos
+  function timeline(graph, workflow, instance, now) {
+    var segs = segments(instance), d = derive(graph, workflow, instance);
+    var t0 = instance.created || '', end = now || util.nowIso();
+    var rows = Object.keys(graph.nodes).filter(function (id) { return graph.nodes[id].kind === 'activity'; }).map(function (id) {
+      var mine = segs.filter(function (g) { return g.id === id; });
+      return { id: id, name: graph.nodes[id].name || id, status: d.nodes[id].status, segments: mine };
+    }).filter(function (r) { return r.segments.length; });
+    segs.forEach(function (g) { if (g.start && (!t0 || g.start < t0)) t0 = g.start; if (g.end && g.end > end && instance.cancelled) end = g.end; });
+    return { start: t0, end: end, rows: rows };
+  }
+
+  var rawActions = {
+    toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
+    complete: complete, fireBoundary: fireBoundary, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
+    reopenDecision: reopenDecision, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes
+  };
+  var actions = {};
+  Object.keys(rawActions).forEach(function (name) {
+    actions[name] = function (graph, workflow, instance, args) {
+      var next = rawActions[name](graph, workflow, instance, args);
+      return next === instance ? next : stamp(graph, workflow, next, next.updated);
+    };
+  });
+
+  return {
+    stamp: stamp,
+    startOf: startOf,
+    segments: segments,
+    timeline: timeline,
+    ruleOk: ruleOk,
+    ruleText: ruleText,
+    derive: derive,
+    impact: impact,
+    actions: actions
+  };
+});

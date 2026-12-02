@@ -1,0 +1,67 @@
+schema = 1
+id = "2026-12-01-joao-silva"
+workflow = "admissao"
+title = "João Silva"
+created = 2026-12-01T16:10:00Z
+updated = 2026-12-02T10:30:00Z
+cancelled = false
+notes = """
+Entra a 15 de dezembro.
+Falta confirmar o equipamento.
+"""
+
+[gateways]
+Gateway_Valid = "Flow_Sim"
+
+[activities.Activity_Docs]
+done = 2026-12-02T10:00:00Z
+
+[activities.Activity_Docs.checks.in_cc0001]
+checked = true
+at = 2026-12-01T17:00:00Z
+uri = "https://drive.exemplo.pt/joao/cc.pdf"
+note = "cópia certificada"
+
+[activities.Activity_Docs.checks.in_iban01]
+checked = true
+at = 2026-12-01T17:05:00Z
+
+[activities.Activity_Docs.checks.DataObjectReference_Form]
+checked = false
+
+[activities.Activity_Conta.checks.in_pedido]
+checked = true
+at = 2026-12-02T10:30:00Z
+
+[[log]]
+at = 2026-12-01T16:10:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-01T17:00:00Z
+event = "check"
+element = "Activity_Docs"
+note = "in_cc0001"
+
+[[log]]
+at = 2026-12-01T17:05:00Z
+event = "check"
+element = "Activity_Docs"
+note = "in_iban01"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "complete"
+element = "Activity_Docs"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "decide"
+element = "Gateway_Valid"
+note = "Flow_Sim"
+
+[[log]]
+at = 2026-12-02T10:30:00Z
+event = "check"
+element = "Activity_Conta"
+note = "in_pedido"
