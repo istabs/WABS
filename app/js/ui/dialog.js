@@ -1,6 +1,6 @@
 /* Diálogos modais (<dialog>) e avisos. */
 (function () {
-  var h = WF.util.h;
+  var h = WF.util.h, t = WF.i18n.t;
   var ui = (WF.ui = WF.ui || {});
 
   function open(title, body, buttons, onClose) {
@@ -29,8 +29,8 @@
       var form = h('form', { onsubmit: function (e) { e.preventDefault(); var v = input.value.trim(); if (v || o.allowEmpty) done(v); } },
         h('h2', null, o.title), body,
         h('div', { class: 'dlg-buttons' },
-          h('button', { type: 'button', onclick: function () { done(null); } }, 'Cancelar'),
-          h('button', { type: 'submit', class: 'primary' }, o.ok || 'OK')));
+          h('button', { type: 'button', onclick: function () { done(null); } }, t('Cancelar')),
+          h('button', { type: 'submit', class: 'primary' }, o.ok || t('OK'))));
       dlg.append(form);
       dlg.addEventListener('close', function () { dlg.remove(); resolve(null); });
       document.body.append(dlg);
@@ -41,27 +41,28 @@
 
   ui.confirm = function (o) {
     return open(o.title, o.body || h('p', null, o.message), [
-      { label: 'Cancelar', value: false },
-      { label: o.ok || 'OK', value: true, cls: o.danger ? 'danger' : 'primary' }
+      { label: t('Cancelar'), value: false },
+      { label: o.ok || t('OK'), value: true, cls: o.danger ? 'danger' : 'primary' }
     ], false);
   };
 
   // Conflito de gravação: 'reload' | 'overwrite' | null
   ui.conflict = function (path) {
-    return open('Ficheiro alterado por fora',
-      h('p', null, 'O ficheiro ', h('code', null, path), ' foi alterado ou apagado fora da aplicação desde que foi lido.'), [
-        { label: 'Cancelar', value: null },
-        { label: 'Substituir pela minha versão', value: 'overwrite', cls: 'danger' },
-        { label: 'Recarregar do disco', value: 'reload', cls: 'primary' }
+    var msg = t('O ficheiro {path} foi alterado ou apagado fora da aplicação desde que foi lido.').split('{path}');
+    return open(t('Ficheiro alterado por fora'),
+      h('p', null, msg[0], h('code', null, path), msg[1]), [
+        { label: t('Cancelar'), value: null },
+        { label: t('Substituir pela minha versão'), value: 'overwrite', cls: 'danger' },
+        { label: t('Recarregar do disco'), value: 'reload', cls: 'primary' }
       ], null);
   };
 
   var toastBox;
   ui.toast = function (text, kind) {
     if (!toastBox) { toastBox = h('div', { class: 'toasts' }); document.body.append(toastBox); }
-    var t = h('div', { class: 'toast ' + (kind || '') }, text);
-    toastBox.append(t);
-    setTimeout(function () { t.remove(); }, kind === 'error' ? 8000 : 3000);
+    var el = h('div', { class: 'toast ' + (kind || '') }, text);
+    toastBox.append(el);
+    setTimeout(function () { el.remove(); }, kind === 'error' ? 8000 : 3000);
   };
 
   // Executa uma gravação tratando conflitos; devolve true se gravou. `retry(force)` faz a gravação.

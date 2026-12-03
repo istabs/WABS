@@ -1,11 +1,11 @@
 schema = 1
 id = "cprev-template"
-name = "CPrev Template"
-updated = 2026-12-02T17:33:44Z
+name = "CCP - Consulta prévia"
+description = "Procedimento de contratação por consulta prévia"
+updated = 2026-12-02T19:08:34Z
 
 [activities.Activity_0wi6qz0]
 name = "Publicitação"
-rule = "all"
 inputs = [
   { id = "in_qs2naa", label = "Falar c/ FR", type = "bool" },
   { id = "in_6on50r", label = "Escolher opts", type = "checklist", options = ["a", "b", "c"] },

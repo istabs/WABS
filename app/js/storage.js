@@ -9,14 +9,15 @@
  * Caminhos relativos à raiz, com "/" (ex.: "workflows/admissao.toml").
  */
 (function (root, factory) {
-  var api = factory(root);
+  var api = factory(root, typeof require === 'function' && typeof module === 'object' ? require('./i18n.js') : root.WF.i18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.WF = root.WF || {}).storage = api;
-})(typeof self !== 'undefined' ? self : globalThis, function (root) {
+})(typeof self !== 'undefined' ? self : globalThis, function (root, i18n) {
+  var t = i18n.t;
 
   function splitPath(p) { return String(p).split('/').filter(Boolean); }
   function byName(a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }
-  function readOnlyError() { return new Error('A pasta está aberta só para leitura.'); }
+  function readOnlyError() { return new Error(t('A pasta está aberta só para leitura.')); }
   function isNotFound(e) { return e && (e.name === 'NotFoundError' || e.name === 'TypeMismatchError'); }
 
   /* ---------- pasta real (ou OPFS): qualquer FileSystemDirectoryHandle ---------- */
@@ -68,7 +69,7 @@
   /* ---------- memória (testes) ---------- */
 
   function MemoryStorage(files, name) {
-    this.name = name || 'memória';
+    this.name = name || t('memória');
     this.readOnly = false;
     this.files = {};
     this.clock = 1000;
@@ -128,7 +129,7 @@
   var canPick = typeof root.showDirectoryPicker === 'function';
 
   function withTimeout(p, ms) {
-    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error('IndexedDB sem resposta')); }, ms); })]);
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error(t('IndexedDB sem resposta'))); }, ms); })]);
   }
   function openDb() {
     return new Promise(function (resolve, reject) {
@@ -171,7 +172,7 @@
 
   async function grantFolder(handle) {
     var perm = await handle.requestPermission({ mode: 'readwrite' });
-    if (perm !== 'granted') throw new Error('Permissão recusada.');
+    if (perm !== 'granted') throw new Error(t('Permissão recusada.'));
     return new FolderStorage(handle);
   }
 
@@ -181,13 +182,13 @@
     try {
       var top = await root.navigator.storage.getDirectory();
       if (reset) { try { await top.removeEntry('wf-demo', { recursive: true }); } catch (e) { /* não existia */ } }
-      var st = new FolderStorage(await top.getDirectoryHandle('wf-demo', { create: true }), 'demonstração');
+      var st = new FolderStorage(await top.getDirectoryHandle('wf-demo', { create: true }), t('demonstração'));
       if (!(await st.list('workflows')).length) {
         for (var p of Object.keys(seed || {})) await st.write(p, seed[p]);
       }
       return st;
     } catch (e) {
-      var mem = new MemoryStorage(seed, 'demonstração (só em memória)');
+      var mem = new MemoryStorage(seed, t('demonstração (só em memória)'));
       mem.volatile = true;
       return mem;
     }

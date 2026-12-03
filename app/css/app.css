@@ -146,8 +146,21 @@ details.gantt { margin: 16px 0; } details.gantt summary { cursor: pointer; font-
 .gantt-bar { position: absolute; top: 2px; bottom: 2px; min-width: 3px; border-radius: 2px; background: var(--ok); }
 .gantt-bar.k-open { background: repeating-linear-gradient(45deg, var(--accent), var(--accent) 4px, #7da2f5 4px, #7da2f5 8px); }
 .gantt-bar.k-force, .gantt-bar.k-skip { background: var(--warn); } .gantt-bar.k-restart { background: var(--muted); }
+.limits { display: flex; gap: 10px; } .limits input.limit { width: 100px; }
 .input-main select.itype { font-size: 12px; } .linkopt { white-space: nowrap; }
 .chk-extra input.value { font-size: 12px; }
 .input-main textarea.options { width: 100%; font-size: 12px; }
 .chk-extra .multi { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
 .chk-extra select.value { font-size: 12px; }
+nav.tabs { display: flex; gap: 4px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+nav.tabs a { padding: 6px 14px; border-bottom: 2px solid transparent; color: var(--muted); }
+nav.tabs a.on { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; text-decoration: none; }
+select.lang { margin-left: 8px; font-size: 12px; }
+.doc-link { overflow-wrap: anywhere; font-size: 12px; }
+details.deliverables, details.activities, details.decisions, details.notes-sec { margin: 16px 0; } details.deliverables summary, details.activities summary, details.decisions summary, details.notes-sec summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+.deliv-group h4 { margin: 8px 0 2px; font-size: 13px; } .deliv-group ul { margin: 0; padding-left: 18px; font-size: 13px; }
+details.activities summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+.calc-opts { display: grid; gap: 4px; } .calc-opts input.varname { width: 160px; } .calc-opts .formula-row { display: grid; } .calc-opts input.formula { width: 100%; font-family: monospace; font-size: 12px; }
+.calc-err { color: var(--danger, #c0392b); margin-left: 6px; }
+.chk-extra input.value.calc { font-style: italic; color: var(--accent); }
+.act-row.decision .act-name { font-style: italic; } .card.decision .decided { display: flex; gap: 6px; align-items: center; }

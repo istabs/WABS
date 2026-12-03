@@ -1,28 +1,61 @@
 /*
  * #/w/<id>/edit — editor de workflows: bpmn-js (modeler) à esquerda, painel próprio à direita.
  * O diagrama (.bpmn) é a fonte de verdade das atividades e fluxos; o painel edita o que o BPMN
- * não tem (condição e entradas por atividade) e os dados gerais do workflow.
+ * não tem (condição e entregáveis por atividade) e os dados gerais do workflow.
  * Em modo só leitura usa o viewer e o painel fica desativado.
  */
 (function () {
-  var h = WF.util.h, fill = WF.util.fill, ui = WF.ui, model = WF.model;
+  var h = WF.util.h, fill = WF.util.fill, ui = WF.ui, model = WF.model, t = WF.i18n.t;
 
-  var TYPE_LABEL = {
-    'bpmn:Task': 'Tarefa', 'bpmn:UserTask': 'Tarefa de utilizador', 'bpmn:ManualTask': 'Tarefa manual',
-    'bpmn:ServiceTask': 'Tarefa de serviço', 'bpmn:SendTask': 'Tarefa de envio', 'bpmn:ReceiveTask': 'Tarefa de receção',
-    'bpmn:ScriptTask': 'Tarefa de script', 'bpmn:BusinessRuleTask': 'Tarefa de regra de negócio',
-    'bpmn:SubProcess': 'Sub-processo', 'bpmn:Transaction': 'Transação', 'bpmn:AdHocSubProcess': 'Sub-processo ad hoc',
-    'bpmn:CallActivity': 'Atividade de chamada',
-    'bpmn:StartEvent': 'Evento de início', 'bpmn:EndEvent': 'Evento de fim',
-    'bpmn:IntermediateCatchEvent': 'Evento intermédio', 'bpmn:IntermediateThrowEvent': 'Evento intermédio',
-    'bpmn:BoundaryEvent': 'Evento de fronteira',
-    'bpmn:ExclusiveGateway': 'Gateway exclusivo', 'bpmn:ParallelGateway': 'Gateway paralelo',
-    'bpmn:InclusiveGateway': 'Gateway inclusivo', 'bpmn:EventBasedGateway': 'Gateway baseado em eventos',
-    'bpmn:SequenceFlow': 'Fluxo', 'bpmn:DataObjectReference': 'Data Object', 'bpmn:DataStoreReference': 'Data Store',
-    'bpmn:DataInputAssociation': 'Associação de dados', 'bpmn:Participant': 'Pool', 'bpmn:Lane': 'Lane',
-    'bpmn:TextAnnotation': 'Anotação', 'bpmn:Group': 'Grupo'
-  };
-  var RULES = [['none', 'Nenhuma'], ['any', 'Pelo menos uma'], ['all', 'Todas'], ['min', 'Pelo menos N']];
+  // Nomes mostrados (traduzidos no momento da chamada, com chave literal por caso)
+  function typeLabel(code) {
+    switch (code) {
+      case 'bpmn:Task': return t('Tarefa');
+      case 'bpmn:UserTask': return t('Tarefa de utilizador');
+      case 'bpmn:ManualTask': return t('Tarefa manual');
+      case 'bpmn:ServiceTask': return t('Tarefa de serviço');
+      case 'bpmn:SendTask': return t('Tarefa de envio');
+      case 'bpmn:ReceiveTask': return t('Tarefa de receção');
+      case 'bpmn:ScriptTask': return t('Tarefa de script');
+      case 'bpmn:BusinessRuleTask': return t('Tarefa de regra de negócio');
+      case 'bpmn:SubProcess': return t('Sub-processo');
+      case 'bpmn:Transaction': return t('Transação');
+      case 'bpmn:AdHocSubProcess': return t('Sub-processo ad hoc');
+      case 'bpmn:CallActivity': return t('Atividade de chamada');
+      case 'bpmn:StartEvent': return t('Evento de início');
+      case 'bpmn:EndEvent': return t('Evento de fim');
+      case 'bpmn:IntermediateCatchEvent': return t('Evento intermédio');
+      case 'bpmn:IntermediateThrowEvent': return t('Evento intermédio');
+      case 'bpmn:BoundaryEvent': return t('Evento de fronteira');
+      case 'bpmn:ExclusiveGateway': return t('Gateway exclusivo');
+      case 'bpmn:ParallelGateway': return t('Gateway paralelo');
+      case 'bpmn:InclusiveGateway': return t('Gateway inclusivo');
+      case 'bpmn:EventBasedGateway': return t('Gateway baseado em eventos');
+      case 'bpmn:SequenceFlow': return t('Fluxo');
+      case 'bpmn:DataObjectReference': return t('Data Object');
+      case 'bpmn:DataStoreReference': return t('Data Store');
+      case 'bpmn:DataInputAssociation': return t('Associação de dados');
+      case 'bpmn:Participant': return t('Pool');
+      case 'bpmn:Lane': return t('Lane');
+      case 'bpmn:TextAnnotation': return t('Anotação');
+      case 'bpmn:Group': return t('Grupo');
+      default: return String(code).replace(/^bpmn:/, '');
+    }
+  }
+  function inputTypeName(code) {
+    switch (code) {
+      case 'text': return t('Texto');
+      case 'date': return t('Data');
+      case 'money': return t('Dinheiro');
+      case 'number': return t('Número inteiro');
+      case 'real': return t('Número real');
+      case 'list': return t('Lista (uma opção)');
+      case 'checklist': return t('Checklist (várias opções)');
+      case 'bool': return t('Label (com caixa de validação)');
+      default: return code;
+    }
+  }
+  var INPUT_TYPE_CODES = ['text', 'date', 'money', 'number', 'real', 'list', 'checklist', 'bool'];
 
   function isActivity(bo) { return bo && bo.$instanceOf && bo.$instanceOf('bpmn:Activity'); }
 
@@ -57,20 +90,20 @@
     var canvasEl = h('div', { class: 'designer-canvas' });
     var panelEl = h('div', { class: 'designer-panel-body' });
     var warnEl = h('div', { class: 'designer-warnings' });
-    var saveBtn = h('button', { class: 'primary', disabled: true, onclick: function () { save(); } }, 'Gravar');
+    var saveBtn = h('button', { class: 'primary', disabled: true, onclick: function () { save(); } }, t('Gravar'));
     var stateEl = h('span', { class: 'muted' });
     var importInput = h('input', { type: 'file', accept: '.bpmn,.xml,application/xml,text/xml', hidden: true, onchange: onImport });
 
     fill(el, h('div', { class: 'designer' },
       h('div', { class: 'designer-bar' },
-        h('p', { class: 'crumbs' }, h('a', { href: '#/' }, 'Workflows'), ' › ',
-          h('a', { href: ui.router.href('workflow', { wf: id }) }, wf.name || id), ' › ', ro ? 'Diagrama' : 'Desenhar'),
+        h('p', { class: 'crumbs' }, h('a', { href: '#/' }, t('Workflows')), ' › ',
+          h('a', { href: ui.router.href('workflow', { wf: id }) }, wf.name || id), ' › ', ro ? t('Diagrama') : t('Desenhar')),
         h('span', { class: 'spacer' }),
         stateEl,
-        !ro && h('label', { class: 'btn file', title: 'Substituir o diagrama por um ficheiro .bpmn' }, 'Importar .bpmn…', importInput),
-        h('button', { onclick: exportBpmn }, 'Descarregar .bpmn'),
+        !ro && h('label', { class: 'btn file', title: t('Substituir o diagrama por um ficheiro .bpmn') }, t('Importar .bpmn…'), importInput),
+        h('button', { onclick: exportBpmn }, t('Descarregar .bpmn')),
         !ro && saveBtn),
-      loaded.missingDiagram && h('div', { class: 'banner warn' }, 'O ficheiro .bpmn não existia; foi criado um diagrama mínimo. Grave para o criar.'),
+      loaded.missingDiagram && h('div', { class: 'banner warn' }, t('O ficheiro .bpmn não existia; foi criado um diagrama mínimo. Grave para o criar.')),
       h('div', { class: 'designer-main' }, canvasEl,
         h('aside', { class: 'designer-panel' + (ro ? ' readonly' : '') }, panelEl, warnEl))));
 
@@ -91,7 +124,7 @@
     function setDirty(d) {
       ctx.dirty = !!d;
       saveBtn.disabled = !d;
-      stateEl.textContent = d ? 'Alterações por gravar' : '';
+      stateEl.textContent = d ? t('Alterações por gravar') : '';
     }
     if (loaded.missingDiagram && !ro) setDirty(true);
 
@@ -117,7 +150,7 @@
 
     function cfgOf(aid) { return wf.activities[aid]; }
     function ensureCfg(aid) {
-      return wf.activities[aid] || (wf.activities[aid] = { name: '', rule: 'none', inputs: [] });
+      return wf.activities[aid] || (wf.activities[aid] = { name: '', inputs: [] });
     }
     function changed() { if (!ro) setDirty(true); scheduleValidate(); }
 
@@ -127,27 +160,27 @@
 
     function renderWorkflowPanel() {
       fill(panelEl,
-        h('h2', null, 'Workflow'),
-        field('Nome', h('input', { type: 'text', value: wf.name, disabled: ro, oninput: function (e) { wf.name = e.target.value; changed(); } })),
-        field('Descrição', h('input', { type: 'text', value: wf.description, disabled: ro, oninput: function (e) { wf.description = e.target.value; changed(); } })),
-        field('Notas', h('textarea', { rows: 6, value: wf.notes, disabled: ro, oninput: function (e) { wf.notes = e.target.value; changed(); } })),
-        h('p', { class: 'muted small' }, 'Selecione uma atividade no diagrama para definir a condição e as entradas (documentos).'),
-        h('p', { class: 'muted small' }, 'Identificador: ', h('code', null, id)));
+        h('h2', null, t('Workflow')),
+        field(t('Nome'), h('input', { type: 'text', value: wf.name, disabled: ro, oninput: function (e) { wf.name = e.target.value; changed(); } })),
+        field(t('Descrição'), h('input', { type: 'text', value: wf.description, disabled: ro, oninput: function (e) { wf.description = e.target.value; changed(); } })),
+        field(t('Notas'), h('textarea', { rows: 6, value: wf.notes, disabled: ro, oninput: function (e) { wf.notes = e.target.value; changed(); } })),
+        h('p', { class: 'muted small' }, t('Selecione uma atividade no diagrama para definir a condição e os entregáveis (documentos).')),
+        h('p', { class: 'muted small' }, t('Identificador:') + ' ', h('code', null, id)));
     }
 
     function nameField(element) {
       var bo = element.businessObject;
       var input = h('input', { type: 'text', value: bo.name || '', disabled: ro, 'data-role': 'name',
         onchange: function (e) { modeling.updateProperties(element, { name: e.target.value }); } });
-      return field('Nome', input);
+      return field(t('Nome'), input);
     }
 
     function renderElementPanel(element) {
       var bo = element.businessObject;
       var parts = [
         h('div', { class: 'panel-head' },
-          h('h2', null, TYPE_LABEL[bo.$type] || bo.$type.replace(/^bpmn:/, '')),
-          h('button', { class: 'link', title: 'Mostrar os dados do workflow', onclick: function () { if (selection) selection.select(null); else show(null); } }, 'Workflow ›')),
+          h('h2', null, typeLabel(bo.$type)),
+          h('button', { class: 'link', title: t('Mostrar os dados do workflow'), onclick: function () { if (selection) selection.select(null); else show(null); } }, t('Workflow ›'))),
         h('p', { class: 'muted small' }, h('code', null, bo.id))
       ];
       if ('name' in bo || bo.$descriptor.properties.some(function (p) { return p.name === 'name'; })) parts.push(nameField(element));
@@ -156,13 +189,13 @@
         parts.push(h('div', { 'data-role': 'activity' }));
       } else if (bo.$instanceOf('bpmn:DataObjectReference') || bo.$instanceOf('bpmn:DataStoreReference')) {
         var users = registry.filter(function (e) { return isActivity(e.businessObject) && dataInputsOf(e.businessObject).some(function (d) { return d.id === bo.id; }); });
-        parts.push(h('p', { class: 'small' }, 'Este documento entra automaticamente na lista de entradas das atividades a que está ligado (seta do Data Object para a atividade).'),
-          users.length ? h('p', { class: 'small' }, 'Ligado a: ', users.map(function (u) { return u.businessObject.name || u.id; }).join(', '))
-                       : h('p', { class: 'small warn' }, 'Ainda não está ligado a nenhuma atividade.'));
+        parts.push(h('p', { class: 'small' }, t('Este documento entra automaticamente na lista de entregáveis das atividades a que está ligado (seta do Data Object para a atividade).')),
+          users.length ? h('p', { class: 'small' }, t('Ligado a: {list}', { list: users.map(function (u) { return u.businessObject.name || u.id; }).join(', ') }))
+                       : h('p', { class: 'small warn' }, t('Ainda não está ligado a nenhuma atividade.')));
       } else if (bo.$instanceOf('bpmn:ExclusiveGateway')) {
-        parts.push(h('p', { class: 'small' }, 'Nas instâncias, a decisão é tomada escolhendo um dos fluxos de saída; dê um nome a cada fluxo (ex.: «Sim», «Não»).'));
+        parts.push(h('p', { class: 'small' }, t('Nas instâncias, a decisão é tomada escolhendo um dos fluxos de saída; dê um nome a cada fluxo (ex.: «Sim», «Não»).')));
       } else if (bo.$instanceOf('bpmn:ParallelGateway')) {
-        parts.push(h('p', { class: 'small' }, 'Bifurca em ramos paralelos ou espera que todos os ramos de entrada cheguem.'));
+        parts.push(h('p', { class: 'small' }, t('Bifurca em ramos paralelos ou espera que todos os ramos de entrada cheguem.')));
       }
       fill(panelEl, parts);
       if (isActivity(bo)) renderActivityConfig(element);
@@ -175,7 +208,6 @@
       var dataInputs = dataInputsOf(bo);
       doSignature = JSON.stringify(dataInputs);
       var cfg = cfgOf(aid);
-      var rule = cfg ? cfg.rule : 'none';
       var inputs = model.effectiveInputs(cfg, dataInputs);
 
       // Antes de editar a lista: fixá-la na configuração (inclui os Data Objects ligados)
@@ -186,60 +218,91 @@
       }
       function rerender() { renderActivityConfig(element); }
 
-      var minInput = h('input', { type: 'number', min: 1, step: 1, class: 'min', value: cfg && cfg.min ? cfg.min : 1, disabled: ro,
-        oninput: function (e) { ensureCfg(aid).min = Math.max(1, parseInt(e.target.value, 10) || 1); changed(); } });
-      var ruleSel = h('select', { disabled: ro, onchange: function (e) {
-        var c = ensureCfg(aid);
-        c.rule = e.target.value;
-        if (c.rule === 'min') c.min = Math.max(1, parseInt(minInput.value, 10) || 1); else delete c.min;
-        changed(); rerender();
-      } }, RULES.map(function (r) { return h('option', { value: r[0], selected: r[0] === rule }, r[1]); }));
+      // Variável (nome para usar em fórmulas) e fórmula opcional do entregável
+      function calcFields(inp, idx) {
+        var err = h('span', { class: 'calc-err small' });
+        function check(v) {
+          err.textContent = '';
+          if (!v) return;
+          try { WF.formula.parse(v); } catch (e) { err.textContent = e.message; }
+        }
+        function setKey(k, v) {
+          var c = materialize(); v = v.trim(); if (k === 'variable') v = v.replace(/^\$/, '');
+          if (v) c.inputs[idx][k] = v; else delete c.inputs[idx][k];
+          changed();
+        }
+        var nameErr = h('span', { class: 'calc-err small' });
+        check(inp.formula);
+        return h('div', { class: 'calc-opts small' },
+          h('label', { title: t('Nome para usar em fórmulas, ex.: prazo-propostas') }, t('Variável') + ' ',
+            h('input', { type: 'text', class: 'varname', placeholder: t('variável…'), value: inp.variable || '', disabled: ro,
+              oninput: function (e) {
+                var v = e.target.value.trim().replace(/^\$/, '');
+                nameErr.textContent = v && !WF.formula.validName(v) ? t('Nome inválido: use letras, números, _ e hífens entre letras.') : '';
+                setKey('variable', e.target.value);
+              } }), nameErr),
+          h('label', { class: 'formula-row', title: t('Calcula o valor a partir de outras variáveis. Para subtrair, use espaços: $a - $b') }, t('Fórmula') + ' ',
+            h('input', { type: 'text', class: 'formula', placeholder: t('fórmula…'), value: inp.formula || '', disabled: ro,
+              oninput: function (e) { check(e.target.value.trim()); setKey('formula', e.target.value); } }), err));
+      }
+
+      function limitInput(inp, idx, k, label) {
+        return h('label', { class: 'small' }, label + ' ', h('input', { type: 'number', step: 'any', class: 'limit', value: inp[k] == null ? '' : inp[k], disabled: ro,
+          oninput: function (e) {
+            var c = materialize(), n = e.target.value === '' ? NaN : Number(e.target.value);
+            if (isFinite(n)) c.inputs[idx][k] = n; else delete c.inputs[idx][k];
+            changed();
+          } }));
+      }
 
       var list = h('ol', { class: 'inputs' }, inputs.map(function (inp, idx) {
         var move = function (delta) {
           var c = materialize(), j = idx + delta;
           if (j < 0 || j >= c.inputs.length) return;
-          var t = c.inputs[idx]; c.inputs[idx] = c.inputs[j]; c.inputs[j] = t;
+          var tmp = c.inputs[idx]; c.inputs[idx] = c.inputs[j]; c.inputs[j] = tmp;
           changed(); rerender();
         };
         return h('li', { class: 'input-row' + (inp.dataObject ? ' dataobject' : ''), 'data-id': inp.id },
           h('div', { class: 'input-main' },
             inp.dataObject
-              ? h('span', { class: 'do-label', title: 'Data Object do diagrama — o nome edita-se no diagrama' }, h('span', { class: 'bpmn-icon-data-object' }), inp.label || '(Data Object sem nome)')
-              : h('input', { type: 'text', class: 'label', placeholder: 'Nome da entrada (ex.: Cartão de cidadão)', value: inp.label, disabled: ro,
+              ? h('span', { class: 'do-label', title: t('Data Object do diagrama — o nome edita-se no diagrama') }, h('span', { class: 'bpmn-icon-data-object' }), inp.label || t('(Data Object sem nome)'))
+              : h('input', { type: 'text', class: 'label', placeholder: t('Nome do entregável (ex.: Cartão de cidadão)'), value: inp.label, disabled: ro,
                   oninput: function (e) { var c = materialize(); c.inputs[idx].label = e.target.value; changed(); } }),
-            h('select', { class: 'itype', title: 'Tipo da entrada', disabled: ro,
+            h('select', { class: 'itype', title: t('Tipo do entregável'), disabled: ro,
               onchange: function (e) { var c = materialize(); c.inputs[idx].type = e.target.value; if (e.target.value === 'list' || e.target.value === 'checklist') c.inputs[idx].options = c.inputs[idx].options || []; changed(); rerender(); } },
-              model.INPUT_TYPES.map(function (t) { return h('option', { value: t[0], selected: t[0] === inp.type }, t[1]); })),
+              INPUT_TYPE_CODES.map(function (code) { return h('option', { value: code, selected: code === inp.type }, inputTypeName(code)); })),
+            h('label', { class: 'small linkopt', title: t('Tem de estar marcado para concluir a atividade') }, h('input', { type: 'checkbox', class: 'req', checked: !!inp.required, disabled: ro,
+              onchange: function (e) { var c = materialize(); c.inputs[idx].required = e.target.checked; changed(); } }), ' ' + t('Obrigatório')),
             h('label', { class: 'small linkopt' }, h('input', { type: 'checkbox', checked: !!inp.link, disabled: ro,
-              onchange: function (e) { var c = materialize(); c.inputs[idx].link = e.target.checked; changed(); rerender(); } }), ' Link'),
+              onchange: function (e) { var c = materialize(); c.inputs[idx].link = e.target.checked; changed(); rerender(); } }), ' ' + t('Link')),
+            (inp.type === 'number' || inp.type === 'real' || inp.type === 'money') && h('div', { class: 'limits small' },
+              limitInput(inp, idx, 'min', t('Mínimo')), limitInput(inp, idx, 'max', t('Máximo'))),
+            (inp.type === 'number' || inp.type === 'real' || inp.type === 'money' || inp.type === 'date') && calcFields(inp, idx),
             (inp.type === 'list' || inp.type === 'checklist') && h('textarea', { class: 'options', rows: 3, disabled: ro,
-              placeholder: 'Uma opção por linha', value: (inp.options || []).join('\n'),
+              placeholder: t('Uma opção por linha'), value: (inp.options || []).join('\n'),
               oninput: function (e) { var c = materialize(); c.inputs[idx].options = model.cleanOptions(e.target.value.split('\n')); changed(); } }),
-            inp.link && h('input', { type: 'url', class: 'uri', placeholder: 'Link de referência (opcional)', value: inp.uri, disabled: ro,
+            inp.link && h('input', { type: 'url', class: 'uri', placeholder: t('Link de referência (opcional)'), value: inp.uri, disabled: ro,
               oninput: function (e) { var c = materialize(); c.inputs[idx].uri = e.target.value.trim(); changed(); } })),
           !ro && h('div', { class: 'input-tools' },
-            h('button', { class: 'icon', title: 'Subir', disabled: idx === 0, onclick: function () { move(-1); } }, '↑'),
-            h('button', { class: 'icon', title: 'Descer', disabled: idx === inputs.length - 1, onclick: function () { move(1); } }, '↓'),
+            h('button', { class: 'icon', title: t('Subir'), disabled: idx === 0, onclick: function () { move(-1); } }, '↑'),
+            h('button', { class: 'icon', title: t('Descer'), disabled: idx === inputs.length - 1, onclick: function () { move(1); } }, '↓'),
             inp.dataObject
-              ? h('button', { class: 'icon', disabled: true, title: 'Para remover, apague a ligação no diagrama' }, '×')
-              : h('button', { class: 'icon danger', title: 'Remover', onclick: function () {
+              ? h('button', { class: 'icon', disabled: true, title: t('Para remover, apague a ligação no diagrama') }, '×')
+              : h('button', { class: 'icon danger', title: t('Remover'), onclick: function () {
                   var c = materialize(); c.inputs.splice(idx, 1); changed(); rerender();
                 } }, '×')));
       }));
 
       fill(box,
-        h('h3', null, 'Condição para concluir'),
-        h('div', { class: 'rule-row' }, ruleSel, rule === 'min' && minInput, rule === 'min' && h('span', { class: 'muted' }, 'entradas marcadas')),
-        h('h3', null, 'Entradas ', h('span', { class: 'muted' }, '(' + inputs.length + ')')),
-        inputs.length ? list : h('p', { class: 'muted small' }, 'Sem entradas.'),
+        h('h3', null, t('Entregáveis') + ' ', h('span', { class: 'muted' }, '(' + inputs.length + ')')),
+        inputs.length ? list : h('p', { class: 'muted small' }, t('Sem entregáveis.')),
         !ro && h('button', { onclick: function () {
           var c = materialize();
-          c.inputs.push({ id: WF.util.randomId('in_'), label: '', uri: '', link: false, type: 'text', dataObject: false });
+          c.inputs.push({ id: WF.util.randomId('in_'), label: '', uri: '', link: false, type: 'bool', required: true, dataObject: false });
           changed(); rerender();
           var last = box.querySelectorAll('input.label'); if (last.length) last[last.length - 1].focus();
-        } }, '+ Adicionar entrada'),
-        h('p', { class: 'muted small' }, 'Também pode ligar um Data Object do diagrama a esta atividade; entra automaticamente na lista.'));
+        } }, t('+ Adicionar entregável')),
+        h('p', { class: 'muted small' }, t('Também pode ligar um Data Object do diagrama a esta atividade; entra automaticamente na lista.')));
     }
 
     function show(elementId) {
@@ -268,13 +331,13 @@
         var n = graph.nodes[nid];
         if (n.kind === 'activity') { byAct[nid] = n.dataInputs; if (wf.activities[nid]) acts[nid] = Object.assign({}, wf.activities[nid], { name: n.name }); }
         if (n.kind === 'xor' && n.outgoing.length > 1 && n.outgoing.some(function (f) { return !graph.flows[f].name; })) {
-          warnings.push({ element: nid, message: 'As saídas do gateway ' + (n.name ? '«' + n.name + '»' : nid) + ' devem ter nome, para a decisão nas instâncias.' });
+          warnings.push({ element: nid, message: n.name ? t('As saídas do gateway «{name}» devem ter nome, para a decisão nas instâncias.', { name: n.name }) : t('As saídas do gateway {name} devem ter nome, para a decisão nas instâncias.', { name: nid }) });
         }
       });
       model.validateWorkflow({ activities: acts }, byAct).forEach(function (w) { warnings.push({ element: w.activity, message: w.message }); });
 
       fill(warnEl, warnings.length > 0 && [
-        h('h3', null, 'Avisos (' + warnings.length + ')'),
+        h('h3', null, t('Avisos ({n})', { n: warnings.length })),
         h('ul', null, warnings.map(function (w) {
           var target = w.element && registry.get(w.element);
           return h('li', null, target
@@ -307,7 +370,7 @@
         var nameInput = panelEl.querySelector('[data-role=name]');
         if (nameInput && document.activeElement !== nameInput && nameInput.value !== (bo.name || '')) nameInput.value = bo.name || '';
         if (isActivity(bo)) {
-          // Data Objects ligados/desligados: refazer a lista de entradas
+          // Data Objects ligados/desligados: refazer a lista de entregáveis
           if (JSON.stringify(dataInputsOf(bo)) !== doSignature) renderActivityConfig(element);
         }
       });
@@ -328,13 +391,13 @@
           rows.map(function (r) { return { id: r.id, title: r.inst.title || r.id, inst: r.inst }; }), ui.STATUS);
         if (affected.length) {
           var go = await ui.confirm({
-            title: 'Impacto nas instâncias', ok: 'Gravar mesmo assim',
+            title: t('Impacto nas instâncias'), ok: t('Gravar mesmo assim'),
             body: h('div', { class: 'impact' },
-              h('p', null, 'Esta gravação altera o estado de ' + affected.length + (affected.length === 1 ? ' instância' : ' instâncias') + ':'),
+              h('p', null, affected.length === 1 ? t('Esta gravação altera o estado de 1 instância:') : t('Esta gravação altera o estado de {n} instâncias:', { n: affected.length })),
               h('ul', null, affected.slice(0, 12).map(function (a) {
                 return h('li', null, h('strong', null, a.title), h('ul', null, a.changes.map(function (c) { return h('li', null, c); })));
               })),
-              affected.length > 12 && h('p', { class: 'muted' }, '… e mais ' + (affected.length - 12) + '.'))
+              affected.length > 12 && h('p', { class: 'muted' }, t('… e mais {n}.', { n: affected.length - 12 })))
           });
           if (!go) return false;
         }
@@ -347,7 +410,7 @@
       loaded.missingDiagram = false;
       setDirty(false);
       if (current) show(current); else renderWorkflowPanel();
-      ui.toast('Workflow gravado.');
+      ui.toast(t('Workflow gravado.'));
       return true;
     }
 
@@ -367,9 +430,9 @@
         show(null);
         setDirty(true);
         scheduleValidate();
-        ui.toast('Diagrama importado' + (res.warnings.length ? ' com ' + res.warnings.length + ' aviso(s)' : '') + '. Grave para guardar.');
+        ui.toast(res.warnings.length ? t('Diagrama importado com {n} aviso(s). Grave para guardar.', { n: res.warnings.length }) : t('Diagrama importado. Grave para guardar.'));
       } catch (err) {
-        ui.toast('Não foi possível importar: ' + err.message, 'error');
+        ui.toast(t('Não foi possível importar: {error}', { error: err.message }), 'error');
       }
     }
 

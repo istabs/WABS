@@ -7,14 +7,15 @@
 (function (root, factory) {
   var node = typeof require === 'function' && typeof module === 'object';
   var api = factory(node ? require('./util.js') : root.WF.util, node ? require('./toml-io.js') : root.WF.tomlIo,
-    node ? require('./model.js') : root.WF.model, root, node ? require('./engine.js') : null);
+    node ? require('./model.js') : root.WF.model, root, node ? require('./engine.js') : null, node ? require('./i18n.js') : root.WF.i18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.WF = root.WF || {}).repo = api;
-})(typeof self !== 'undefined' ? self : globalThis, function (util, io, model, root, engineNode) {
+})(typeof self !== 'undefined' ? self : globalThis, function (util, io, model, root, engineNode, i18n) {
+  var t = i18n.t;
   function eng() { return engineNode || root.WF.engine; }
 
   function conflict(path) {
-    var e = new Error('O ficheiro ' + path + ' foi alterado fora da aplicação.');
+    var e = new Error(t('O ficheiro {path} foi alterado fora da aplicação.', { path: path }));
     e.code = 'conflict'; e.path = path;
     return e;
   }
@@ -42,7 +43,7 @@
   };
 
   Repo.prototype._write = async function (path, text, force) {
-    if (this.readOnly) throw new Error('A pasta está aberta só para leitura.');
+    if (this.readOnly) throw new Error(t('A pasta está aberta só para leitura.'));
     if (!force && path in this.stamps) {
       var cur = await this.s.read(path);
       if ((cur ? cur.lastModified : null) !== this.stamps[path]) throw conflict(path);
@@ -93,7 +94,7 @@
   // {wf, xml, graph, missingDiagram}
   Repo.prototype.loadWorkflow = async function (id) {
     var r = await this._read(this.workflowPath(id));
-    if (!r) throw new Error('O workflow «' + id + '» não existe.');
+    if (!r) throw new Error(t('O workflow «{id}» não existe.', { id: id }));
     var wf = io.parseWorkflow(r.text);
     var d = await this._read(this.diagramPath(id));
     var xml = d ? d.text : model.minimalBpmn(id);
@@ -120,8 +121,20 @@
     return wf;
   };
 
+  // Copia o workflow (diagrama, atividades e entregáveis, notas) com novo nome e id; não copia instâncias.
+  Repo.prototype.cloneWorkflow = async function (id, name) {
+    if (this.readOnly) throw new Error(t('A pasta está aberta só para leitura.'));
+    var src = await this.loadWorkflow(id);
+    var newId = model.uniqueId(util.slug(name) || 'workflow', await this.workflowIds());
+    var wf = JSON.parse(JSON.stringify(src.wf));
+    wf.id = newId; wf.name = name; wf.updated = util.nowIso();
+    await this._write(this.workflowPath(newId), io.serializeWorkflow(wf), true);
+    await this._write(this.diagramPath(newId), src.xml, true);
+    return wf;
+  };
+
   Repo.prototype.deleteWorkflow = async function (id) {
-    if (this.readOnly) throw new Error('A pasta está aberta só para leitura.');
+    if (this.readOnly) throw new Error(t('A pasta está aberta só para leitura.'));
     var self = this;
     await this._remove(this.workflowPath(id));
     await this._remove(this.diagramPath(id));
@@ -143,9 +156,23 @@
     return out;
   };
 
+  // Todas as instâncias de todos os workflows: [{wfId, wf?, graph?, wfError?, id, inst?, error?}]
+  Repo.prototype.listAllInstances = async function () {
+    var out = [], ids = await this.workflowIds();
+    for (var i = 0; i < ids.length; i++) {
+      var wfId = ids[i], loaded = null, wfError = '';
+      try { loaded = await this.loadWorkflow(wfId); } catch (e) { wfError = msg(e); }
+      var rows = await this.listInstances(wfId);
+      rows.forEach(function (r) {
+        out.push({ wfId: wfId, wf: loaded && loaded.wf, graph: loaded && loaded.graph, wfError: wfError, id: r.id, inst: r.inst, error: r.error });
+      });
+    }
+    return out;
+  };
+
   Repo.prototype.loadInstance = async function (wfId, id) {
     var r = await this._read(this.instancePath(wfId, id));
-    if (!r) throw new Error('A instância «' + id + '» não existe.');
+    if (!r) throw new Error(t('A instância «{id}» não existe.', { id: id }));
     return io.parseInstance(r.text);
   };
 

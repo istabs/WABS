@@ -1,4 +1,5 @@
 const test = require('node:test');
+require('../app/js/i18n.js').setLang('pt'); // os testes verificam as mensagens em português
 const assert = require('node:assert/strict');
 const u = require('../app/js/util.js');
 

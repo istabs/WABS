@@ -1,4 +1,5 @@
 const test = require('node:test');
+require('../app/js/i18n.js').setLang('pt'); // os testes verificam as mensagens em português
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,10 +21,10 @@ test('app/js/exemplo.js está em sincronia com exemplo/', () => {
 test('listWorkflows e listInstances', async () => {
   const { r } = mk();
   const wfs = await r.listWorkflows();
-  assert.equal(wfs.length, 1);
-  assert.equal(wfs[0].id, 'admissao');
+  assert.deepEqual(wfs.map(w => w.id), ['admissao', 'cprev-template']);
   assert.equal(wfs[0].wf.name, 'Admissão de colaborador');
   assert.equal(wfs[0].instanceCount, 2);
+  assert.equal(wfs[1].instanceCount, 0);
   const insts = await r.listInstances('admissao');
   assert.deepEqual(insts.map(i => i.id), ['2026-12-01-joao-silva', '2026-12-02-maria-costa']);
   assert.equal(insts[0].inst.title, 'João Silva');
@@ -107,7 +108,7 @@ test('deleteWorkflow remove .toml, .bpmn e instâncias', async () => {
   const { s, r } = mk();
   await r.listWorkflows(); await r.listInstances('admissao');
   await r.deleteWorkflow('admissao');
-  assert.deepEqual(Object.keys(s.files), []);
+  assert.deepEqual(Object.keys(s.files), ['workflows/cprev-template.bpmn', 'workflows/cprev-template.toml']);
   assert.equal(await r.changedOnDisk(), false);
 });
 
@@ -124,6 +125,27 @@ test('modo só de leitura recusa gravações', async () => {
 test('MemoryStorage.list distingue ficheiros e pastas', async () => {
   const { s } = mk();
   assert.deepEqual(await s.list(''), [{ name: 'instances', kind: 'dir' }, { name: 'workflows', kind: 'dir' }]);
-  assert.deepEqual((await s.list('workflows')).map(e => e.name), ['admissao.bpmn', 'admissao.toml']);
+  assert.deepEqual((await s.list('workflows')).map(e => e.name), ['admissao.bpmn', 'admissao.toml', 'cprev-template.bpmn', 'cprev-template.toml']);
   assert.deepEqual(await s.list('nada'), []);
+});
+
+test('listAllInstances junta as instâncias de todos os workflows', async () => {
+  const { r } = mk();
+  const all = await r.listAllInstances();
+  assert.deepEqual(all.map(x => x.wfId + '/' + x.id), ['admissao/2026-12-01-joao-silva', 'admissao/2026-12-02-maria-costa']);
+  assert.equal(all[0].wf.name, 'Admissão de colaborador');
+  assert.ok(all[0].inst); // o grafo só existe no browser (DOMParser)
+});
+
+test('cloneWorkflow copia diagrama e entregáveis, sem instâncias', async () => {
+  const { r } = mk();
+  const w = await r.cloneWorkflow('admissao', 'Admissão de colaborador (cópia)');
+  assert.equal(w.id, 'admissao-de-colaborador-copia');
+  const l = await r.loadWorkflow(w.id);
+  const o = await r.loadWorkflow('admissao');
+  assert.equal(l.wf.name, 'Admissão de colaborador (cópia)');
+  assert.deepEqual(l.wf.activities, o.wf.activities);
+  assert.equal(l.xml, o.xml);
+  assert.deepEqual(await r.instanceIds(w.id), []);
+  assert.equal((await r.instanceIds('admissao')).length, 2);
 });
