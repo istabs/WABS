@@ -88,13 +88,13 @@
   var DAY = 86400000;
   function toNum(type, canon) {
     if (canon === '' || canon == null) return undefined;
-    if (type === 'date') { var ms = Date.parse(canon + 'T00:00:00Z'); return isNaN(ms) ? undefined : ms / DAY; }
+    if (type === 'date' || type === 'today') { var ms = Date.parse(canon + 'T00:00:00Z'); return isNaN(ms) ? undefined : ms / DAY; }
     if (type === 'money' || type === 'number' || type === 'real') { var n = parseFloat(canon); return isFinite(n) ? n : undefined; }
     return undefined;
   }
   function fromNum(type, n) {
     if (n === null || !isFinite(n)) return '';
-    if (type === 'date') { var d = new Date(Math.round(n) * DAY); return isNaN(d) || d.getUTCFullYear() < 1 || d.getUTCFullYear() > 9999 ? '' : d.toISOString().slice(0, 10); }
+    if (type === 'date' || type === 'today') { var d = new Date(Math.round(n) * DAY); return isNaN(d) || d.getUTCFullYear() < 1 || d.getUTCFullYear() > 9999 ? '' : d.toISOString().slice(0, 10); }
     if (type === 'money') return n.toFixed(2);
     if (type === 'number') return String(Math.round(n));
     if (type === 'real') return String(+n.toFixed(10));

@@ -46,6 +46,7 @@
     switch (code) {
       case 'text': return t('Texto');
       case 'date': return t('Data');
+      case 'today': return t('Data (hoje)');
       case 'money': return t('Dinheiro');
       case 'number': return t('Número inteiro');
       case 'real': return t('Número real');
@@ -55,7 +56,7 @@
       default: return code;
     }
   }
-  var INPUT_TYPE_CODES = ['text', 'date', 'money', 'number', 'real', 'list', 'checklist', 'bool'];
+  var INPUT_TYPE_CODES = ['text', 'date', 'today', 'money', 'number', 'real', 'list', 'checklist', 'bool'];
 
   function isActivity(bo) { return bo && bo.$instanceOf && bo.$instanceOf('bpmn:Activity'); }
 
@@ -277,7 +278,7 @@
               onchange: function (e) { var c = materialize(); c.inputs[idx].link = e.target.checked; changed(); rerender(); } }), ' ' + t('Link')),
             (inp.type === 'number' || inp.type === 'real' || inp.type === 'money') && h('div', { class: 'limits small' },
               limitInput(inp, idx, 'min', t('Mínimo')), limitInput(inp, idx, 'max', t('Máximo'))),
-            (inp.type === 'number' || inp.type === 'real' || inp.type === 'money' || inp.type === 'date') && calcFields(inp, idx),
+            (inp.type === 'number' || inp.type === 'real' || inp.type === 'money' || inp.type === 'date' || inp.type === 'today') && calcFields(inp, idx),
             (inp.type === 'list' || inp.type === 'checklist') && h('textarea', { class: 'options', rows: 3, disabled: ro,
               placeholder: t('Uma opção por linha'), value: (inp.options || []).join('\n'),
               oninput: function (e) { var c = materialize(); c.inputs[idx].options = model.cleanOptions(e.target.value.split('\n')); changed(); } }),

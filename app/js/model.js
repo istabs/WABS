@@ -18,7 +18,7 @@
   /* ---- tipos de entrada: text (por omissão), date (AAAA-MM-DD), money (#.##0,00 €), bool (só a caixa) ---- */
   // Os rótulos (índice 1) são getters: traduzidos no momento da leitura, para seguirem a língua atual.
   var INPUT_TYPES = [
-    ['text', function () { return t('Texto'); }], ['date', function () { return t('Data'); }], ['money', function () { return t('Dinheiro'); }],
+    ['text', function () { return t('Texto'); }], ['date', function () { return t('Data'); }], ['today', function () { return t('Data (hoje)'); }], ['money', function () { return t('Dinheiro'); }],
     ['number', function () { return t('Número inteiro'); }], ['real', function () { return t('Número real'); }], ['list', function () { return t('Lista (uma opção)'); }],
     ['checklist', function () { return t('Checklist (várias opções)'); }], ['bool', function () { return t('Label (com caixa de validação)'); }]
   ].map(function (p) { var fn = p[1], a = [p[0], null]; Object.defineProperty(a, 1, { get: fn, enumerable: true }); return a; });
@@ -66,6 +66,7 @@
   function formatNumber(canon) {
     if (!canon && canon !== 0) return '';
     var neg = String(canon)[0] === '-', p = String(canon).replace('-', '').split('.');
+    p[1] = (p[1] || '').replace(/0+$/, ''); // 5.00 -> 5
     return (neg ? '-' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (p[1] ? ',' + p[1] : '');
   }
   // Valor canónico -> texto para mostrar, conforme o tipo
@@ -88,7 +89,7 @@
   function normalizeValue(type, v, options) {
     v = String(v == null ? '' : v).trim();
     if (type === 'list') return !v ? '' : (options || []).indexOf(v) >= 0 ? v : null;
-    if (type === 'date') return !v ? '' : validDate(v) ? v : null;
+    if (type === 'date' || type === 'today') return !v ? '' : validDate(v) ? v : null;
     if (type === 'money') return parseMoney(v);
     if (type === 'number') return parseInteger(v);
     if (type === 'real') return parseReal(v);
@@ -101,7 +102,7 @@
 
   function withOptions(o, src) {
     if (isChoice(o.type)) o.options = cleanOptions(src && src.options);
-    if ((isNumeric(o.type) || o.type === 'date') && src) {
+    if ((isNumeric(o.type) || o.type === 'date' || o.type === 'today') && src) {
       var vn = typeof src.variable === 'string' ? src.variable.trim() : '', fm = typeof src.formula === 'string' ? src.formula.trim() : '';
       if (vn) o.variable = vn;
       if (fm) o.formula = fm;

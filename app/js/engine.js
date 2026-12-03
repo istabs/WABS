@@ -25,13 +25,15 @@
    * Uma variável vale o valor registado (se houver) ou, senão, o resultado da sua fórmula;
    * por isso as fórmulas podem encadear-se. Ciclos e variáveis em falta dão "sem valor calculado".
    */
-  function computeCalc(graph, wfActs, facts) {
+  function computeCalc(graph, wfActs, facts, created) {
+    var today = '';
+    if (created) { var cd = new Date(created); if (!isNaN(cd)) today = cd.getFullYear() + '-' + String(cd.getMonth() + 1).padStart(2, '0') + '-' + String(cd.getDate()).padStart(2, '0'); }
     var entries = [], byVar = {};
     Object.keys(graph.nodes).forEach(function (aid) {
       var n = graph.nodes[aid];
       if (n.kind !== 'activity') return;
       model.effectiveInputs(wfActs[aid], n.dataInputs).forEach(function (i) {
-        if (!i.variable && !i.formula) return;
+        if (!i.variable && !i.formula && i.type !== 'today') return;
         var c = ((facts[aid] || {}).checks || {})[i.id];
         var e = { aid: aid, i: i, stored: c && c.value ? String(c.value) : '', state: 0, num: undefined, calcNum: undefined };
         if (i.formula) { try { e.parsed = F.parse(i.formula); } catch (x) { e.parsed = null; } }
@@ -40,7 +42,7 @@
       });
     });
     function calcOf(e) {
-      if (!e.parsed) return undefined;
+      if (!e.parsed) return e.i.type === 'today' && today ? F.toNum('date', today) : undefined;
       var r = F.evaluate(e.parsed.ast, function (name) { var o = byVar[name]; return o ? resolve(o) : undefined; });
       return r === null ? undefined : r;
     }
@@ -55,7 +57,7 @@
     }
     var out = {};
     entries.forEach(function (e) {
-      if (!e.parsed) return;
+      if (!e.parsed && e.i.type !== 'today') return;
       e.state = 0; // recalcular a fórmula própria contra os restantes (cortando ciclos pelo valor registado)
       e.state = 1;
       var v = calcOf(e);
@@ -76,7 +78,7 @@
     var decisions = instance.gateways || {};
     var fires = instance.boundaries || {};
     var st = {};
-    var calcAll = computeCalc(graph, wfActs, facts);
+    var calcAll = computeCalc(graph, wfActs, facts, instance.created);
 
     Object.keys(graph.nodes).forEach(function (id) {
       var n = graph.nodes[id];
@@ -340,7 +342,7 @@
           return finish(ctx, 'value', args.activity, args.input + ': ' + clip(arr.join('; ')));
         }
         var norm = model.normalizeValue(inp.type, v, inp.options);
-        if (norm === null) throw new Error(inp.type === 'date' ? t('Data inválida (use AAAA-MM-DD).') : inp.type === 'list' ? t('Opção inválida.') : (inp.type === 'money' ? t('Valor inválido (use o formato 1.234,50 €).') : inp.type === 'real' ? t('Número real inválido (use o formato 1.234,56).') : t('Número inteiro inválido (use o formato 1.234).')));
+        if (norm === null) throw new Error(inp.type === 'date' || inp.type === 'today' ? t('Data inválida (use AAAA-MM-DD).') : inp.type === 'list' ? t('Opção inválida.') : (inp.type === 'money' ? t('Valor inválido (use o formato 1.234,50 €).') : inp.type === 'real' ? t('Número real inválido (use o formato 1.234,56).') : t('Número inteiro inválido (use o formato 1.234).')));
         var bad = model.checkRange(inp, norm);
         if (bad) throw new Error(bad);
         v = norm;
