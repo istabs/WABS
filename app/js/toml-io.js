@@ -64,10 +64,10 @@
         var ty = str(i.type); if (ty === 'label') ty = 'bool'; // 'label' = antigo nome de 'bool'
         act.inputs.push({ id: i.id, label: isDo ? '' : str(i.label), uri: str(i.uri),
           link: i.link === true || (i.link === undefined && !!str(i.uri)),
-          type: ['text', 'date', 'money', 'number', 'real', 'list', 'checklist', 'bool'].indexOf(ty) >= 0 ? ty : 'text',
+          type: ['text', 'date', 'today', 'money', 'number', 'real', 'list', 'checklist', 'bool'].indexOf(ty) >= 0 ? ty : 'text',
           required: typeof i.required === 'boolean' ? i.required : legacyReq == null ? true : legacyReq, dataObject: isDo });
         var last = act.inputs[act.inputs.length - 1];
-        if (last.type === 'number' || last.type === 'real' || last.type === 'money' || last.type === 'date') {
+        if (last.type === 'number' || last.type === 'real' || last.type === 'money' || last.type === 'date' || last.type === 'today') {
           if (str(i['var'])) last.variable = str(i['var']);
           if (str(i.formula)) last.formula = str(i.formula);
         }

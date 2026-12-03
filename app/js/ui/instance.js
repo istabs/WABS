@@ -55,7 +55,8 @@
   function safeHref(uri) { return uri && !/^\s*(javascript|data|vbscript):/i.test(uri) ? uri : null; }
   function link(uri, text, cls) {
     var href = safeHref(uri);
-    return href ? h('a', { class: cls || 'ext', href: href, target: '_blank', rel: 'noopener noreferrer', title: uri }, text || '↗') : null;
+    return href ? h('a', { class: cls || 'ext', href: href, target: '_blank', rel: 'noopener noreferrer', title: uri,
+      onclick: function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); ui.preview(href); } }, text || '↗') : null;
   }
 
   ui.instance = async function (el, ctx, params) {
@@ -196,7 +197,7 @@
     function calcShown(n, i, c) { return !!(n.calc && n.calc[i.id] && !c.value); }
     function calcTitle(n, i, c) {
       if (!(n.calc && n.calc[i.id])) return '';
-      return calcShown(n, i, c) ? t('Valor calculado pela fórmula: {f}', { f: i.formula || '' }) : t('Valor alterado à mão; o calculado seria {v}', { v: calcText(i, n.calc[i.id]) });
+      return calcShown(n, i, c) ? (i.formula ? t('Valor calculado pela fórmula: {f}', { f: i.formula }) : t('Data de criação da instância')) : t('Valor alterado à mão; o calculado seria {v}', { v: calcText(i, n.calc[i.id]) });
     }
     function calcText(i, canon) { return WF.model.displayValue(i.type, canon); }
     function resetCalc(n, i, c) {
@@ -212,19 +213,18 @@
           h('label', { class: 'chk-main' },
             h('input', { type: 'checkbox', checked: !!c.checked, disabled: !editable,
               onchange: function (e) { act('toggleCheck', { activity: n.id, input: i.id, checked: e.target.checked }); } }),
-            h('span', { class: 'chk-label' }, i.label || t('(sem nome)')),
+            h('span', { class: 'chk-label' }, (i.link && c.uri && link(c.uri, i.label || t('(sem nome)'), 'doc-link')) || i.label || t('(sem nome)')),
             i.dataObject && h('span', { class: 'tag' }, t('Data Object')),
             link(i.uri, t('↗ modelo'))),
           h('div', { class: 'chk-extra' },
             i.link && !n.done && h('input', { type: 'url', class: 'uri', placeholder: t('Link do documento desta instância'), value: c.uri || '', disabled: !editable,
               onchange: function (e) { act('setCheckUri', { activity: n.id, input: i.id, value: e.target.value.trim() }, { quiet: true }); } }),
-            i.link && (n.done ? c.uri && (link(c.uri, c.uri, 'ext open doc-link') || h('span', { class: 'muted small' }, c.uri)) : link(c.uri, t('↗ abrir'), 'ext open')),
-            i.type === 'date' && h('input', { type: 'date', class: 'value' + (calcShown(n, i, c) ? ' calc' : ''), min: '0001-01-01', max: '9999-12-31', placeholder: t('AAAA-MM-DD'), value: c.value || (n.calc && n.calc[i.id]) || '', title: calcTitle(n, i, c), disabled: !editable,
+            (i.type === 'date' || i.type === 'today') && h('input', { type: 'date', class: 'value' + (calcShown(n, i, c) ? ' calc' : ''), min: '0001-01-01', max: '9999-12-31', placeholder: t('AAAA-MM-DD'), value: c.value || (n.calc && n.calc[i.id]) || '', title: calcTitle(n, i, c), disabled: !editable,
               onchange: function (e) { act('setCheckValue', { activity: n.id, input: i.id, value: e.target.value }, { quiet: true }); } }),
             (i.type === 'money' || i.type === 'number' || i.type === 'real') && h('input', { type: 'text', class: 'value', inputmode: i.type === 'number' ? 'numeric' : 'decimal', placeholder: i.type === 'money' ? '0,00 €' : i.type === 'number' ? '0' : '0,0',
               value: WF.model.displayValue(i.type, c.value || (n.calc && n.calc[i.id]) || ''), title: calcTitle(n, i, c), disabled: !editable,
               onchange: function (e) { act('setCheckValue', { activity: n.id, input: i.id, value: e.target.value }); } }),
-            (i.type === 'date' || i.type === 'money' || i.type === 'number' || i.type === 'real') && resetCalc(n, i, c),
+            (i.type === 'date' || i.type === 'today' || i.type === 'money' || i.type === 'number' || i.type === 'real') && resetCalc(n, i, c),
             i.type === 'list' && listSelect(n, i, c, editable),
             i.type === 'checklist' && multiBox(n, i, c, editable),
             i.type !== 'bool' && !(n.done && !c.note) && h('input', { type: 'text', class: 'note', placeholder: i.type === 'text' ? t('Texto') : t('Nota'), value: c.note || '', disabled: !editable,
@@ -426,10 +426,10 @@
           var val = i.type === 'checklist' ? (c.values || []).join(', ')
             : WF.model.displayValue(i.type, eff);
           rows.push(h('li', null,
-            h('strong', null, i.label || t('(sem nome)')),
+            h('strong', null, (c.uri && link(c.uri, i.label || t('(sem nome)'), 'doc-link')) || i.label || t('(sem nome)')),
             val && h('span', { class: 'deliv-val' }, ': ' + val),
             c.note && h('span', { class: 'muted' }, ' — ' + c.note),
-            c.uri && ' ', c.uri && (link(c.uri, c.uri, 'ext doc-link') || h('span', { class: 'muted small' }, c.uri))));
+            null));
         });
         if (rows.length) groups.push(h('div', { class: 'deliv-group' }, h('h4', null, n.name || id), h('ul', null, rows)));
       });

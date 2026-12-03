@@ -607,3 +607,18 @@ test('fórmulas: ciclo não rebenta e não dá valor', () => {
   const w = wf({ A: { name: 'A', inputs: [inp('x', { variable: 'x', formula: '$y + 1' }), inp('y', { variable: 'y', formula: '$x + 1' })] } });
   assert.deepEqual(E.derive(g, w, inst()).nodes.A.calc, {});
 });
+
+test('tipo "today": pré-preenche com a data de criação da instância, editável e disponível como variável', () => {
+  const g = gr('S:s A:a B:a', 'S>A A>B');
+  const inp = (id, o) => Object.assign({ id, label: id, uri: '', link: false, type: 'date', required: false, dataObject: false }, o);
+  const w = wf({ A: { name: 'A', inputs: [inp('d', { type: 'today', variable: 'inicio' })] },
+                 B: { name: 'B', inputs: [inp('f', { formula: '$inicio + 10' })] } });
+  const base = inst();
+  const today = new Date(base.created); const loc = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+  let n = E.derive(g, w, base).nodes;
+  assert.equal(n.A.calc.d, loc);
+  assert.ok(n.B.calc.f > loc);
+  const i = run(g, w, base, 'setCheckValue', { activity: 'A', input: 'd', value: '2030-05-05' });
+  n = E.derive(g, w, i).nodes;
+  assert.equal(n.B.calc.f, '2030-05-15');
+});

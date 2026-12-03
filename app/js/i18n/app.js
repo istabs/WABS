@@ -15,6 +15,8 @@
     'O valor tem de ser no máximo {max}.': { en: 'The value must be at most {max}.', fr: 'La valeur doit être au plus {max}.', de: 'Der Wert darf höchstens {max} betragen.' },
     'O entregável «{name}» da atividade «{label}» tem o mínimo maior que o máximo.': { en: 'Deliverable "{name}" of activity "{label}" has a minimum greater than its maximum.', fr: 'Le deliverable «{name}» de l\'activité «{label}» a un minimum supérieur à son maximum.', de: 'Das Deliverable „{name}“ der Aktivität „{label}“ hat ein Minimum größer als das Maximum.' },
     'Data': { en: 'Date', fr: 'Date', de: 'Datum' },
+    'Data de criação da instância': { en: 'Instance creation date', fr: 'Date de création de l\'instance', de: 'Erstellungsdatum der Instanz' },
+    'Data (hoje)': { en: 'Date (today)', fr: 'Date (aujourd\'hui)', de: 'Datum (heute)' },
     'Dinheiro': { en: 'Money', fr: 'Argent', de: 'Geldbetrag' },
     'Número inteiro': { en: 'Integer', fr: 'Entier', de: 'Ganzzahl' },
     'Número real': { en: 'Real number', fr: 'Nombre réel', de: 'Reelle Zahl' },
