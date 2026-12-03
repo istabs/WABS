@@ -1,15 +1,16 @@
 const test = require('node:test');
+require('../app/js/i18n.js').setLang('pt'); // os testes verificam as mensagens em português
 const assert = require('node:assert/strict');
 const m = require('../app/js/model.js');
 
-const man = (id, label, uri) => ({ id, label, uri: uri || '', link: false, type: 'text', dataObject: false });
-const dob = (id, uri) => ({ id, label: '', uri: uri || '', link: false, type: 'text', dataObject: true });
+const man = (id, label, uri) => ({ id, label, uri: uri || '', link: false, type: 'text', required: true, dataObject: false });
+const dob = (id, uri) => ({ id, label: '', uri: uri || '', link: false, type: 'text', required: true, dataObject: true });
 
 test('effectiveInputs: acrescenta Data Objects ligados no fim', () => {
   const cfg = { inputs: [man('a', 'A'), man('b', 'B')] };
   const r = m.effectiveInputs(cfg, [{ id: 'D1', name: 'Formulário' }]);
   assert.deepEqual(r.map(i => i.id), ['a', 'b', 'D1']);
-  assert.deepEqual(r[2], { id: 'D1', label: 'Formulário', uri: '', link: false, type: 'text', dataObject: true });
+  assert.deepEqual(r[2], { id: 'D1', label: 'Formulário', uri: '', link: false, type: 'bool', required: true, dataObject: true });
 });
 
 test('effectiveInputs: descarta Data Objects já não ligados e mantém a ordem', () => {
@@ -27,14 +28,14 @@ test('effectiveInputs: sem configuração nem Data Objects', () => {
 
 test('validateWorkflow', () => {
   const wf = { activities: {
-    A: { name: 'A', rule: 'any', inputs: [] },
+    A: { name: 'A', inputs: [] },
     B: { name: 'B', rule: 'min', min: 3, inputs: [man('x', 'X'), man('y', 'Y')] },
-    C: { name: 'C', rule: 'all', inputs: [man('x', 'X'), man('x', 'X2')] },
-    D: { name: 'D', rule: 'min', min: 2, inputs: [man('x', 'X')] }
+    C: { name: 'C', inputs: [man('x', 'X'), man('x', 'X2')] },
+    D: { name: 'D', inputs: [man('x', 'X')] }
   } };
   const w = m.validateWorkflow(wf, { D: [{ id: 'DO', name: 'Doc' }] });
-  assert.deepEqual(w.map(x => x.activity), ['A', 'B', 'C']);
-  assert.match(w[2].message, /repetido/);
+  assert.deepEqual(w.map(x => x.activity), ['C']);
+  assert.match(w[0].message, /repetido/);
 });
 
 test('uniqueId e newInstance', () => {
@@ -63,14 +64,14 @@ test('instância criada serializa e relê igual', () => {
 
 test('storedInputs materializa Data Objects ligados', () => {
   const r = m.storedInputs({ inputs: [man('a', 'A', 'u'), dob('OLD')] }, [{ id: 'D1', name: 'Doc' }]);
-  assert.deepEqual(r, [man('a', 'A', 'u'), { id: 'D1', label: '', uri: '', link: false, type: 'text', dataObject: true }]);
+  assert.deepEqual(r, [man('a', 'A', 'u'), { id: 'D1', label: '', uri: '', link: false, type: 'bool', required: true, dataObject: true }]);
 });
 
 test('rebuildActivities: apaga removidas, atualiza nomes, ordena pelo diagrama', () => {
   const acts = {
-    B: { name: 'velho', rule: 'min', min: 2, inputs: [man('b', 'B')] },
-    GONE: { name: 'x', rule: 'all', inputs: [] },
-    A: { name: '', rule: 'any', inputs: [] },
+    B: { name: 'velho', inputs: [man('b', 'B')] },
+    GONE: { name: 'x', inputs: [] },
+    A: { name: '', inputs: [] },
   };
   const r = m.rebuildActivities(acts, [
     { id: 'A', name: 'Alfa', dataInputs: [] },
@@ -80,14 +81,14 @@ test('rebuildActivities: apaga removidas, atualiza nomes, ordena pelo diagrama',
   ]);
   assert.deepEqual(Object.keys(r), ['A', 'B', 'E']);
   assert.equal(r.B.name, 'Beta');
-  assert.equal(r.B.min, 2);
   assert.deepEqual(r.B.inputs.map(i => i.id), ['b', 'D']);
-  assert.deepEqual(r.E, { name: 'Só DO', rule: 'none', inputs: [{ id: 'D2', label: '', uri: '', link: false, type: 'text', dataObject: true }] });
+  assert.deepEqual(r.E, { name: 'Só DO', inputs: [{ id: 'D2', label: '', uri: '', link: false, type: 'bool', required: true, dataObject: true }] });
 });
 
-test('rebuildActivities: min inválido passa a 1', () => {
-  const r = m.rebuildActivities({ A: { rule: 'min', min: 0, inputs: [] } }, [{ id: 'A', name: '', dataInputs: [] }]);
-  assert.equal(r.A.min, 1);
+test('required: por omissão true, false é preservado', () => {
+  const cfg = { inputs: [Object.assign(man('a', 'A'), { required: false }), { id: 'b', label: 'B' }] };
+  assert.deepEqual(m.effectiveInputs(cfg, []).map(i => i.required), [false, true]);
+  assert.deepEqual(m.storedInputs(cfg, []).map(i => i.required), [false, true]);
 });
 
 test('tipos de entrada: normalizeValue e formatMoney', () => {
@@ -102,9 +103,46 @@ test('tipos de entrada: normalizeValue e formatMoney', () => {
   assert.equal(m.normalizeValue('date', '2026-12-02'), '2026-12-02');
 });
 
-test('tipo número: como dinheiro, sem €', () => {
+test('tipos número (inteiro) e real', () => {
   const m = require('../app/js/model.js');
-  assert.equal(m.normalizeValue('number', '1.234,5'), '1234.50');
-  assert.equal(m.formatMoney('1234.50', true), '1.234,50');
+  assert.equal(m.normalizeValue('number', '1.234'), '1234');
+  assert.equal(m.normalizeValue('number', '-007'), '-7');
+  assert.equal(m.normalizeValue('number', ''), '');
+  assert.equal(m.normalizeValue('number', '1,5'), null);
+  assert.equal(m.normalizeValue('number', '2.5'), null);
   assert.equal(m.normalizeValue('number', 'x'), null);
+  assert.equal(m.normalizeValue('real', '1.234,5678'), '1234.5678');
+  assert.equal(m.normalizeValue('real', '3,10'), '3.1');
+  assert.equal(m.normalizeValue('real', '12'), '12');
+  assert.equal(m.normalizeValue('real', '-0,0'), '0');
+  assert.equal(m.normalizeValue('real', '1,2,3'), null);
+  assert.equal(m.displayValue('number', '1234567'), '1.234.567');
+  assert.equal(m.displayValue('real', '1234.5'), '1.234,5');
+  assert.equal(m.displayValue('money', '1234.50'), '1.234,50 €');
+});
+
+test('limites min/max em número e dinheiro', () => {
+  const cfg = { inputs: [{ id: 'n', label: 'N', type: 'real', min: 1, max: 10 }, { id: 't', label: 'T', type: 'text', min: 5 }] };
+  const r = m.storedInputs(cfg, []);
+  assert.equal(r[0].min, 1); assert.equal(r[0].max, 10); assert.equal(r[1].min, undefined);
+  assert.match(m.checkRange(r[0], '0.50'), /pelo menos 1\b/);
+  assert.match(m.checkRange(r[0], '10.01'), /no máximo 10\b/);
+  assert.equal(m.checkRange(r[0], '5.00'), '');
+  assert.equal(m.checkRange(r[0], ''), '');
+  const w = m.validateWorkflow({ activities: { A: { name: 'A', inputs: [{ id: 'x', label: 'X', type: 'money', min: 5, max: 1 }] } } });
+  assert.match(w[0].message, /mínimo maior/);
+});
+
+test('validateWorkflow: variáveis e fórmulas', () => {
+  const i = (id, o) => Object.assign({ id, label: id, type: 'number' }, o);
+  const wf = { activities: {
+    A: { name: 'A', inputs: [i('a', { variable: 'x' }), i('b', { variable: 'x' }), i('c', { variable: 'a-1' }), i('d', { formula: '1 +' }),
+                             i('e', { variable: 'p', formula: '$q + 1' }), i('f', { variable: 'q', formula: '$p + 1' }), i('g', { formula: '$zz * 2' })] }
+  } };
+  const msgs = m.validateWorkflow(wf).map(w => w.message).join('\n');
+  assert.match(msgs, /«x» está definida em mais de um/);
+  assert.match(msgs, /inválido «a-1»/);
+  assert.match(msgs, /Fórmula do entregável «d»/);
+  assert.match(msgs, /Ciclo entre fórmulas/);
+  assert.match(msgs, /«zz», que não existe/);
 });

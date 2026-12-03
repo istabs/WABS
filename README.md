@@ -23,17 +23,45 @@ Outros modos:
 - **Só leitura**: em Safari ou Firefox (sem acesso a pastas), a app abre a pasta por seleção de
   ficheiros, em modo só de leitura. Todas as ações de edição ficam desativadas.
 
+## Instalar a partir do GitHub
+
+A app é estática e traz todas as dependências na pasta `vendor/`, por isso é igual em macOS, Windows e Linux.
+
+**Clonar e executar** (precisa só de Node ≥ 18, ou Python):
+
+```
+git clone <url-do-repositório> workflows && cd workflows
+node serve.js            # ou: npm start   — serve em http://localhost:8000 e abre o browser
+# sem Node:  python3 -m http.server 8000
+```
+
+**Instalar como app** (Chrome/Edge: ícone «Instalar» na barra de endereço): funciona a partir de
+`http://localhost:8000` ou do site publicado. Para o publicar, ative *Settings → Pages → Source: GitHub Actions*
+no repositório; o workflow `.github/workflows/pages.yml` corre os testes e publica a cada *push* em `main`.
+O site fica em `https://<utilizador>.github.io/<repositório>/`. Depois da primeira visita funciona offline
+(`sw.js`) e os dados continuam na pasta que escolher, nunca no servidor.
+
+Atualizar noutra máquina: `git pull` (ou, na app instalada, basta voltar a abri-la online).
+
 ## Como se usa
 
 1. **Novo workflow** (página inicial) cria um diagrama com um evento de início e abre o editor.
 2. **Desenhar** — edite o diagrama BPMN. Selecione uma atividade para definir:
-   - a **condição** para a concluir: nenhuma, pelo menos uma, todas, ou pelo menos N entradas marcadas;
-   - a lista de **entradas** (ex.: documentos), cada uma com um link de referência opcional.
+   - a lista de **entregáveis** (ex.: documentos), cada um com um link de referência opcional e uma caixa
+     **Obrigatório**: a atividade só pode ser concluída quando todos os obrigatórios estão marcados.
+     Os tipos **Número inteiro** (`number`), **Número real** (`real`, qualquer n.º de casas decimais) e **Dinheiro** aceitam um **Mínimo** e/ou **Máximo** (`min`/`max` no `.toml`); valores fora dos limites são recusados na instância.
+     **Variáveis e fórmulas** (tipos Data, Número inteiro, Número real e Dinheiro): dê um nome ao entregável (ex.: `prazo-propostas`) e,
+     noutro entregável, uma fórmula que a refere com `$`, como `$data-início + ($prazo-propostas - $data-início) / 3`. Operadores
+     `+ - * /` e parênteses; um hífen entre letras faz parte do nome, por isso **subtraia com espaços** (`$a - $b`).
+     Datas valem dias: data − data = dias, data + dias = data (arredondada ao dia). O valor calculado pré-preenche
+     o campo na instância (a itálico); se o alterar à mão, prevalece e aparece «↺ calculado» para o repor.
+     Fórmulas podem encadear-se; faltando uma variável, não há valor calculado. No `.toml`: `var = "…"`, `formula = "…"`.
+     (Ficheiros antigos com `rule`: `all` → todos obrigatórios; `none`/`any`/`min` → nenhum.)
    Um **Data Object** ligado a uma atividade (seta do Data Object para a atividade) entra
-   automaticamente na lista de entradas dessa atividade. Grave com o botão ou Ctrl/Cmd+S.
+   automaticamente na lista de entregáveis dessa atividade. Grave com o botão ou Ctrl/Cmd+S.
    Ao gravar, a app indica que instâncias mudam de estado e pede confirmação.
 3. **Nova instância** (página do workflow) cria um caso a seguir. Na instância:
-   - marque as entradas, registe o link do documento concreto e notas;
+   - marque os entregáveis, registe o link do documento concreto e notas;
    - **Concluir** só fica ativo quando a condição está cumprida; **Forçar…** e **Saltar…** ignoram a
      condição, com justificação obrigatória, que fica no histórico;
    - nos gateways exclusivos escolha o fluxo de saída; escolher um fluxo que volta atrás reabre as
@@ -44,7 +72,7 @@ Outros modos:
 
 ```
 <pasta de dados>/
-  workflows/<id>.toml        condição e entradas de cada atividade, nome, notas
+  workflows/<id>.toml        condição e entregáveis de cada atividade, nome, notas
   workflows/<id>.bpmn        o diagrama (BPMN 2.0 normal; abre no Camunda Modeler, bpmn.io…)
   instances/<id>/<instância>.toml   o que aconteceu em cada instância
 ```
@@ -62,10 +90,8 @@ updated = 2026-12-01T16:00:00Z
 
 [activities.Activity_Docs]          # id do elemento no diagrama
 name = "Recolher documentos"        # informativo (vem do diagrama)
-rule = "min"                        # none | any | all | min
-min = 2                             # só com rule = "min"
 inputs = [
-  { id = "in_cc0001", label = "Cartão de cidadão", uri = "https://exemplo.pt/modelos/cc.pdf" },
+  { id = "in_cc0001", label = "Cartão de cidadão", required = false, uri = "https://exemplo.pt/modelos/cc.pdf" },
   { id = "DataObjectReference_Form", dataObject = true },   # vem de um Data Object do diagrama
 ]
 ```
@@ -104,8 +130,8 @@ concluída…) é sempre **calculado** a partir do workflow atual e desses facto
 |---|---|
 | Nova atividade antes do ponto atual | Passa a ativa; as seguintes já concluídas ficam «concluídas antecipadamente» |
 | Atividade removida | Os seus factos ficam **órfãos**; o fluxo segue pelo novo caminho |
-| Entrada acrescentada | Aparece por marcar; atividades já concluídas mantêm-se, com aviso de condição não cumprida |
-| Entrada removida / condição alterada | Reavaliado; marcações sem entrada ficam órfãs |
+| Entregável acrescentado | Aparece por marcar; atividades já concluídas mantêm-se, com aviso de condição não cumprida |
+| Entregável removido / condição alterada | Reavaliado; marcações sem entregável ficam órfãs |
 | Renomear, mover, mudar o tipo de tarefa | Sem efeito (os ids mantêm-se) |
 | Apagar e recriar um elemento | Id novo: o estado do antigo fica órfão |
 
@@ -116,7 +142,7 @@ A página da instância lista-os e permite limpá-los.
 
 Tarefas de qualquer tipo, sub-processos (contam como uma só atividade), eventos de início/fim e
 intermédios, gateways exclusivos (decisão manual) e paralelos (bifurcação e junção), Data Objects como
-entradas. Pools e lanes são só visuais. **Não suportado** (a app avisa): gateways inclusivos e baseados em
+entregáveis. Pools e lanes são só visuais. **Não suportado** (a app avisa): gateways inclusivos e baseados em
 eventos (tratados como exclusivos), execução do interior de sub-processos, temporizadores automáticos
 e saídas de dados. Eventos de fronteira (ex.: «1/3 prazo») não disparam sozinhos: disparam-se à mão no cartão da atividade.
 
@@ -126,7 +152,7 @@ e saídas de dados. Eventos de fronteira (ex.: «1/3 prazo») não disparam sozi
 - Um `notes` escrito como string simples perde uma quebra de linha final ao ser regravado.
 - Datas são normalizadas para UTC sem milissegundos.
 - Se um ficheiro foi alterado fora da app, gravar pede para escolher entre recarregar e substituir.
-- Entradas só de uma instância (fora do workflow) e vários utilizadores em simultâneo não estão previstos.
+- Entregáveis só de uma instância (fora do workflow) e vários utilizadores em simultâneo não estão previstos.
 
 ## Desenvolvimento
 

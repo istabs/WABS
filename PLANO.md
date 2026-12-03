@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Pretende-se uma aplicação para **desenhar workflows em BPMN** e **seguir instâncias** desses workflows, acedida pelo browser, **sem servidor e sem base de dados**: todos os registos vivem em ficheiros de texto (`.toml`, com o diagrama em `.bpmn`) numa pasta local. Alterar um workflow tem de se refletir de imediato em todas as suas instâncias. Cada atividade tem uma lista editável de entradas (ex.: documentos), cada uma com checkbox e link opcional, e uma condição sobre as checkboxes para poder ser concluída.
+Pretende-se uma aplicação para **desenhar workflows em BPMN** e **seguir instâncias** desses workflows, acedida pelo browser, **sem servidor e sem base de dados**: todos os registos vivem em ficheiros de texto (`.toml`, com o diagrama em `.bpmn`) numa pasta local. Alterar um workflow tem de se refletir de imediato em todas as suas instâncias. Cada atividade tem uma lista editável de entregáveis (ex.: documentos), cada uma com checkbox e link opcional, e uma condição sobre as checkboxes para poder ser concluída.
 
 A pasta do projeto (`/Users/abs/Projects/Workflow`) está vazia (`index.html` com 0 bytes), por isso é uma construção de raiz. O plano está escrito para ser executado por Opus ou Sonnet, um marco por sessão.
 
@@ -13,7 +13,7 @@ A pasta do projeto (`/Users/abs/Projects/Workflow`) está vazia (`index.html` co
 | Armazenamento | Pasta local via File System Access API (Chrome/Edge). Noutros browsers: modo só de leitura. |
 | Formato | **TOML** para workflows e instâncias; diagrama num ficheiro **`.bpmn`** normal ao lado. (Preferido a md + frontmatter YAML: os registos são estado aninhado quase sem prosa, e o TOML é mais robusto à edição manual e à sincronização.) |
 | Progressão | Guiada pelo fluxo BPMN, com override (forçar/saltar) registado no histórico. |
-| Entradas | Lista editável no painel da atividade **e** Data Objects BPMN ligados à atividade entram automaticamente na lista. |
+| Entregáveis | Lista editável no painel da atividade **e** Data Objects BPMN ligados à atividade entram automaticamente na lista. |
 | Links | URI de referência no workflow + URI do documento concreto em cada instância. |
 
 ### Ideia central da arquitetura
@@ -77,7 +77,7 @@ PLANO.md  README.md
 Pasta de dados escolhida pelo utilizador (independente da pasta da app):
 
 ```
-<pasta>/workflows/<workflow-id>.toml      configuração: condições e entradas por atividade
+<pasta>/workflows/<workflow-id>.toml      configuração: condições e entregáveis por atividade
 <pasta>/workflows/<workflow-id>.bpmn      diagrama BPMN 2.0 (XML normal, abre em qualquer editor BPMN)
 <pasta>/instances/<workflow-id>/<instance-id>.toml
 ```
@@ -106,19 +106,18 @@ Notas livres sobre o workflow.
 
 [activities.Activity_1a2b3c]         # id do elemento BPMN
 name = "Recolher documentos"         # informativo: reescrito a cada gravação a partir do diagrama, ignorado na leitura
-rule = "min"                         # none | any | all | min
-min = 2                              # só quando rule = "min"
 inputs = [
-  { id = "in_k3f9aq", label = "Cartão de cidadão", uri = "https://exemplo.pt/modelos/cc.pdf" },
+  { id = "in_k3f9aq", label = "Cartão de cidadão", required = false, uri = "https://exemplo.pt/modelos/cc.pdf" },
   { id = "DataObjectReference_0x7", dataObject = true },
 ]
 ```
 
-- `inputs[].id` de entradas manuais: aleatório (`in_` + 6 caracteres), nunca reutilizado, estável quando o rótulo muda. `uri` é o link de referência (opcional).
-- Entradas com `dataObject = true` vêm de um Data Object do diagrama: `id` = id do `dataObjectReference`, rótulo = nome do Data Object (não se guarda `label`).
-- **O `.bpmn` é a fonte de verdade** para que atividades existem, os seus nomes e fluxos. O `.toml` guarda só o que o BPMN não tem: condição e entradas.
-- Atividade sem tabela em `activities` ⇒ `rule = "none"`, sem entradas.
-- **Fusão com Data Objects** (`model.effectiveInputs`): para cada atividade, parte-se da lista do `.toml`; entradas `dataObject` cujo Data Object já não está ligado à atividade são descartadas; Data Objects ligados (via `dataInputAssociation`) que não constam da lista são acrescentados no fim.
+- `inputs[].id` de entregáveis manuais: aleatório (`in_` + 6 caracteres), nunca reutilizado, estável quando o rótulo muda. `uri` é o link de referência (opcional).
+- Entregáveis com `dataObject = true` vêm de um Data Object do diagrama: `id` = id do `dataObjectReference`, rótulo = nome do Data Object (não se guarda `label`).
+- **O `.bpmn` é a fonte de verdade** para que atividades existem, os seus nomes e fluxos. O `.toml` guarda só o que o BPMN não tem: condição e entregáveis.
+- `required` (omissível, por omissão `true`): o entregável tem de estar marcado para concluir a atividade. Ficheiros antigos com `rule` por atividade são lidos como: `all` → todos obrigatórios; `none`/`any`/`min` → nenhum.
+- Atividade sem tabela em `activities` ⇒ sem entregáveis.
+- **Fusão com Data Objects** (`model.effectiveInputs`): para cada atividade, parte-se da lista do `.toml`; entregáveis `dataObject` cujo Data Object já não está ligado à atividade são descartadas; Data Objects ligados (via `dataInputAssociation`) que não constam da lista são acrescentados no fim.
 - Gravação de um workflow: escrever primeiro o `.bpmn`, depois o `.toml`. `.toml` sem `.bpmn` ⇒ abrir com diagrama mínimo e aviso. O `.bpmn` pode ser editado por fora (ex.: Camunda Modeler); a app recarrega-o.
 
 ### Instância — `instances/admissao/2026-12-01-joao-silva.toml`
@@ -205,7 +204,7 @@ fire(n, fluxos = n.outgoing):  fired += n; estado = done; para cada fluxo: arriv
 - `fired` impede re-disparo, logo ciclos no diagrama não criam ciclos infinitos. Implementar com fila explícita.
 - Nós nunca alcançados: `pending`. Atividade com `done` mas não alcançada: `pending` com `ahead: true` ("concluída antecipadamente"); passa sozinha quando o fluxo lá chegar.
 - `NodeState` de atividade inclui: `status`, `reached`, `ahead`, `inputs` (lista efetiva), `checked`, `total`, `ruleOk`, `forced`, `skipped`, `stale` (= `done && !ruleOk && !forced` — concluída, mas a condição atual já não é cumprida).
-- Condição: `none` → sempre; `any` → marcadas ≥ 1; `all` → marcadas = total; `min` → marcadas ≥ `min`. Só contam checks de entradas que existem na lista efetiva.
+- Condição (`ruleOk`): todos os entregáveis com `required` estão marcados (sem obrigatórios ⇒ sempre cumprida; `requiredChecked`/`requiredTotal` no `NodeState`). Só contam checks de entregáveis que existem na lista efetiva.
 - `status` da instância: `cancelled` se `instance.cancelled`; `done` se algum `end` disparou e não há nós `active`/`waiting`; `stuck` se não há nós `active` nem `end` disparado; senão `active`.
 - `orphans`: chaves em `instance.activities`, `checks` e `gateways` que já não existem no workflow. **Nunca são apagadas automaticamente** (desfazer a alteração ao workflow recupera o estado); a UI lista-as e permite limpar.
 
@@ -227,8 +226,8 @@ fire(n, fluxos = n.outgoing):  fired += n; estado = done; para cada fluxo: arriv
 |---|---|
 | Nova atividade antes do ponto atual | Passa a `active`; as seguintes já concluídas ficam `ahead`. |
 | Atividade removida | Os seus factos ficam órfãos; o fluxo segue pelo novo caminho. |
-| Entrada acrescentada | Aparece por marcar; atividades já concluídas mantêm-se concluídas mas com aviso `stale`. |
-| Entrada removida / condição alterada | Reavaliado; checks sem entrada ficam órfãos. |
+| Entregável acrescentado | Aparece por marcar; atividades já concluídas mantêm-se concluídas mas com aviso `stale`. |
+| Entregável removido / condição alterada | Reavaliado; checks sem entregável ficam órfãos. |
 | Renomear, mover, mudar tipo de tarefa | Sem efeito no estado (ids mantêm-se). |
 | Apagar e recriar um elemento | Id novo ⇒ o estado antigo fica órfão (documentar no README). |
 
@@ -255,10 +254,10 @@ Router por hash; cabeçalho com nome da pasta, botão de trocar pasta e indicado
 2. **`#/w/<id>` Workflow** — tabela de instâncias (título, estado, atividades ativas, n.º de concluídas, atualizado), filtro por estado e texto, "Nova instância", botão "Desenhar". O estado de cada linha vem de `derive` aplicado na hora.
 3. **`#/w/<id>/edit` Desenhar** — `BpmnModeler` à esquerda; painel próprio à direita (não usar `bpmn-js-properties-panel`):
    - nada selecionado: nome e descrição do workflow, notas, avisos de validação;
-   - atividade selecionada: nome (sincronizado com o diagrama via `modeling.updateProperties`), condição (select + N quando `min`), lista de entradas (adicionar, editar rótulo e URI, reordenar, remover). Entradas de Data Objects têm ícone e rótulo só de leitura, mas URI editável;
+   - atividade selecionada: nome (sincronizado com o diagrama via `modeling.updateProperties`), condição (select + N quando `min`), lista de entregáveis (adicionar, editar rótulo e URI, reordenar, remover). Entregáveis de Data Objects têm ícone e rótulo só de leitura, mas URI editável;
    - reagir a `selection.changed` e `commandStack.changed` (marca "por gravar" e refaz a fusão com Data Objects).
    - Gravar (botão e Ctrl/Cmd+S): `saveXML({format: true})` → reconstruir `activities` (apagar tabelas de atividades que já não existem) → escrever `.bpmn` e `.toml`. Botão "Importar .bpmn" substitui o diagrama.
-   - Validação (avisos, não bloqueia): sem evento de início; elementos não suportados; `any` sem entradas; `min` maior que o n.º de entradas; saídas de gateway exclusivo sem nome.
+   - Validação (avisos, não bloqueia): sem evento de início; elementos não suportados; `any` sem entregáveis; `min` maior que o n.º de entregáveis; saídas de gateway exclusivo sem nome.
 4. **`#/w/<id>/i/<instId>` Instância** — `BpmnViewer` (navigated) à esquerda com marcadores CSS por estado (`canvas.addMarker`: concluída, ativa, à espera, pendente, forçada/saltada; Data Object marcado fica a verde) e etiqueta "2/3" por atividade (`overlays.add`). Clicar num elemento seleciona-o no painel. Painel à direita:
    - cartões das atividades ativas: checklist (checkbox, rótulo, link para o URI de referência, campo URI da instância com link, nota), texto da condição ("Pelo menos 2 — 1/3 marcadas"), **Concluir** (desativado até `ruleOk`), menu "Forçar… / Saltar…" (pede justificação);
    - gateways a aguardar decisão: um botão por fluxo de saída (nome do fluxo ou, na falta, nome do alvo);
@@ -292,7 +291,7 @@ Copiar este plano para `PLANO.md`. Descarregar `vendor/bpmn-js` e gerar `vendor/
 
 **M4 — Editor de workflows** (Opus recomendado)
 `designer.js` completo.
-*Critérios:* criar atividades, editar condição e entradas, ligar um Data Object a uma atividade e vê-lo surgir na lista; gravar, recarregar a página e encontrar tudo igual; o `.toml` gravado segue a disposição dos exemplos e o `.bpmn` abre sem erros em https://demo.bpmn.io; importar um `.bpmn` externo.
+*Critérios:* criar atividades, editar condição e entregáveis, ligar um Data Object a uma atividade e vê-lo surgir na lista; gravar, recarregar a página e encontrar tudo igual; o `.toml` gravado segue a disposição dos exemplos e o `.bpmn` abre sem erros em https://demo.bpmn.io; importar um `.bpmn` externo.
 
 **M5 — Seguimento de instâncias** (Sonnet)
 `instance.js` completo.
@@ -302,7 +301,7 @@ Copiar este plano para `PLANO.md`. Descarregar `vendor/bpmn-js` e gerar `vendor/
 Resumo de impacto ao gravar um workflow (derivar todas as instâncias antes/depois e listar as que mudam de estado ou ganham órfãos, com confirmação); estados vazios e mensagens de erro; `README.md` (como abrir, formato dos ficheiros, como regenerar `vendor/`, limitações).
 
 ### Fora de âmbito na v1
-Entradas ad hoc só de uma instância; saídas de atividades (`dataOutputAssociation`); execução do interior de sub-processos; gateways inclusivos e baseados em eventos; temporizadores; multiutilizador/GitHub (a interface de `storage` já permite acrescentar um adaptador mais tarde).
+Entregáveis ad hoc só de uma instância; saídas de atividades (`dataOutputAssociation`); execução do interior de sub-processos; gateways inclusivos e baseados em eventos; temporizadores; multiutilizador/GitHub (a interface de `storage` já permite acrescentar um adaptador mais tarde).
 
 ---
 
@@ -311,10 +310,10 @@ Entradas ad hoc só de uma instância; saídas de atividades (`dataOutputAssocia
 1. `node --test tests/` — todos os testes verdes.
 2. `python3 -m http.server 8000` na raiz e abrir `http://localhost:8000/?demo` em Chrome; consola sem erros.
 3. Cenário de propagação (o requisito central):
-   1. criar workflow `A → B → Fim`, com B em `all` e duas entradas;
+   1. criar workflow `A → B → Fim`, com B em `all` e duos entregáveis;
    2. criar duas instâncias; na primeira concluir A; na segunda concluir A e B;
    3. editar o workflow: inserir X entre A e B e acrescentar uma terceira entrada a B; gravar (ver resumo de impacto);
-   4. instância 1: X ativa, B pendente com 3 entradas; instância 2: X ativa, B "concluída antecipadamente" com aviso `stale`;
+   4. instância 1: X ativa, B pendente com 3 entregáveis; instância 2: X ativa, B "concluída antecipadamente" com aviso `stale`;
    5. remover X: ambas voltam ao estado anterior e o estado de X aparece como órfão.
 4. Abrir `index.html` por duplo clique (`file://`) em Chrome, escolher uma pasta real, repetir o passo 3.1–3.2, fechar e reabrir o browser: a pasta reabre com um clique e os `.toml`/`.bpmn` no disco correspondem ao que se vê.
 5. Editar um `.toml` de instância num editor de texto (pôr `checked = true` numa entrada), voltar à app: a alteração aparece.
@@ -322,6 +321,6 @@ Entradas ad hoc só de uma instância; saídas de atividades (`dataOutputAssocia
 
 ### Tipos de entrada e links (adenda)
 
-Cada entrada do workflow tem `type` (`text` por omissão, `date` AAAA-MM-DD, `money` `#.##0,00 €`, `number` `#.##0,00`, `bool` = «Label»: rótulo com caixa de validação e link opcional, sem campo de texto; `label` lê-se como `bool`) e `link = true` opcional (só então há URI de referência no workflow e URI da instância). `date`/`money`/`number` guardam `value` canónico na instância (`2026-12-02`, `1234.50`); `text` usa o campo `note`; `bool` não tem campo de texto. Entradas antigas com `uri` e sem `link` são lidas como `link = true`.
+Cada entrada do workflow tem `type` (`text` por omissão, `date` AAAA-MM-DD, `money` `#.##0,00 €`, `number` inteiro `#.##0`, `real` `#.##0,####`, `bool` = «Label»: rótulo com caixa de validação e link opcional, sem campo de texto; `label` lê-se como `bool`) e `link = true` opcional (só então há URI de referência no workflow e URI da instância). `date`/`money`/`number` guardam `value` canónico na instância (`2026-12-02`, `1234.50`); `text` usa o campo `note`; `bool` não tem campo de texto. Entregáveis antigas com `uri` e sem `link` são lidas como `link = true`.
 
 Tipos `list` (escolha de uma opção) e `checklist` (várias): as opções definem-se no workflow (`options = ["a", "b"]`, uma por linha no desenhador). Na instância, `list` guarda `value` e `checklist` guarda `values = [...]` (pela ordem das opções). Opções entretanto removidas do workflow continuam visíveis, marcadas "(removida)".

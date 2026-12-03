@@ -1,4 +1,5 @@
 const test = require('node:test');
+require('../app/js/i18n.js').setLang('pt'); // os testes verificam as mensagens em português
 const assert = require('node:assert/strict');
 const G = require('../app/js/bpmn-graph.js');
 const E = require('../app/js/engine.js');
@@ -21,8 +22,9 @@ function gr(nodes, flows, extra) {
       return { id: a + '_' + b, source: a, target: b, name: name || '' };
     }));
 }
-const man = (id) => ({ id, label: id, uri: '', dataObject: false });
-const act = (rule, inputs, min) => Object.assign({ name: '', rule, inputs: (inputs || []).map(man) }, rule === 'min' ? { min } : {});
+const man = (id, required) => ({ id, label: id, uri: '', required: required !== false, dataObject: false });
+// mode 'all': todos obrigatórios; 'none': nenhum obrigatório; array em 3.º arg: só esses são obrigatórios
+const act = (mode, inputs, reqIds) => ({ name: '', inputs: (inputs || []).map(id => man(id, mode !== 'none' && (!reqIds || reqIds.includes(id)))) });
 const wf = (acts) => ({ schema: 1, id: 'w', name: 'W', activities: acts || {} });
 const chk = (...ids) => Object.fromEntries(ids.map(id => [id, { checked: true, at: NOW, uri: '', note: '', value: '' }]));
 const D = { done: NOW };
@@ -153,26 +155,27 @@ test('condições: none, any, all, min', () => {
   const cases = [
     [act('none'), [], true],
     [act('none', ['a', 'b']), [], true],
-    [act('any', ['a', 'b']), [], false],
-    [act('any', ['a', 'b']), ['b'], true],
+    [act('all', ['a', 'b'], ['b']), [], false],
+    [act('all', ['a', 'b'], ['b']), ['b'], true],
+    [act('all', ['a', 'b'], ['b']), ['a'], false],
     [act('all', ['a', 'b']), ['a'], false],
     [act('all', ['a', 'b']), ['a', 'b'], true],
     [act('all', []), [], true],
-    [act('min', ['a', 'b', 'c'], 2), ['a'], false],
-    [act('min', ['a', 'b', 'c'], 2), ['a', 'c'], true],
+    [act('all', ['a', 'b', 'c'], ['a', 'c']), ['a'], false],
+    [act('all', ['a', 'b', 'c'], ['a', 'c']), ['a', 'c'], true],
   ];
   for (const [cfg, checked, ok] of cases) {
     const d = E.derive(g, wf({ A: cfg }), inst({ A: { checks: chk(...checked) } }));
-    assert.equal(d.nodes.A.ruleOk, ok, cfg.rule + ' ' + checked.join(','));
+    assert.equal(d.nodes.A.ruleOk, ok, JSON.stringify(cfg.inputs.map(i => i.required)) + ' ' + checked.join(','));
     assert.equal(d.nodes.A.checked, checked.length);
   }
-  assert.equal(E.ruleText('min', 2, 1, 3), 'Pelo menos 2 — 1/3 marcadas');
-  assert.equal(E.ruleText('none', 0, 0, 0), 'Sem condição');
+  assert.equal(E.ruleText(1, 3), 'Obrigatórios: 1/3 marcados');
+  assert.equal(E.ruleText(0, 0), 'Sem entregáveis obrigatórios');
 });
 
 test('checks desmarcados não contam', () => {
   const g = gr('S:s A:a', 'S>A');
-  const d = E.derive(g, wf({ A: act('any', ['a']) }), inst({ A: { checks: { a: { checked: false, at: '', uri: 'x', note: '', value: '' } } } }));
+  const d = E.derive(g, wf({ A: act('all', ['a']) }), inst({ A: { checks: { a: { checked: false, at: '', uri: 'x', note: '', value: '' } } } }));
   assert.equal(d.nodes.A.checked, 0);
   assert.equal(d.nodes.A.ruleOk, false);
 });
@@ -192,7 +195,7 @@ test('Data Objects ligados contam como entradas', () => {
 
 test('toggleCheck, setCheckUri, setCheckNote', () => {
   const g = gr('S:s A:a B:a', 'S>A A>B');
-  const w = wf({ A: act('any', ['a']), B: act('all', ['b']) });
+  const w = wf({ A: act('all', ['a']), B: act('all', ['b']) });
   let i = run(g, w, inst(), 'toggleCheck', { activity: 'A', input: 'a' });
   assert.deepEqual(i.activities.A.checks.a, { checked: true, at: LATER, uri: '', note: '', value: '' });
   assert.deepEqual(lastAct(i), { at: LATER, event: 'check', element: 'A', note: 'a' });
@@ -231,7 +234,7 @@ test('toggleCheck, setCheckUri, setCheckNote', () => {
 
 test('ações não alteram a instância original', () => {
   const g = gr('S:s A:a', 'S>A');
-  const w = wf({ A: act('any', ['a']) });
+  const w = wf({ A: act('all', ['a']) });
   const i0 = inst();
   const before = JSON.stringify(i0);
   run(g, w, i0, 'toggleCheck', { activity: 'A', input: 'a' });
@@ -286,7 +289,7 @@ test('force, skip e reopen', () => {
 
 test('cancelar e reativar', () => {
   const g = gr('S:s A:a', 'S>A');
-  const w = wf({ A: act('any', ['a']) });
+  const w = wf({ A: act('all', ['a']) });
   const c = run(g, w, inst(), 'cancel', { note: 'desistiu' });
   assert.equal(c.cancelled, true);
   assert.equal(E.derive(g, w, c).status, 'cancelled');
@@ -360,10 +363,10 @@ test('propagação: entrada removida e condição alterada são reavaliadas', ()
   const i = inst({ B: { checks: chk('b1') } });
   assert.equal(E.derive(g, wf({ B: act('all', ['b1', 'b2']) }), i).nodes.B.ruleOk, false);
   assert.equal(E.derive(g, wf({ B: act('all', ['b1']) }), i).nodes.B.ruleOk, true);
-  assert.equal(E.derive(g, wf({ B: act('any', ['b1', 'b2']) }), i).nodes.B.ruleOk, true);
+  assert.equal(E.derive(g, wf({ B: act('none', ['b1', 'b2']) }), i).nodes.B.ruleOk, true);
 
   // check de entrada removida fica órfão e deixa de contar
-  const d = E.derive(g, wf({ B: act('any', ['b2']) }), i);
+  const d = E.derive(g, wf({ B: act('all', ['b2']) }), i);
   assert.equal(d.nodes.B.ruleOk, false);
   assert.deepEqual(d.orphans, [{ kind: 'check', activity: 'B', id: 'b1' }]);
 });
@@ -462,7 +465,7 @@ test('início das atividades é registado e alimenta o cronograma', () => {
 
 test('setCheckValue valida pelo tipo e fica no histórico', () => {
   const g = gr('S:s A:a', 'S>A');
-  const w = wf({ A: { name: 'A', rule: 'none', inputs: [{ id: 'd', label: 'D', uri: '', link: false, type: 'date', dataObject: false }, { id: 'm', label: 'M', uri: '', link: false, type: 'money', dataObject: false }] } });
+  const w = wf({ A: { name: 'A', inputs: [{ id: 'd', label: 'D', uri: '', link: false, type: 'date', dataObject: false }, { id: 'm', label: 'M', uri: '', link: false, type: 'money', dataObject: false }] } });
   let i = run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'd', value: '2026-12-02' });
   i = run(g, w, i, 'setCheckValue', { activity: 'A', input: 'm', value: '1.234,5' });
   assert.equal(i.activities.A.checks.d.value, '2026-12-02');
@@ -474,7 +477,7 @@ test('setCheckValue valida pelo tipo e fica no histórico', () => {
 
 test('tipos lista e checklist: validação, ordem das opções e histórico', () => {
   const g = gr('S:s A:a', 'S>A');
-  const w = wf({ A: { name: 'A', rule: 'none', inputs: [
+  const w = wf({ A: { name: 'A', inputs: [
     { id: 'l', label: 'L', uri: '', link: false, type: 'list', options: ['x', 'y'], dataObject: false },
     { id: 'c', label: 'C', uri: '', link: false, type: 'checklist', options: ['a', 'b', 'c'], dataObject: false }] } });
   let i = run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'l', value: 'y' });
@@ -560,11 +563,47 @@ test('eventos de fronteira: disparo manual, interrompente e não interrompente',
 
 test('label (bool) tem caixa, conta para a condição e aceita URI', () => {
   const g = gr('S:s A:a', 'S>A');
-  const w = wf({ A: { name: 'A', rule: 'all', inputs: [
+  const w = wf({ A: { name: 'A', inputs: [
     { id: 'l', label: 'Ver instruções', uri: 'https://x', link: true, type: 'bool', dataObject: false }] } });
   let i = inst();
   assert.equal(E.derive(g, w, i).nodes.A.ruleOk, false);
   i = run(g, w, i, 'setCheckUri', { activity: 'A', input: 'l', value: 'https://doc' });
   i = run(g, w, i, 'toggleCheck', { activity: 'A', input: 'l' });
   assert.equal(E.derive(g, w, i).nodes.A.ruleOk, true);
+});
+
+test('setCheckValue respeita os limites de número/dinheiro', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const w = wf({ A: { name: 'A', inputs: [{ id: 'm', label: 'M', uri: '', link: false, type: 'money', min: 10, max: 100, required: true, dataObject: false }] } });
+  assert.throws(() => run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'm', value: '5' }), /pelo menos/);
+  assert.throws(() => run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'm', value: '100,01' }), /no máximo/);
+  const i = run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'm', value: '50' });
+  assert.equal(i.activities.A.checks.m.value, '50.00');
+});
+
+test('fórmulas: valor calculado a partir de variáveis, encadeado e substituível à mão', () => {
+  const g = gr('S:s A:a B:a', 'S>A A>B');
+  const inp = (id, o) => Object.assign({ id, label: id, uri: '', link: false, type: 'date', required: false, dataObject: false }, o);
+  const w = wf({
+    A: { name: 'A', inputs: [inp('ini', { variable: 'data-início' }), inp('prazo', { variable: 'prazo-propostas' })] },
+    B: { name: 'B', inputs: [inp('esc', { variable: 'esclarecimentos', formula: '$data-início + ($prazo-propostas - $data-início) / 3' }),
+                             inp('dobro', { type: 'number', formula: '$esclarecimentos - $data-início' })] }
+  });
+  let i = run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'ini', value: '2026-01-01' });
+  assert.deepEqual(E.derive(g, w, i).nodes.B.calc, {}, 'sem prazo ainda não há cálculo');
+  i = run(g, w, i, 'setCheckValue', { activity: 'A', input: 'prazo', value: '2026-01-31' });
+  let c = E.derive(g, w, i).nodes.B.calc;
+  assert.equal(c.esc, '2026-01-11');
+  assert.equal(c.dobro, '10', 'encadeada (inteiro)');
+  i = run(g, w, i, 'setCheckValue', { activity: 'B', input: 'esc', value: '2026-01-05' });
+  c = E.derive(g, w, i).nodes.B.calc;
+  assert.equal(c.esc, '2026-01-11', 'o calculado mantém-se disponível');
+  assert.equal(c.dobro, '4', 'o valor registado prevalece nas dependentes');
+});
+
+test('fórmulas: ciclo não rebenta e não dá valor', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const inp = (id, o) => Object.assign({ id, label: id, uri: '', link: false, type: 'number', required: false, dataObject: false }, o);
+  const w = wf({ A: { name: 'A', inputs: [inp('x', { variable: 'x', formula: '$y + 1' }), inp('y', { variable: 'y', formula: '$x + 1' })] } });
+  assert.deepEqual(E.derive(g, w, inst()).nodes.A.calc, {});
 });

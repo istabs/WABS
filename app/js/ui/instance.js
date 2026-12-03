@@ -5,14 +5,50 @@
  * órfãos, notas e histórico. Cada ação grava o ficheiro de imediato.
  */
 (function () {
-  var h = WF.util.h, fill = WF.util.fill, ui = WF.ui, E = WF.engine;
+  var h = WF.util.h, fill = WF.util.fill, ui = WF.ui, E = WF.engine, t = WF.i18n.t;
 
-  var STATE_LABEL = { pending: 'Pendente', active: 'Ativa', waiting: 'À espera', done: 'Concluída' };
-  var EVENT_LABEL = {
-    create: 'Criada', check: 'Entrada marcada', uncheck: 'Entrada desmarcada', complete: 'Atividade concluída',
-    force: 'Concluída à força', skip: 'Saltada', reopen: 'Atividade reaberta', decide: 'Decisão',
-    undecide: 'Decisão reaberta', rework: 'Retrabalho', cancel: 'Cancelada', reactivate: 'Reativada', cleanup: 'Limpeza', start: 'Atividade iniciada', redate: 'Data de conclusão alterada', boundary: 'Evento disparado', interrupt: 'Atividade interrompida', redate_start: 'Data de início alterada', uri: 'URI alterado', note: 'Nota alterada', value: 'Valor alterado', notes: 'Notas da instância'
-  };
+  function stateLabel(st) {
+    if (st === 'pending') return t('Pendente');
+    if (st === 'active') return t('Ativa');
+    if (st === 'waiting') return t('À espera');
+    if (st === 'done') return t('Concluída');
+    return st;
+  }
+  function eventLabel(code) {
+    switch (code) {
+      case 'create': return t('Criada');
+      case 'check': return t('Entregável marcado');
+      case 'uncheck': return t('Entregável desmarcado');
+      case 'complete': return t('Atividade concluída');
+      case 'force': return t('Concluída à força');
+      case 'skip': return t('Saltada');
+      case 'reopen': return t('Atividade reaberta');
+      case 'decide': return t('Decisão');
+      case 'undecide': return t('Decisão reaberta');
+      case 'rework': return t('Retrabalho');
+      case 'cancel': return t('Cancelada');
+      case 'reactivate': return t('Reativada');
+      case 'cleanup': return t('Limpeza');
+      case 'start': return t('Atividade iniciada');
+      case 'redate': return t('Data de conclusão alterada');
+      case 'redate_start': return t('Data de início alterada');
+      case 'uri': return t('URI alterado');
+      case 'note': return t('Nota alterada');
+      case 'value': return t('Valor alterado');
+      case 'notes': return t('Notas da instância');
+      case 'boundary': return t('Evento disparado');
+      case 'interrupt': return t('Atividade interrompida');
+      default: return code;
+    }
+  }
+  function kindLabel(k) {
+    if (k === 'complete') return t('Concluída');
+    if (k === 'force') return t('Forçada');
+    if (k === 'skip') return t('Saltada');
+    if (k === '') return t('Em curso');
+    if (k === 'restart') return t('Reiniciada');
+    return k;
+  }
   var MARKERS = ['wf-done', 'wf-active', 'wf-waiting', 'wf-pending', 'wf-forced', 'wf-ahead', 'wf-taken', 'wf-checked', 'wf-selected'];
 
   // Só cria ligações para URIs seguros (nunca javascript:, data:, vbscript:)
@@ -38,7 +74,7 @@
 
     fill(el, h('div', { class: 'designer' },
       h('div', { class: 'designer-bar' },
-        h('p', { class: 'crumbs' }, h('a', { href: '#/' }, 'Workflows'), ' › ',
+        h('p', { class: 'crumbs' }, h('a', { href: '#/' }, t('Workflows')), ' › ',
           h('a', { href: ui.router.href('workflow', { wf: wf.id }) }, wf.name || wf.id), ' › ', inst.title || inst.id),
         h('span', { class: 'spacer' }), barState, barBtns),
       h('div', { class: 'designer-main' }, canvasEl, h('aside', { class: 'designer-panel instance-panel' }, panelEl))));
@@ -90,10 +126,10 @@
 
     eventBus.on('element.click', function (e) {
       var target = e.element.labelTarget || e.element;
-      if (d.nodes[target.id] && d.nodes[target.id].kind === 'activity') {
+      if (d.nodes[target.id] && isTask(target.id)) {
         selected = target.id;
         repaint();
-        var card = panelEl.querySelector('[data-activity="' + target.id + '"]');
+        var card = panelEl.querySelector('[data-activity="' + target.id + '"],[data-gateway="' + target.id + '"]');
         if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
     });
@@ -118,7 +154,7 @@
       catch (e) { ui.toast(e.message, 'error'); return Promise.resolve(); }
       var ev = next.log.filter(function (e) { return e.event !== 'start'; }).map(function (e) { return e.event; }).pop() || '';
       var p = commit(next, opts);
-      if (ev === 'rework') ui.toast('Retrabalho: as atividades do ciclo foram reabertas.');
+      if (ev === 'rework') ui.toast(t('Retrabalho: as atividades do ciclo foram reabertas.'));
       return p;
     }
 
@@ -127,12 +163,12 @@
     function can() { return !ro && !inst.cancelled; }
 
     function stateBadge(n) {
-      var t = STATE_LABEL[n.status] + (n.ahead ? ' (antecipadamente)' : '');
-      return h('span', { class: 'badge st-' + n.status + (n.forced ? ' forced' : '') }, t);
+      var label = n.ahead ? t('{state} (antecipadamente)', { state: stateLabel(n.status) }) : stateLabel(n.status);
+      return h('span', { class: 'badge st-' + n.status + (n.forced ? ' forced' : '') }, label);
     }
 
     async function askNote(title, label) {
-      return ui.prompt({ title: title, label: label, ok: 'Confirmar' });
+      return ui.prompt({ title: title, label: label, ok: t('Confirmar') });
     }
 
     function listSelect(n, i, c, editable) {
@@ -140,8 +176,8 @@
       if (c.value && opts.indexOf(c.value) < 0) opts.push(c.value); // opção entretanto removida do workflow
       return h('select', { class: 'value', disabled: !editable,
         onchange: function (e) { act('setCheckValue', { activity: n.id, input: i.id, value: e.target.value }); } },
-        h('option', { value: '', selected: !c.value }, '— escolher —'),
-        opts.map(function (o) { return h('option', { value: o, selected: o === c.value }, o + ((i.options || []).indexOf(o) < 0 ? ' (removida)' : '')); }));
+        h('option', { value: '', selected: !c.value }, t('— escolher —')),
+        opts.map(function (o) { return h('option', { value: o, selected: o === c.value }, (i.options || []).indexOf(o) < 0 ? t('{option} (removida)', { option: o }) : o); }));
     }
 
     function multiBox(n, i, c, editable) {
@@ -152,8 +188,21 @@
             var next = cur.filter(function (x) { return x !== o; });
             if (e.target.checked) next.push(o);
             act('setCheckValue', { activity: n.id, input: i.id, value: next });
-          } }), ' ' + o + ((i.options || []).indexOf(o) < 0 ? ' (removida)' : ''));
+          } }), ' ' + ((i.options || []).indexOf(o) < 0 ? t('{option} (removida)', { option: o }) : o));
       }));
+    }
+
+    // Valor pré-preenchido por fórmula (ainda não alterado à mão)?
+    function calcShown(n, i, c) { return !!(n.calc && n.calc[i.id] && !c.value); }
+    function calcTitle(n, i, c) {
+      if (!(n.calc && n.calc[i.id])) return '';
+      return calcShown(n, i, c) ? t('Valor calculado pela fórmula: {f}', { f: i.formula || '' }) : t('Valor alterado à mão; o calculado seria {v}', { v: calcText(i, n.calc[i.id]) });
+    }
+    function calcText(i, canon) { return WF.model.displayValue(i.type, canon); }
+    function resetCalc(n, i, c) {
+      if (!(n.calc && n.calc[i.id] && c.value && c.value !== n.calc[i.id])) return null;
+      return h('button', { class: 'link small', type: 'button', disabled: !can() || !!n.done, title: t('Repor o valor calculado: {v}', { v: calcText(i, n.calc[i.id]) }),
+        onclick: function () { act('setCheckValue', { activity: n.id, input: i.id, value: '' }); } }, t('↺ calculado'));
     }
 
     function checklist(n, editable) {
@@ -163,21 +212,22 @@
           h('label', { class: 'chk-main' },
             h('input', { type: 'checkbox', checked: !!c.checked, disabled: !editable,
               onchange: function (e) { act('toggleCheck', { activity: n.id, input: i.id, checked: e.target.checked }); } }),
-            h('span', { class: 'chk-label' }, i.label || '(sem nome)'),
-            i.dataObject && h('span', { class: 'tag' }, 'Data Object'),
-            link(i.uri, '↗ modelo')),
+            h('span', { class: 'chk-label' }, i.label || t('(sem nome)')),
+            i.dataObject && h('span', { class: 'tag' }, t('Data Object')),
+            link(i.uri, t('↗ modelo'))),
           h('div', { class: 'chk-extra' },
-            i.link && h('input', { type: 'url', class: 'uri', placeholder: 'Link do documento desta instância', value: c.uri || '', disabled: !editable,
+            i.link && !n.done && h('input', { type: 'url', class: 'uri', placeholder: t('Link do documento desta instância'), value: c.uri || '', disabled: !editable,
               onchange: function (e) { act('setCheckUri', { activity: n.id, input: i.id, value: e.target.value.trim() }, { quiet: true }); } }),
-            i.link && link(c.uri, '↗ abrir', 'ext open'),
-            i.type === 'date' && h('input', { type: 'text', class: 'value', placeholder: 'AAAA-MM-DD', maxlength: 10, pattern: '\\d{4}-\\d{2}-\\d{2}', inputmode: 'numeric', value: c.value || '', disabled: !editable,
+            i.link && (n.done ? c.uri && (link(c.uri, c.uri, 'ext open doc-link') || h('span', { class: 'muted small' }, c.uri)) : link(c.uri, t('↗ abrir'), 'ext open')),
+            i.type === 'date' && h('input', { type: 'date', class: 'value' + (calcShown(n, i, c) ? ' calc' : ''), min: '0001-01-01', max: '9999-12-31', placeholder: t('AAAA-MM-DD'), value: c.value || (n.calc && n.calc[i.id]) || '', title: calcTitle(n, i, c), disabled: !editable,
               onchange: function (e) { act('setCheckValue', { activity: n.id, input: i.id, value: e.target.value }, { quiet: true }); } }),
-            (i.type === 'money' || i.type === 'number') && h('input', { type: 'text', class: 'value', inputmode: 'decimal', placeholder: i.type === 'money' ? '0,00 €' : '0,00',
-              value: WF.model.formatMoney(c.value, i.type === 'number'), disabled: !editable,
+            (i.type === 'money' || i.type === 'number' || i.type === 'real') && h('input', { type: 'text', class: 'value', inputmode: i.type === 'number' ? 'numeric' : 'decimal', placeholder: i.type === 'money' ? '0,00 €' : i.type === 'number' ? '0' : '0,0',
+              value: WF.model.displayValue(i.type, c.value || (n.calc && n.calc[i.id]) || ''), title: calcTitle(n, i, c), disabled: !editable,
               onchange: function (e) { act('setCheckValue', { activity: n.id, input: i.id, value: e.target.value }); } }),
+            (i.type === 'date' || i.type === 'money' || i.type === 'number' || i.type === 'real') && resetCalc(n, i, c),
             i.type === 'list' && listSelect(n, i, c, editable),
             i.type === 'checklist' && multiBox(n, i, c, editable),
-            i.type !== 'bool' && h('input', { type: 'text', class: 'note', placeholder: i.type === 'text' ? 'Texto' : 'Nota', value: c.note || '', disabled: !editable,
+            i.type !== 'bool' && !(n.done && !c.note) && h('input', { type: 'text', class: 'note', placeholder: i.type === 'text' ? t('Texto') : t('Nota'), value: c.note || '', disabled: !editable,
               onchange: function (e) { act('setCheckNote', { activity: n.id, input: i.id, value: e.target.value }, { quiet: true }); } })));
       }));
     }
@@ -199,134 +249,138 @@
     function card(n) {
       var editable = can() && !n.done;
       var meta = [];
-      if (n.total || n.rule !== 'none') meta.push(h('div', { class: 'rule' + (n.ruleOk ? ' ok' : '') }, n.ruleText));
-      if (n.skipped) meta.push(h('div', { class: 'note-line warn' }, 'Saltada com justificação (ver histórico).'));
-      else if (n.forced) meta.push(h('div', { class: 'note-line warn' }, 'Concluída à força, sem cumprir a condição (ver histórico).'));
-      if (n.stale) meta.push(h('div', { class: 'note-line warn' }, '⚠ Concluída, mas a condição atual do workflow já não está cumprida (' + n.ruleText + ').'));
-      if (n.ahead) meta.push(h('div', { class: 'note-line' }, 'Concluída antecipadamente; ainda não foi alcançada pelo fluxo.'));
+      if (n.total) meta.push(h('div', { class: 'rule' + (n.ruleOk ? ' ok' : '') }, n.ruleText));
+      if (n.skipped) meta.push(h('div', { class: 'note-line warn' }, t('Saltada com justificação (ver histórico).')));
+      else if (n.forced) meta.push(h('div', { class: 'note-line warn' }, t('Concluída à força, sem cumprir a condição (ver histórico).')));
+      if (n.stale) meta.push(h('div', { class: 'note-line warn' }, t('⚠ Concluída, mas a condição atual do workflow já não está cumprida ({rule}).', { rule: n.ruleText })));
+      if (n.ahead) meta.push(h('div', { class: 'note-line' }, t('Concluída antecipadamente; ainda não foi alcançada pelo fluxo.')));
       var evs = Object.keys(d.nodes).map(function (k) { return d.nodes[k]; }).filter(function (b) { return b.kind === 'boundary' && b.attachedTo === n.id; });
       evs.filter(function (b) { return b.firedAt; }).forEach(function (b) {
-        meta.push(h('div', { class: 'note-line' }, 'Evento «' + (b.name || b.id) + '» disparado em ' + ui.fmtDate(b.firedAt) + (b.interrupting ? ' (a atividade foi interrompida).' : '.')));
+        meta.push(h('div', { class: 'note-line' }, b.interrupting
+          ? t('Evento «{name}» disparado em {date} (a atividade foi interrompida).', { name: b.name || b.id, date: ui.fmtDate(b.firedAt) })
+          : t('Evento «{name}» disparado em {date}.', { name: b.name || b.id, date: ui.fmtDate(b.firedAt) })));
       });
       var buttons = [], startAt = (n.status === 'active' || n.done) ? E.startOf(inst, n.id) : '';
       if (can() && (n.status === 'active' || n.done)) {
         buttons.push(h('button', { 'data-act': 'redate-start', onclick: async function () {
-          var v = await ui.prompt({ title: 'Data de início de «' + (n.name || n.id) + '»', label: 'AAAA-MM-DD HH:MM (hora local)',
-            value: startAt ? localStr(startAt) : '', ok: 'Guardar' });
+          var v = await ui.prompt({ title: t('Data de início de «{name}»', { name: n.name || n.id }), label: t('AAAA-MM-DD HH:MM (hora local)'),
+            value: startAt ? localStr(startAt) : '', ok: t('Guardar') });
           if (v == null) return;
           var iso = parseLocal(v);
-          if (!iso) { ui.toast('Data/hora inválida (use AAAA-MM-DD HH:MM).', 'error'); return; }
+          if (!iso) { ui.toast(t('Data/hora inválida (use AAAA-MM-DD HH:MM).'), 'error'); return; }
           act('setStart', { activity: n.id, at: iso });
-        } }, 'Editar início'));
+        } }, t('Editar início')));
       }
       if (can()) {
         evs.filter(function (b) { return b.armed; }).forEach(function (b) {
           buttons.push(h('button', { 'data-act': 'boundary', 'data-event': b.id,
-            title: b.interrupting ? 'Interrompe a atividade e segue o fluxo do evento' : 'Segue o fluxo do evento sem interromper a atividade',
+            title: b.interrupting ? t('Interrompe a atividade e segue o fluxo do evento') : t('Segue o fluxo do evento sem interromper a atividade'),
             onclick: async function () {
-              var note = await ui.prompt({ title: 'Disparar «' + (b.name || b.id) + '»', ok: 'Disparar', allowEmpty: true,
-                label: (b.interrupting ? 'Isto interrompe «' + (n.name || n.id) + '». ' : '') + 'Nota (opcional)' });
+              var note = await ui.prompt({ title: t('Disparar «{name}»', { name: b.name || b.id }), ok: t('Disparar'), allowEmpty: true,
+                label: b.interrupting ? t('Isto interrompe «{name}». Nota (opcional)', { name: n.name || n.id }) : t('Nota (opcional)') });
               if (note !== null) act('fireBoundary', { event: b.id, note: note });
-            } }, (b.trigger === 'timer' ? '⏱ ' : '⚡ ') + 'Disparar «' + (b.name || b.id) + '»'));
+            } }, (b.trigger === 'timer' ? '⏱ ' : '⚡ ') + t('Disparar «{name}»', { name: b.name || b.id })));
         });
         if (!n.done) {
           buttons.push(h('button', { class: 'primary', 'data-act': 'complete', disabled: !(n.status === 'active' && n.ruleOk),
-            title: n.ruleOk ? '' : 'A condição das entradas ainda não está cumprida',
-            onclick: function () { act('complete', { activity: n.id }); } }, 'Concluir'));
+            title: n.ruleOk ? '' : t('A condição dos entregáveis ainda não está cumprida'),
+            onclick: function () { act('complete', { activity: n.id }); } }, t('Concluir')));
           buttons.push(h('button', { 'data-act': 'force', onclick: async function () {
-            var note = await askNote('Forçar conclusão de «' + (n.name || n.id) + '»', 'Justificação (obrigatória)');
+            var note = await askNote(t('Forçar conclusão de «{name}»', { name: n.name || n.id }), t('Justificação (obrigatória)'));
             if (note) act('force', { activity: n.id, note: note });
-          } }, 'Forçar…'));
+          } }, t('Forçar…')));
           buttons.push(h('button', { 'data-act': 'skip', onclick: async function () {
-            var note = await askNote('Saltar «' + (n.name || n.id) + '»', 'Justificação (obrigatória)');
+            var note = await askNote(t('Saltar «{name}»', { name: n.name || n.id }), t('Justificação (obrigatória)'));
             if (note) act('skip', { activity: n.id, note: note });
-          } }, 'Saltar…'));
+          } }, t('Saltar…')));
         } else {
           buttons.push(h('button', { 'data-act': 'redate', onclick: async function () {
-            var v = await ui.prompt({ title: 'Data de conclusão de «' + (n.name || n.id) + '»', label: 'AAAA-MM-DD HH:MM (hora local)',
-              value: localStr(n.done), ok: 'Guardar' });
+            var v = await ui.prompt({ title: t('Data de conclusão de «{name}»', { name: n.name || n.id }), label: t('AAAA-MM-DD HH:MM (hora local)'),
+              value: localStr(n.done), ok: t('Guardar') });
             if (v == null) return;
             var iso = parseLocal(v);
-            if (!iso) { ui.toast('Data/hora inválida (use AAAA-MM-DD HH:MM).', 'error'); return; }
+            if (!iso) { ui.toast(t('Data/hora inválida (use AAAA-MM-DD HH:MM).'), 'error'); return; }
             act('setDone', { activity: n.id, at: iso });
-          } }, 'Editar data'));
-          buttons.push(h('button', { 'data-act': 'reopen', onclick: function () { act('reopen', { activity: n.id }); } }, 'Reabrir'));
+          } }, t('Editar data')));
+          buttons.push(h('button', { 'data-act': 'reopen', onclick: function () { act('reopen', { activity: n.id }); } }, t('Reabrir')));
         }
       }
       return h('section', { class: 'card st-' + n.status + (selected === n.id ? ' selected' : ''), 'data-activity': n.id },
         h('div', { class: 'card-head' }, h('h3', null, n.name || n.id), stateBadge(n)),
-        startAt && h('div', { class: 'note-line' }, 'Iniciada em ' + ui.fmtDate(startAt)),
-        n.done && h('div', { class: 'note-line' }, 'Concluída em ' + ui.fmtDate(n.done)),
-        meta, n.inputs.length ? checklist(n, editable) : h('p', { class: 'muted small' }, 'Sem entradas.'),
+        startAt && h('div', { class: 'note-line' }, t('Iniciada em {date}', { date: ui.fmtDate(startAt) })),
+        n.done && h('div', { class: 'note-line' }, t('Concluída em {date}', { date: ui.fmtDate(n.done) })),
+        meta, n.inputs.length ? checklist(n, editable) : h('p', { class: 'muted small' }, t('Sem entregáveis.')),
         buttons.length > 0 && h('div', { class: 'card-actions' }, buttons));
     }
 
-    function decisionsSection() {
-      var pending = [], decided = [];
-      Object.keys(d.nodes).forEach(function (id) {
-        var n = d.nodes[id], g = graph.nodes[id];
-        if (n.kind !== 'xor' || g.outgoing.length < 2) return;
-        if (n.awaitingDecision) pending.push(n);
-        else if (n.decision && n.status === 'done') decided.push(n);
-      });
-      if (!pending.length && !decided.length) return null;
-      return h('div', { class: 'decisions' },
-        pending.map(function (n) {
-          return h('section', { class: 'card decision', 'data-gateway': n.id },
-            h('div', { class: 'card-head' }, h('h3', null, n.name || 'Decisão'), h('span', { class: 'badge st-active' }, 'A decidir')),
-            h('div', { class: 'card-actions' }, graph.nodes[n.id].outgoing.map(function (fid) {
-              var f = graph.flows[fid];
-              return h('button', { 'data-flow': fid, disabled: !can(), onclick: function () { act('decide', { gateway: n.id, flow: fid }); } },
-                f.name || nameOf(f.target));
-            })));
-        }),
-        decided.length > 0 && h('ul', { class: 'decided' }, decided.map(function (n) {
-          var f = graph.flows[n.decision];
-          return h('li', null, h('span', null, (n.name || 'Decisão') + ': '), h('strong', null, f.name || nameOf(f.target)),
-            can() && h('button', { class: 'link', 'data-reopen-decision': n.id, onclick: function () { act('reopenDecision', { gateway: n.id }); } }, 'Alterar decisão'));
-        })));
+    // Gateways exclusivos com decisão a tomar: tratados como atividades (linha na lista e cartão)
+    function isDecision(id) { var n = d.nodes[id]; return n.kind === 'xor' && graph.nodes[id].outgoing.length >= 2; }
+    function isTask(id) { return d.nodes[id].kind === 'activity' || isDecision(id); }
+    function flowName(fid) { var f = graph.flows[fid]; return f.name || nameOf(f.target); }
+
+    function decisionCard(n) {
+      var pending = n.awaitingDecision;
+      return h('section', { class: 'card decision st-' + n.status + (selected === n.id ? ' selected' : ''), 'data-gateway': n.id },
+        h('div', { class: 'card-head' }, h('h3', null, '◇ ' + (n.name || t('Decisão'))), decisionBadge(n)),
+        pending
+          ? h('div', { class: 'card-actions' }, graph.nodes[n.id].outgoing.map(function (fid) {
+              return h('button', { 'data-flow': fid, disabled: !can(), onclick: function () { act('decide', { gateway: n.id, flow: fid }); } }, flowName(fid));
+            }))
+          : n.decision && n.status === 'done'
+            ? h('div', { class: 'decided' }, h('span', null, t('Decisão') + ': '), h('strong', null, flowName(n.decision)), ' ',
+                can() && h('button', { class: 'link', 'data-reopen-decision': n.id, onclick: function () { act('reopenDecision', { gateway: n.id }); } }, t('Alterar decisão')))
+            : h('p', { class: 'muted small' }, t('Ainda não alcançada pelo fluxo.')));
+    }
+    function decisionBadge(n) {
+      if (n.awaitingDecision) return h('span', { class: 'badge st-active' }, t('A decidir'));
+      return stateBadge(n);
     }
 
+    var actsOpen = false;
     function activitiesList() {
-      var acts = Object.keys(d.nodes).filter(function (id) { return d.nodes[id].kind === 'activity'; });
-      return h('div', null, h('h3', null, 'Atividades'),
+      var acts = Object.keys(d.nodes).filter(isTask);
+      return h('details', { class: 'activities', open: actsOpen, ontoggle: function (e) { actsOpen = e.target.open; } }, h('summary', null, t('Atividades') + ' (' + acts.length + ')'),
         h('ul', { class: 'act-list' }, acts.map(function (id) {
-          var n = d.nodes[id];
-          return h('li', { class: 'act-row st-' + n.status + (selected === id ? ' selected' : ''), 'data-row': id,
+          var n = d.nodes[id], dec = n.kind === 'xor';
+          return h('li', { class: 'act-row st-' + n.status + (dec ? ' decision' : '') + (selected === id ? ' selected' : ''), 'data-row': id,
             onclick: function () { selected = selected === id ? null : id; repaint(); } },
-            h('span', { class: 'act-name' }, n.name || id),
-            n.total > 0 && h('span', { class: 'muted small' }, n.checked + '/' + n.total),
-            n.stale && h('span', { class: 'warn', title: 'A condição atual já não está cumprida' }, '⚠'),
-            stateBadge(n));
+            h('span', { class: 'act-name' }, (dec ? '◇ ' : '') + (n.name || (dec ? t('Decisão') : id))),
+            dec && n.decision && graph.flows[n.decision] && h('span', { class: 'muted small' }, '→ ' + flowName(n.decision)),
+            !dec && n.total > 0 && h('span', { class: 'muted small' }, n.checked + '/' + n.total),
+            n.stale && h('span', { class: 'warn', title: t('A condição atual já não está cumprida') }, '⚠'),
+            dec ? decisionBadge(n) : stateBadge(n));
         })));
     }
 
     function orphansSection() {
       if (!d.orphans.length) return null;
       var text = d.orphans.map(function (o) {
-        if (o.kind === 'activity') return 'atividade «' + o.id + '»';
-        if (o.kind === 'boundary') return 'evento de fronteira «' + o.id + '»';
-        if (o.kind === 'check') return 'entrada «' + o.id + '» de «' + nameOf(o.activity) + '»';
-        return 'decisão do gateway «' + o.id + '»';
+        if (o.kind === 'activity') return t('atividade «{id}»', { id: o.id });
+        if (o.kind === 'boundary') return t('evento de fronteira «{id}»', { id: o.id });
+        if (o.kind === 'check') return t('entregável «{id}» de «{activity}»', { id: o.id, activity: nameOf(o.activity) });
+        return t('decisão do gateway «{id}»', { id: o.id });
       });
       return h('div', { class: 'banner warn orphans' },
-        h('strong', null, 'Registos órfãos (' + d.orphans.length + '): '),
-        'o workflow já não tem ' + text.join(', ') + '. Os dados mantêm-se no ficheiro, caso a alteração seja desfeita. ',
+        h('strong', null, t('Registos órfãos ({count})', { count: d.orphans.length }) + ': '),
+        t('o workflow já não tem {items}. Os dados mantêm-se no ficheiro, caso a alteração seja desfeita.', { items: text.join(', ') }) + ' ',
         can() && h('button', { class: 'link', onclick: async function () {
-          var ok = await ui.confirm({ title: 'Limpar órfãos', message: 'Apagar definitivamente estes registos da instância?', ok: 'Apagar', danger: true });
+          var ok = await ui.confirm({ title: t('Limpar órfãos'), message: t('Apagar definitivamente estes registos da instância?'), ok: t('Apagar'), danger: true });
           if (ok) act('clearOrphans', {});
-        } }, 'Limpar'));
+        } }, t('Limpar')));
     }
 
+    var notesOpen = null; // decidido na primeira pintura: aberto só se já houver notas
     function notesSection() {
-      return h('div', null, h('h3', null, 'Notas'),
-        h('textarea', { rows: 4, class: 'notes', disabled: !can(), value: inst.notes || '', placeholder: 'Notas livres sobre esta instância',
+      if (notesOpen === null) notesOpen = !!(inst.notes && inst.notes.trim());
+      return h('details', { class: 'notes-sec', open: notesOpen, ontoggle: function (e) { notesOpen = e.target.open; } }, h('summary', null, t('Notas')),
+        h('textarea', { rows: 4, class: 'notes', disabled: !can(), value: inst.notes || '', placeholder: t('Notas livres sobre esta instância'),
           onchange: function (e) { act('setNotes', { notes: e.target.value }, { quiet: true }); } }));
     }
 
+    var logOpen = false, ganttOpen = false;
     function logSection() {
       var rows = inst.log.slice().reverse();
-      return h('details', { class: 'log' }, h('summary', null, 'Histórico (' + rows.length + ')'),
+      return h('details', { class: 'log', open: logOpen, ontoggle: function (e) { logOpen = e.target.open; } }, h('summary', null, t('Histórico ({count})', { count: rows.length })),
         h('ul', null, rows.map(function (e) {
           var who = e.element ? nameOf(e.element) : '';
           var note = e.note;
@@ -336,18 +390,52 @@
             note = inp ? inp.label : e.note;
           } else if ((e.event === 'decide' || e.event === 'undecide' || e.event === 'rework') && graph.flows[e.note]) {
             var f = graph.flows[e.note]; note = f.name || nameOf(f.target);
+          } else if (e.event === 'cleanup' && /^\d+$/.test(String(e.note))) {
+            note = +e.note === 1 ? t('{count} órfão removido', { count: e.note }) : t('{count} órfãos removidos', { count: e.note });
+          } else if (e.event === 'redate' || e.event === 'redate_start') {
+            var pr = /^(\S+) → (\S+)$/.exec(String(e.note || ''));
+            if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) note = ui.fmtDate(pr[1]) + ' → ' + ui.fmtDate(pr[2]);
           }
-          return h('li', null, h('span', { class: 'muted' }, ui.fmtDate(e.at)), ' ', h('strong', null, EVENT_LABEL[e.event] || e.event),
+          return h('li', null, h('span', { class: 'muted' }, ui.fmtDate(e.at)), ' ', h('strong', null, eventLabel(e.event)),
             who && (' — ' + who), note && (': ' + note));
         })));
     }
 
     function fmtDur(ms) {
       var m = Math.round(ms / 60000);
-      if (m < 1) return '<1 min';
-      if (m < 120) return m + ' min';
+      if (m < 1) return t('<1 min');
+      if (m < 120) return t('{n} min', { n: m });
       var hrs = m / 60;
-      return hrs < 48 ? Math.round(hrs * 10) / 10 + ' h' : Math.round(hrs / 24 * 10) / 10 + ' d';
+      return hrs < 48 ? t('{n} h', { n: Math.round(hrs * 10) / 10 }) : t('{n} d', { n: Math.round(hrs / 24 * 10) / 10 });
+    }
+
+    var delivOpen = false;
+    // Resumo dos entregáveis marcados (concretizados) de toda a instância, por atividade
+    function deliverablesSection() {
+      var groups = [], done = 0, total = 0;
+      Object.keys(d.nodes).forEach(function (id) {
+        var n = d.nodes[id];
+        if (n.kind !== 'activity') return;
+        var rows = [];
+        (n.inputs || []).forEach(function (i) {
+          total++;
+          var c = n.checks[i.id];
+          if (!c || !c.checked) return;
+          done++;
+          var eff = c.value || (n.calc && n.calc[i.id]) || '';
+          var val = i.type === 'checklist' ? (c.values || []).join(', ')
+            : WF.model.displayValue(i.type, eff);
+          rows.push(h('li', null,
+            h('strong', null, i.label || t('(sem nome)')),
+            val && h('span', { class: 'deliv-val' }, ': ' + val),
+            c.note && h('span', { class: 'muted' }, ' — ' + c.note),
+            c.uri && ' ', c.uri && (link(c.uri, c.uri, 'ext doc-link') || h('span', { class: 'muted small' }, c.uri))));
+        });
+        if (rows.length) groups.push(h('div', { class: 'deliv-group' }, h('h4', null, n.name || id), h('ul', null, rows)));
+      });
+      return h('details', { class: 'deliverables', open: delivOpen, ontoggle: function (e) { delivOpen = e.target.open; } },
+        h('summary', null, t('Entregáveis concretizados') + ' (' + done + '/' + total + ')'),
+        groups.length ? groups : h('p', { class: 'muted small' }, t('Nenhum entregável marcado.')));
     }
 
     function ganttSection() {
@@ -356,15 +444,14 @@
       if (!tl.rows.length) return null;
       var t0 = Date.parse(tl.start), t1 = Math.max(Date.parse(tl.end), t0 + 60000), span = t1 - t0;
       var pct = function (iso) { return Math.max(0, Math.min(100, (Date.parse(iso) - t0) / span * 100)); };
-      var KIND = { complete: 'Concluída', force: 'Forçada', skip: 'Saltada', '': 'Em curso', restart: 'Reiniciada' };
-      return h('details', { class: 'gantt', open: true }, h('summary', null, 'Cronograma'),
+      return h('details', { class: 'gantt', open: ganttOpen, ontoggle: function (e) { ganttOpen = e.target.open; } }, h('summary', null, t('Cronograma')),
         h('div', { class: 'gantt-axis' }, h('span', null, ui.fmtDate(tl.start)), h('span', null, ui.fmtDate(tl.end))),
         tl.rows.map(function (r) {
           return h('div', { class: 'gantt-row' }, h('div', { class: 'gantt-name', title: r.name }, r.name),
             h('div', { class: 'gantt-track' }, r.segments.map(function (g) {
               var end = g.end || (inst.cancelled ? inst.updated : now);
               var l = pct(g.start), w = Math.max(pct(end) - l, 0.8);
-              var tip = r.name + ' — ' + (KIND[g.kind] || g.kind) + '\n' + ui.fmtDate(g.start) + ' → ' + (g.end ? ui.fmtDate(g.end) : 'agora') +
+              var tip = r.name + ' — ' + kindLabel(g.kind) + '\n' + ui.fmtDate(g.start) + ' → ' + (g.end ? ui.fmtDate(g.end) : t('agora')) +
                 '\n' + fmtDur(Date.parse(end) - Date.parse(g.start));
               return h('div', { class: 'gantt-bar k-' + (g.kind || 'open'), title: tip, style: 'left:' + l + '%;width:' + w + '%' });
             })));
@@ -372,7 +459,7 @@
     }
 
     function expandedIds() {
-      var ids = Object.keys(d.nodes).filter(function (id) { return d.nodes[id].kind === 'activity' && d.nodes[id].status === 'active'; });
+      var ids = Object.keys(d.nodes).filter(function (id) { return isTask(id) && d.nodes[id].status === 'active'; });
       if (selected && ids.indexOf(selected) < 0) ids.unshift(selected);
       return ids;
     }
@@ -382,33 +469,33 @@
       barState.textContent = ui.STATUS[d.status];
       fill(barBtns,
         !ro && (inst.cancelled
-          ? h('button', { 'data-act': 'reactivate', onclick: function () { act('reactivate', {}); } }, 'Reativar')
+          ? h('button', { 'data-act': 'reactivate', onclick: function () { act('reactivate', {}); } }, t('Reativar'))
           : h('button', { 'data-act': 'cancel', onclick: async function () {
-              var note = await ui.prompt({ title: 'Cancelar instância', label: 'Motivo (opcional)', ok: 'Cancelar instância', allowEmpty: true });
+              var note = await ui.prompt({ title: t('Cancelar instância'), label: t('Motivo (opcional)'), ok: t('Cancelar instância'), allowEmpty: true });
               if (note !== null) act('cancel', { note: note });
-            } }, 'Cancelar instância')),
+            } }, t('Cancelar instância'))),
         !ro && h('button', { class: 'danger', 'data-act': 'delete', onclick: async function () {
-          var ok = await ui.confirm({ title: 'Apagar instância', danger: true, ok: 'Apagar', message: 'Apagar «' + (inst.title || inst.id) + '» e o respetivo ficheiro?' });
+          var ok = await ui.confirm({ title: t('Apagar instância'), danger: true, ok: t('Apagar'), message: t('Apagar «{name}» e o respetivo ficheiro?', { name: inst.title || inst.id }) });
           if (!ok) return;
           try { await repo.deleteInstance(wf.id, inst.id); location.hash = ui.router.href('workflow', { wf: wf.id }); }
           catch (e) { ui.toast(e.message, 'error'); }
-        } }, 'Apagar'));
+        } }, t('Apagar')));
     }
 
     function paintPanel() {
       var top = panelEl.parentNode.scrollTop;
-      var cards = expandedIds().map(function (id) { return card(d.nodes[id]); });
+      var cards = expandedIds().map(function (id) { return d.nodes[id].kind === 'xor' ? decisionCard(d.nodes[id]) : card(d.nodes[id]); });
       var warnings = d.warnings.map(function (w) { return w.message; });
       fill(panelEl,
-        ro && h('div', { class: 'banner warn' }, 'Pasta aberta só para leitura: não é possível alterar a instância.'),
-        inst.cancelled && h('div', { class: 'banner error' }, 'Esta instância está cancelada. Reative-a para continuar.'),
-        d.status === 'done' && !inst.cancelled && h('div', { class: 'banner ok' }, 'Instância concluída.'),
-        d.status === 'stuck' && !inst.cancelled && h('div', { class: 'banner warn' }, 'Instância bloqueada: nenhuma atividade ativa e o fim não foi alcançado. Reabra uma atividade ou decisão.'),
+        ro && h('div', { class: 'banner warn' }, t('Pasta aberta só para leitura: não é possível alterar a instância.')),
+        inst.cancelled && h('div', { class: 'banner error' }, t('Esta instância está cancelada. Reative-a para continuar.')),
+        d.status === 'done' && !inst.cancelled && h('div', { class: 'banner ok' }, t('Instância concluída.')),
+        d.status === 'stuck' && !inst.cancelled && h('div', { class: 'banner warn' }, t('Instância bloqueada: nenhuma atividade ativa e o fim não foi alcançado. Reabra uma atividade ou decisão.')),
         warnings.length > 0 && h('ul', { class: 'banner warn' }, warnings.map(function (m) { return h('li', null, m); })),
-        decisionsSection(),
         cards,
         activitiesList(),
         orphansSection(),
+        deliverablesSection(),
         ganttSection(),
         notesSection(),
         logSection());

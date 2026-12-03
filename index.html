@@ -1,9 +1,12 @@
 <!doctype html>
-<html lang="pt-PT">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Workflows BPMN</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2b5fd9">
+<link rel="icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="vendor/bpmn-js/assets/diagram-js.css">
 <link rel="stylesheet" href="vendor/bpmn-js/assets/bpmn-js.css">
 <link rel="stylesheet" href="vendor/bpmn-js/assets/bpmn-font/css/bpmn-embedded.css">
@@ -11,7 +14,7 @@
 </head>
 <body>
 <header id="hdr"></header>
-<main id="app"><p class="empty">A carregar…</p></main>
+<main id="app"><p class="empty">Loading…</p></main>
 
 <!-- bpmn-js: os dois UMD definem window.BpmnJS; guardar cada um com nome próprio -->
 <script src="vendor/bpmn-js/bpmn-navigated-viewer.production.min.js"></script>
@@ -20,8 +23,14 @@
 <script>window.BpmnModeler = window.BpmnJS;</script>
 <script src="vendor/smol-toml/smol-toml.js"></script>
 
+<script src="app/js/i18n.js"></script>
+<script src="app/js/i18n/engine.js"></script>
+<script src="app/js/i18n/app.js"></script>
+<script src="app/js/i18n/pages.js"></script>
+<script src="app/js/i18n/instance.js"></script>
 <script src="app/js/util.js"></script>
 <script src="app/js/toml-io.js"></script>
+<script src="app/js/formula.js"></script>
 <script src="app/js/model.js"></script>
 <script src="app/js/bpmn-graph.js"></script>
 <script src="app/js/engine.js"></script>
@@ -31,9 +40,11 @@
 <script src="app/js/ui/dialog.js"></script>
 <script src="app/js/ui/router.js"></script>
 <script src="app/js/ui/home.js"></script>
+<script src="app/js/ui/instances.js"></script>
 <script src="app/js/ui/workflow.js"></script>
 <script src="app/js/ui/designer.js"></script>
 <script src="app/js/ui/instance.js"></script>
 <script src="app/js/main.js"></script>
+<script>if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});</script>
 </body>
 </html>

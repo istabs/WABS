@@ -4,14 +4,14 @@
  * os serialize* emitem sempre a mesma disposição canónica.
  */
 (function (root, factory) {
-  var api = factory();
+  var api = factory(typeof require === 'function' && typeof module === 'object' ? require('./i18n.js') : root.WF.i18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.WF = root.WF || {}).tomlIo = api;
-})(typeof self !== 'undefined' ? self : globalThis, function () {
+})(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
+  var t = i18n.t;
 
   var T = (typeof TOML !== 'undefined') ? TOML : require('../../vendor/smol-toml/smol-toml.js');
 
-  var RULES = ['none', 'any', 'all', 'min'];
   var ISO_Z = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
 
   /* ------------------------------ leitura ------------------------------ */
@@ -30,10 +30,11 @@
 
   function checkSchema(raw, what) {
     var s = raw.schema == null ? 1 : raw.schema;
-    if (s !== 1) throw new Error(what + ': versão de esquema não suportada (' + s + ')');
+    if (s !== 1) throw new Error(what === 'workflow' ? t('workflow: versão de esquema não suportada ({s})', { s: s }) : t('instância: versão de esquema não suportada ({s})', { s: s }));
   }
   function required(raw, key, what) {
-    if (typeof raw[key] !== 'string' || !raw[key]) throw new Error(what + ': campo obrigatório em falta: ' + key);
+    if (typeof raw[key] !== 'string' || !raw[key])
+      throw new Error(what === 'workflow' ? t('workflow: campo obrigatório em falta: {key}', { key: key }) : t('instância: campo obrigatório em falta: {key}', { key: key }));
     return raw[key];
   }
 
@@ -52,23 +53,27 @@
     var acts = obj(raw.activities);
     Object.keys(acts).forEach(function (aid) {
       var a = obj(acts[aid]);
-      var rule = a.rule == null ? 'none' : String(a.rule);
-      if (RULES.indexOf(rule) < 0) throw new Error('atividade ' + aid + ': regra inválida "' + rule + '"');
-      var act = { name: str(a.name), rule: rule, inputs: [] };
-      if (rule === 'min') {
-        var n = Number(a.min);
-        if (!Number.isInteger(n) || n < 1) throw new Error('atividade ' + aid + ': "min" tem de ser um inteiro ≥ 1');
-        act.min = n;
-      }
+      // Formato antigo: `rule` por atividade. all → todos obrigatórios; none/any/min → nenhum
+      // (any/min não se exprimem com obrigatoriedade por entregável).
+      var legacyReq = a.rule == null ? null : String(a.rule) === 'all';
+      var act = { name: str(a.name), inputs: [] };
       (Array.isArray(a.inputs) ? a.inputs : []).forEach(function (i) {
         i = obj(i);
-        if (typeof i.id !== 'string' || !i.id) throw new Error('atividade ' + aid + ': entrada sem id');
+        if (typeof i.id !== 'string' || !i.id) throw new Error(t('atividade {aid}: entregável sem id', { aid: aid }));
         var isDo = i.dataObject === true;
         var ty = str(i.type); if (ty === 'label') ty = 'bool'; // 'label' = antigo nome de 'bool'
         act.inputs.push({ id: i.id, label: isDo ? '' : str(i.label), uri: str(i.uri),
           link: i.link === true || (i.link === undefined && !!str(i.uri)),
-          type: ['text', 'date', 'money', 'number', 'list', 'checklist', 'bool'].indexOf(ty) >= 0 ? ty : 'text', dataObject: isDo });
+          type: ['text', 'date', 'money', 'number', 'real', 'list', 'checklist', 'bool'].indexOf(ty) >= 0 ? ty : 'text',
+          required: typeof i.required === 'boolean' ? i.required : legacyReq == null ? true : legacyReq, dataObject: isDo });
         var last = act.inputs[act.inputs.length - 1];
+        if (last.type === 'number' || last.type === 'real' || last.type === 'money' || last.type === 'date') {
+          if (str(i['var'])) last.variable = str(i['var']);
+          if (str(i.formula)) last.formula = str(i.formula);
+        }
+        if (last.type === 'number' || last.type === 'real' || last.type === 'money') {
+          ['min', 'max'].forEach(function (k) { if (typeof i[k] === 'number' && isFinite(i[k])) last[k] = i[k]; });
+        }
         if (last.type === 'list' || last.type === 'checklist') last.options = (Array.isArray(i.options) ? i.options : []).map(str).filter(Boolean);
       });
       wf.activities[aid] = act;
@@ -153,6 +158,13 @@
     else p.push(kv('label', q(i.label || '')));
     if (i.type && i.type !== 'text') p.push(kv('type', q(i.type)));
     if (i.options && (i.type === 'list' || i.type === 'checklist')) p.push('options = [' + i.options.map(q).join(', ') + ']');
+    if (i.type === 'number' || i.type === 'real' || i.type === 'money') {
+      if (typeof i.min === 'number') p.push(kv('min', String(i.min)));
+      if (typeof i.max === 'number') p.push(kv('max', String(i.max)));
+    }
+    if (i.variable) p.push(kv('var', q(i.variable)));
+    if (i.formula) p.push(kv('formula', q(i.formula)));
+    if (i.required === false) p.push('required = false');
     if (i.link) p.push('link = true');
     if (i.uri) p.push(kv('uri', q(i.uri)));
     return '  { ' + p.join(', ') + ' },';
@@ -168,8 +180,6 @@
       var a = wf.activities[aid];
       var l = ['[activities.' + key(aid) + ']'];
       if (a.name) l.push(kv('name', q(a.name)));
-      l.push(kv('rule', q(a.rule || 'none')));
-      if (a.rule === 'min') l.push(kv('min', String(a.min)));
       if (a.inputs && a.inputs.length) {
         l.push('inputs = [');
         a.inputs.forEach(function (i) { l.push(inputLine(i)); });
@@ -230,7 +240,6 @@
   }
 
   return {
-    RULES: RULES,
     parseWorkflow: parseWorkflow,
     parseInstance: parseInstance,
     serializeWorkflow: serializeWorkflow,

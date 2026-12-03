@@ -5,25 +5,65 @@
  */
 (function (root, factory) {
   var node = typeof require === 'function' && typeof module === 'object';
-  var api = factory(node ? require('./model.js') : root.WF.model, node ? require('./util.js') : root.WF.util);
+  var api = factory(node ? require('./model.js') : root.WF.model, node ? require('./util.js') : root.WF.util, node ? require('./i18n.js') : root.WF.i18n, node ? require('./formula.js') : root.WF.formula);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.WF = root.WF || {}).engine = api;
-})(typeof self !== 'undefined' ? self : globalThis, function (model, util) {
+})(typeof self !== 'undefined' ? self : globalThis, function (model, util, i18n, F) {
+  var t = i18n.t;
 
   /* ------------------------------ condições ------------------------------ */
 
-  function ruleOk(rule, min, checked, total) {
-    switch (rule) {
-      case 'any': return checked >= 1;
-      case 'all': return checked === total;
-      case 'min': return checked >= min;
-      default: return true;
-    }
+  // Concluível quando todos os entregáveis obrigatórios estão marcados
+  function ruleOk(reqChecked, reqTotal) { return reqChecked >= reqTotal; }
+
+  function ruleText(reqChecked, reqTotal) {
+    return reqTotal ? t('Obrigatórios: {checked}/{total} marcados', { checked: reqChecked, total: reqTotal }) : t('Sem entregáveis obrigatórios');
   }
 
-  function ruleText(rule, min, checked, total) {
-    var base = { none: 'Sem condição', any: 'Pelo menos uma', all: 'Todas', min: 'Pelo menos ' + min }[rule] || 'Sem condição';
-    return total ? base + ' — ' + checked + '/' + total + ' marcadas' : base;
+  /*
+   * Valores calculados por fórmula: {atividade: {entregável: valor canónico}}.
+   * Uma variável vale o valor registado (se houver) ou, senão, o resultado da sua fórmula;
+   * por isso as fórmulas podem encadear-se. Ciclos e variáveis em falta dão "sem valor calculado".
+   */
+  function computeCalc(graph, wfActs, facts) {
+    var entries = [], byVar = {};
+    Object.keys(graph.nodes).forEach(function (aid) {
+      var n = graph.nodes[aid];
+      if (n.kind !== 'activity') return;
+      model.effectiveInputs(wfActs[aid], n.dataInputs).forEach(function (i) {
+        if (!i.variable && !i.formula) return;
+        var c = ((facts[aid] || {}).checks || {})[i.id];
+        var e = { aid: aid, i: i, stored: c && c.value ? String(c.value) : '', state: 0, num: undefined, calcNum: undefined };
+        if (i.formula) { try { e.parsed = F.parse(i.formula); } catch (x) { e.parsed = null; } }
+        entries.push(e);
+        if (i.variable && !byVar[i.variable]) byVar[i.variable] = e;
+      });
+    });
+    function calcOf(e) {
+      if (!e.parsed) return undefined;
+      var r = F.evaluate(e.parsed.ast, function (name) { var o = byVar[name]; return o ? resolve(o) : undefined; });
+      return r === null ? undefined : r;
+    }
+    function resolve(e) {
+      if (e.state === 2) return e.num;
+      if (e.state === 1) return undefined; // ciclo
+      e.state = 1;
+      var stored = F.toNum(e.i.type, e.stored);
+      e.num = stored !== undefined ? stored : calcOf(e);
+      e.state = 2;
+      return e.num;
+    }
+    var out = {};
+    entries.forEach(function (e) {
+      if (!e.parsed) return;
+      e.state = 0; // recalcular a fórmula própria contra os restantes (cortando ciclos pelo valor registado)
+      e.state = 1;
+      var v = calcOf(e);
+      e.state = 0;
+      var canon = v === undefined ? '' : F.fromNum(e.i.type, v);
+      if (canon) (out[e.aid] = out[e.aid] || {})[e.i.id] = canon;
+    });
+    return out;
   }
 
   function blankActivity() { return { done: '', forced: false, skipped: false, checks: {} }; }
@@ -36,6 +76,7 @@
     var decisions = instance.gateways || {};
     var fires = instance.boundaries || {};
     var st = {};
+    var calcAll = computeCalc(graph, wfActs, facts);
 
     Object.keys(graph.nodes).forEach(function (id) {
       var n = graph.nodes[id];
@@ -47,14 +88,17 @@
         var checks = f.checks || {};
         var counted = inputs;
         var checked = counted.filter(function (i) { return checks[i.id] && checks[i.id].checked; }).length;
-        s.rule = cfg ? cfg.rule : 'none';
-        s.min = cfg && cfg.rule === 'min' ? cfg.min : 0;
         s.inputs = inputs;
+        s.calc = calcAll[id] || {};
         s.checks = checks;
         s.checked = checked;
         s.total = counted.length;
-        s.ruleOk = ruleOk(s.rule, s.min, checked, counted.length);
-        s.ruleText = ruleText(s.rule, s.min, checked, counted.length);
+        var req = counted.filter(function (i) { return i.required; });
+        var reqChecked = req.filter(function (i) { return checks[i.id] && checks[i.id].checked; }).length;
+        s.requiredTotal = req.length;
+        s.requiredChecked = reqChecked;
+        s.ruleOk = ruleOk(reqChecked, req.length);
+        s.ruleText = ruleText(reqChecked, req.length);
         s.done = f.done || '';
         s.forced = !!(f.done && f.forced);
         s.skipped = !!(f.done && f.skipped);
@@ -147,7 +191,7 @@
     var warnings = (graph.warnings || []).slice();
     if (!hasActive && !endFired) {
       waiting.forEach(function (id) {
-        warnings.push({ element: id, message: 'A junção paralela ' + (st[id].name ? '«' + st[id].name + '»' : id) + ' espera por um ramo que não foi seguido.' });
+        warnings.push({ element: id, message: st[id].name ? t('A junção paralela «{name}» espera por um ramo que não foi seguido.', { name: st[id].name }) : t('A junção paralela {name} espera por um ramo que não foi seguido.', { name: id }) });
       });
     }
 
@@ -199,20 +243,20 @@
     instances.forEach(function (it) {
       var a = derive(oldGraph, oldWf, it.inst), b = derive(newGraph, newWf, it.inst);
       var changes = [];
-      if (a.status !== b.status) changes.push('Estado: ' + (L[a.status] || a.status) + ' → ' + (L[b.status] || b.status));
+      if (a.status !== b.status) changes.push(t('Estado: {from} → {to}', { from: L[a.status] || a.status, to: L[b.status] || b.status }));
       var wasActive = {}, nowActive = {};
       a.summary.active.forEach(function (x) { wasActive[x] = true; });
       b.summary.active.forEach(function (x) { nowActive[x] = true; });
       var gained = b.summary.active.filter(function (x) { return !wasActive[x]; }).map(function (x) { return nm(b, x); });
       var lost = a.summary.active.filter(function (x) { return !nowActive[x] && b.nodes[x]; }).map(function (x) { return nm(a, x); });
-      if (gained.length) changes.push('Passa a ativa: ' + gained.join(', '));
-      if (lost.length) changes.push('Deixa de estar ativa: ' + lost.join(', '));
+      if (gained.length) changes.push(t('Passa a ativa: {names}', { names: gained.join(', ') }));
+      if (lost.length) changes.push(t('Deixa de estar ativa: {names}', { names: lost.join(', ') }));
       var oldOrph = {};
       a.orphans.forEach(function (o) { oldOrph[o.kind + '|' + (o.activity || '') + '|' + o.id] = true; });
       var newOrph = b.orphans.filter(function (o) { return !oldOrph[o.kind + '|' + (o.activity || '') + '|' + o.id]; });
-      if (newOrph.length) changes.push(newOrph.length + ' registo(s) passam a órfão(s)');
+      if (newOrph.length) changes.push(t('{count} registo(s) passam a órfão(s)', { count: newOrph.length }));
       var stale = Object.keys(b.nodes).filter(function (x) { return b.nodes[x].stale && !(a.nodes[x] && a.nodes[x].stale); }).map(function (x) { return nm(b, x); });
-      if (stale.length) changes.push('Concluída(s) sem cumprir a nova condição: ' + stale.join(', '));
+      if (stale.length) changes.push(t('Concluída(s) sem cumprir a nova condição: {names}', { names: stale.join(', ') }));
       if (changes.length) out.push({ id: it.id, title: it.title, before: a.status, after: b.status, changes: changes });
     });
     return out;
@@ -245,20 +289,20 @@
   }
 
   function notCancelled(instance) {
-    if (instance.cancelled) throw new Error('A instância está cancelada.');
+    if (instance.cancelled) throw new Error(t('A instância está cancelada.'));
   }
 
   function activityState(graph, workflow, instance, aid) {
     var n = graph.nodes[aid];
-    if (!n || n.kind !== 'activity') throw new Error('Atividade inexistente: ' + aid);
+    if (!n || n.kind !== 'activity') throw new Error(t('Atividade inexistente: {id}', { id: aid }));
     return derive(graph, workflow, instance).nodes[aid];
   }
 
   function editableInput(graph, workflow, instance, args) {
     notCancelled(instance);
     var s = activityState(graph, workflow, instance, args.activity);
-    if (s.done) throw new Error('A atividade já está concluída; reabra-a para alterar as entradas.');
-    if (!s.inputs.some(function (i) { return i.id === args.input; })) throw new Error('Entrada inexistente: ' + args.input);
+    if (s.done) throw new Error(t('A atividade já está concluída; reabra-a para alterar os entregáveis.'));
+    if (!s.inputs.some(function (i) { return i.id === args.input; })) throw new Error(t('Entregável inexistente: {id}', { id: args.input }));
     return s;
   }
 
@@ -289,14 +333,16 @@
         var inp = st.inputs.filter(function (i) { return i.id === args.input; })[0];
         if (inp.type === 'checklist') {
           var want = [].concat(args.value || []).map(String), opts = inp.options || [];
-          if (want.some(function (x) { return opts.indexOf(x) < 0; })) throw new Error('Opção inválida.');
+          if (want.some(function (x) { return opts.indexOf(x) < 0; })) throw new Error(t('Opção inválida.'));
           var arr = opts.filter(function (o) { return want.indexOf(o) >= 0; }); // ordem das opções, sem repetidas
           if ((c.values || []).join('\n') === arr.join('\n')) return instance;
           c.values = arr;
           return finish(ctx, 'value', args.activity, args.input + ': ' + clip(arr.join('; ')));
         }
         var norm = model.normalizeValue(inp.type, v, inp.options);
-        if (norm === null) throw new Error(inp.type === 'date' ? 'Data inválida (use AAAA-MM-DD).' : inp.type === 'list' ? 'Opção inválida.' : (inp.type === 'money' ? 'Valor inválido (use o formato 1.234,50 €).' : 'Número inválido (use o formato 1.234,50).'));
+        if (norm === null) throw new Error(inp.type === 'date' ? t('Data inválida (use AAAA-MM-DD).') : inp.type === 'list' ? t('Opção inválida.') : (inp.type === 'money' ? t('Valor inválido (use o formato 1.234,50 €).') : inp.type === 'real' ? t('Número real inválido (use o formato 1.234,56).') : t('Número inteiro inválido (use o formato 1.234).')));
+        var bad = model.checkRange(inp, norm);
+        if (bad) throw new Error(bad);
         v = norm;
       }
       if (c[field] === v) return instance;
@@ -308,8 +354,8 @@
   function complete(graph, workflow, instance, args) {
     notCancelled(instance);
     var s = activityState(graph, workflow, instance, args.activity);
-    if (s.status !== 'active') throw new Error('Só é possível concluir uma atividade ativa.');
-    if (!s.ruleOk) throw new Error('A condição das entradas não está cumprida (' + s.ruleText + ').');
+    if (s.status !== 'active') throw new Error(t('Só é possível concluir uma atividade ativa.'));
+    if (!s.ruleOk) throw new Error(t('A condição dos entregáveis não está cumprida ({rule}).', { rule: s.ruleText }));
     var ctx = begin(instance, args);
     var a = factsOf(ctx.inst, args.activity);
     a.done = ctx.now; a.forced = false; a.skipped = false;
@@ -320,9 +366,9 @@
     return function (graph, workflow, instance, args) {
       notCancelled(instance);
       var s = activityState(graph, workflow, instance, args.activity);
-      if (s.done) throw new Error('A atividade já está concluída.');
+      if (s.done) throw new Error(t('A atividade já está concluída.'));
       var note = String(args.note || '').trim();
-      if (!note) throw new Error('É obrigatório indicar uma justificação.');
+      if (!note) throw new Error(t('É obrigatório indicar uma justificação.'));
       var ctx = begin(instance, args);
       var a = factsOf(ctx.inst, args.activity);
       a.done = ctx.now; a.forced = true; a.skipped = skipped;
@@ -333,7 +379,7 @@
   function reopen(graph, workflow, instance, args) {
     notCancelled(instance);
     var s = activityState(graph, workflow, instance, args.activity);
-    if (!s.done) throw new Error('A atividade não está concluída.');
+    if (!s.done) throw new Error(t('A atividade não está concluída.'));
     var ctx = begin(instance, args);
     var a = factsOf(ctx.inst, args.activity);
     a.done = ''; a.forced = false; a.skipped = false; a.started = '';
@@ -346,12 +392,12 @@
   function setDone(graph, workflow, instance, args) {
     notCancelled(instance);
     var s = activityState(graph, workflow, instance, args.activity);
-    if (!s.done) throw new Error('A atividade não está concluída.');
+    if (!s.done) throw new Error(t('A atividade não está concluída.'));
     var at = String(args.at || '');
-    var t = Date.parse(at);
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(t)) throw new Error('Data/hora inválida.');
+    var ms = Date.parse(at);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(ms)) throw new Error(t('Data/hora inválida.'));
     var st = startOf(instance, args.activity);
-    if (st && t < Date.parse(st)) throw new Error('A conclusão não pode ser anterior ao início da atividade.');
+    if (st && ms < Date.parse(st)) throw new Error(t('A conclusão não pode ser anterior ao início da atividade.'));
     if (at === s.done) return instance;
     var ctx = begin(instance, args);
     ctx.inst.activities[args.activity].done = at;
@@ -362,10 +408,10 @@
   function setStart(graph, workflow, instance, args) {
     notCancelled(instance);
     var s = activityState(graph, workflow, instance, args.activity);
-    if (s.status !== 'active' && !s.done) throw new Error('Só é possível editar o início de uma atividade ativa ou concluída.');
+    if (s.status !== 'active' && !s.done) throw new Error(t('Só é possível editar o início de uma atividade ativa ou concluída.'));
     var at = String(args.at || '');
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error('Data/hora inválida.');
-    if (s.done && Date.parse(at) > Date.parse(s.done)) throw new Error('O início não pode ser posterior à conclusão.');
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error(t('Data/hora inválida.'));
+    if (s.done && Date.parse(at) > Date.parse(s.done)) throw new Error(t('O início não pode ser posterior à conclusão.'));
     var old = startOf(instance, args.activity);
     if (at === old) return instance;
     var ctx = begin(instance, args);
@@ -378,10 +424,10 @@
   function fireBoundary(graph, workflow, instance, args) {
     notCancelled(instance);
     var b = graph.nodes[args.event];
-    if (!b || b.kind !== 'boundary') throw new Error('Evento de fronteira inexistente: ' + args.event);
-    if ((instance.boundaries || {})[b.id]) throw new Error('Este evento já foi disparado.');
+    if (!b || b.kind !== 'boundary') throw new Error(t('Evento de fronteira inexistente: {id}', { id: args.event }));
+    if ((instance.boundaries || {})[b.id]) throw new Error(t('Este evento já foi disparado.'));
     var d = derive(graph, workflow, instance);
-    if (!d.nodes[b.id].armed) throw new Error('O evento só pode ser disparado enquanto a atividade «' + nm(d, b.attachedTo) + '» está ativa.');
+    if (!d.nodes[b.id].armed) throw new Error(t('O evento só pode ser disparado enquanto a atividade «{name}» está ativa.', { name: nm(d, b.attachedTo) }));
     var ctx = begin(instance, args);
     ctx.inst.boundaries = ctx.inst.boundaries || {};
     ctx.inst.boundaries[b.id] = ctx.now;
@@ -420,10 +466,10 @@
   function decide(graph, workflow, instance, args) {
     notCancelled(instance);
     var g = graph.nodes[args.gateway];
-    if (!g || g.kind !== 'xor') throw new Error('Gateway exclusivo inexistente: ' + args.gateway);
-    if (g.outgoing.indexOf(args.flow) < 0) throw new Error('O fluxo ' + args.flow + ' não sai deste gateway.');
+    if (!g || g.kind !== 'xor') throw new Error(t('Gateway exclusivo inexistente: {id}', { id: args.gateway }));
+    if (g.outgoing.indexOf(args.flow) < 0) throw new Error(t('O fluxo {id} não sai deste gateway.', { id: args.flow }));
     var d = derive(graph, workflow, instance);
-    if (!d.nodes[g.id].awaitingDecision) throw new Error('Este gateway não está a aguardar decisão.');
+    if (!d.nodes[g.id].awaitingDecision) throw new Error(t('Este gateway não está a aguardar decisão.'));
 
     var target = graph.flows[args.flow].target;
     var ctx = begin(instance, args);
@@ -452,9 +498,9 @@
   function reopenDecision(graph, workflow, instance, args) {
     notCancelled(instance);
     var g = graph.nodes[args.gateway];
-    if (!g || g.kind !== 'xor') throw new Error('Gateway exclusivo inexistente: ' + args.gateway);
+    if (!g || g.kind !== 'xor') throw new Error(t('Gateway exclusivo inexistente: {id}', { id: args.gateway }));
     var old = (instance.gateways || {})[args.gateway];
-    if (!old) throw new Error('Este gateway não tem decisão gravada.');
+    if (!old) throw new Error(t('Este gateway não tem decisão gravada.'));
     var ctx = begin(instance, args);
     delete ctx.inst.gateways[args.gateway];
     return finish(ctx, 'undecide', args.gateway, old);
@@ -468,7 +514,7 @@
   }
 
   function reactivate(graph, workflow, instance, args) {
-    if (!instance.cancelled) throw new Error('A instância não está cancelada.');
+    if (!instance.cancelled) throw new Error(t('A instância não está cancelada.'));
     var ctx = begin(instance, args);
     ctx.inst.cancelled = false;
     return finish(ctx, 'reactivate', '', args && args.note);
@@ -485,7 +531,7 @@
       if (o.kind === 'boundary') delete ctx.inst.boundaries[o.id];
       if (o.kind === 'check') { delete ctx.inst.activities[o.activity].checks[o.id]; prune(ctx.inst, o.activity); }
     });
-    return finish(ctx, 'cleanup', '', list.length + ' registo(s) órfão(s)');
+    return finish(ctx, 'cleanup', '', String(list.length));
   }
 
   function setNotes(graph, workflow, instance, args) {

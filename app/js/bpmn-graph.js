@@ -9,10 +9,12 @@
  * fromXml usa DOMParser (browser). assemble() é puro e serve também os testes em Node.
  */
 (function (root, factory) {
-  var api = factory();
+  var node = typeof require === 'function' && typeof module === 'object';
+  var api = factory(node ? require('./i18n.js') : root.WF.i18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.WF = root.WF || {}).bpmnGraph = api;
-})(typeof self !== 'undefined' ? self : globalThis, function () {
+})(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
+  var t = i18n.t;
 
   var ACTIVITY = {
     task: 1, userTask: 1, manualTask: 1, serviceTask: 1, sendTask: 1, receiveTask: 1,
@@ -26,7 +28,12 @@
     inclusiveGateway: 'xor', eventBasedGateway: 'xor', complexGateway: 'xor',
     intermediateCatchEvent: 'pass', intermediateThrowEvent: 'pass', boundaryEvent: 'boundary'
   };
-  var UNSUPPORTED_GATEWAY = { inclusiveGateway: 'inclusivo', eventBasedGateway: 'baseado em eventos', complexGateway: 'complexo' };
+  // texto construído de cada vez (a língua pode mudar)
+  function unsupportedGateway(ln, label) {
+    return ln === 'inclusiveGateway' ? t('Gateway inclusivo {label} não é suportado; é tratado como exclusivo.', { label: label })
+      : ln === 'eventBasedGateway' ? t('Gateway baseado em eventos {label} não é suportado; é tratado como exclusivo.', { label: label })
+      : ln === 'complexGateway' ? t('Gateway complexo {label} não é suportado; é tratado como exclusivo.', { label: label }) : '';
+  }
   // Filhos de <process> que não são nós de fluxo
   var IGNORE = {
     sequenceFlow: 1, laneSet: 1, dataObject: 1, dataObjectReference: 1, dataStoreReference: 1,
@@ -34,7 +41,7 @@
     property: 1, ioSpecification: 1, auditing: 1, monitoring: 1, category: 1
   };
 
-  function label(n) { return n.name ? '«' + n.name + '»' : n.id; }
+  function label(n) { return n.name ? t('«{name}»', { name: n.name }) : n.id; }
 
   /*
    * Constrói o grafo a partir de listas simples.
@@ -52,7 +59,7 @@
     });
     flowList.forEach(function (f) {
       if (!nodes[f.source] || !nodes[f.target]) {
-        warnings.push({ element: f.id, message: 'Fluxo ' + f.id + ' liga elementos inexistentes ou não suportados; ignorado.' });
+        warnings.push({ element: f.id, message: t('Fluxo {id} liga elementos inexistentes ou não suportados; ignorado.', { id: f.id }) });
         return;
       }
       flows[f.id] = { id: f.id, source: f.source, target: f.target, name: f.name || '' };
@@ -63,10 +70,10 @@
     Object.keys(nodes).forEach(function (id) {
       var n = nodes[id];
       if (n.kind === 'boundary' && !(nodes[n.attachedTo] && nodes[n.attachedTo].kind === 'activity')) {
-        warnings.push({ element: id, message: 'O evento de fronteira ' + (n.name ? '«' + n.name + '»' : id) + ' não está ligado a uma atividade; é ignorado.' });
+        warnings.push({ element: id, message: t('O evento de fronteira {label} não está ligado a uma atividade; é ignorado.', { label: label(n) }) });
       }
     });
-    if (!hasStart) warnings.push({ element: '', message: 'O diagrama não tem evento de início.' });
+    if (!hasStart) warnings.push({ element: '', message: t('O diagrama não tem evento de início.') });
     return { nodes: nodes, flows: flows, warnings: warnings };
   }
 
@@ -111,11 +118,11 @@
               var cl = el.children[c].localName;
               if (ACTIVITY[cl] || OTHER[cl] || cl === 'sequenceFlow') { inner = true; break; }
             }
-            if (inner) warnings.push({ element: id, message: 'O interior do sub-processo ' + label(node) + ' é ignorado; conta como uma só atividade.' });
+            if (inner) warnings.push({ element: id, message: t('O interior do sub-processo {label} é ignorado; conta como uma só atividade.', { label: label(node) }) });
           }
         } else if (OTHER[ln]) {
           node.kind = OTHER[ln];
-          if (UNSUPPORTED_GATEWAY[ln]) warnings.push({ element: id, message: 'Gateway ' + UNSUPPORTED_GATEWAY[ln] + ' ' + label(node) + ' não é suportado; é tratado como exclusivo.' });
+          if (unsupportedGateway(ln, label(node))) warnings.push({ element: id, message: unsupportedGateway(ln, label(node)) });
           if (ln === 'boundaryEvent') {
             node.attachedTo = el.getAttribute('attachedToRef') || '';
             node.interrupting = el.getAttribute('cancelActivity') !== 'false';
@@ -126,18 +133,18 @@
           }
         } else {
           node.kind = 'pass';
-          warnings.push({ element: id, message: 'Elemento ' + ln + ' ' + label(node) + ' não é suportado; é tratado como passagem.' });
+          warnings.push({ element: id, message: t('Elemento {type} {label} não é suportado; é tratado como passagem.', { type: ln, label: label(node) }) });
         }
         nodes.push(node);
       }
     });
-    if (!processes.length) warnings.push({ element: '', message: 'O diagrama não contém nenhum processo.' });
+    if (!processes.length) warnings.push({ element: '', message: t('O diagrama não contém nenhum processo.') });
     return assemble(nodes, flows, warnings);
   }
 
   function fromXml(xml) {
     var doc = new DOMParser().parseFromString(xml, 'application/xml');
-    if (doc.getElementsByTagName('parsererror').length) throw new Error('XML BPMN inválido.');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error(t('XML BPMN inválido.'));
     return fromDocument(doc);
   }
 

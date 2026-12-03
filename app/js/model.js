@@ -1,20 +1,27 @@
-/* Modelo: entradas efetivas (fusão com Data Objects), validação e criação de registos. */
+/* Modelo: entregáveis efetivos (fusão com Data Objects), validação e criação de registos. */
 (function (root, factory) {
-  var api = factory(typeof require === 'function' && typeof module === 'object' ? require('./util.js') : root.WF.util);
+  var node = typeof require === 'function' && typeof module === 'object';
+  var api = factory(node ? require('./util.js') : root.WF.util, node ? require('./i18n.js') : root.WF.i18n, node ? require('./formula.js') : root.WF.formula);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.WF = root.WF || {}).model = api;
-})(typeof self !== 'undefined' ? self : globalThis, function (util) {
+})(typeof self !== 'undefined' ? self : globalThis, function (util, i18n, F) {
+  var t = i18n.t;
 
   /*
-   * Lista efetiva de entradas de uma atividade.
+   * Lista efetiva de entregáveis de uma atividade.
    * cfg        — a configuração do .toml ({inputs: [...]}), ou undefined
    * dataInputs — [{id, name}] dos Data Objects ligados à atividade no diagrama
-   * Entradas dataObject cujo Data Object já não está ligado são descartadas;
+   * Entregáveis dataObject cujo Data Object já não está ligado são descartados;
    * Data Objects ligados que faltam são acrescentados no fim. O rótulo de uma
    * entrada dataObject é sempre o nome atual do Data Object.
    */
   /* ---- tipos de entrada: text (por omissão), date (AAAA-MM-DD), money (#.##0,00 €), bool (só a caixa) ---- */
-  var INPUT_TYPES = [['text', 'Texto'], ['date', 'Data'], ['money', 'Dinheiro'], ['number', 'Número'], ['list', 'Lista (uma opção)'], ['checklist', 'Checklist (várias opções)'], ['bool', 'Label (com caixa de validação)']];
+  // Os rótulos (índice 1) são getters: traduzidos no momento da leitura, para seguirem a língua atual.
+  var INPUT_TYPES = [
+    ['text', function () { return t('Texto'); }], ['date', function () { return t('Data'); }], ['money', function () { return t('Dinheiro'); }],
+    ['number', function () { return t('Número inteiro'); }], ['real', function () { return t('Número real'); }], ['list', function () { return t('Lista (uma opção)'); }],
+    ['checklist', function () { return t('Checklist (várias opções)'); }], ['bool', function () { return t('Label (com caixa de validação)'); }]
+  ].map(function (p) { var fn = p[1], a = [p[0], null]; Object.defineProperty(a, 1, { get: fn, enumerable: true }); return a; });
   function inputType(t) { if (t === 'label') t = 'bool'; return INPUT_TYPES.some(function (x) { return x[0] === t; }) ? t : 'text'; }
 
   // Aceita "1.234,50", "1234,5", "1234.50", "€ 12", "12 €"; devolve forma canónica "1234.50" ('' se vazio) ou null se inválido
@@ -33,6 +40,38 @@
     var neg = canon[0] === '-', p = canon.replace('-', '').split('.');
     return (neg ? '-' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + (p[1] || '00') + (plain ? '' : ' €');
   }
+  // Inteiro: "1234", "1.234", "-5" -> "1234" / "-5" ('' se vazio, null se inválido)
+  function parseInteger(v) {
+    var s = String(v == null ? '' : v).replace(/\s/g, '');
+    if (!s) return '';
+    var neg = s[0] === '-'; if (neg) s = s.slice(1);
+    if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    else if (!/^\d+$/.test(s)) return null;
+    s = s.replace(/^0+(?=\d)/, '');
+    return neg && s !== '0' ? '-' + s : s;
+  }
+  // Real: "1.234,5678", "1234,5", "1234.5" -> "1234.5678" (sem zeros à direita; '' se vazio, null se inválido)
+  function parseReal(v) {
+    var s = String(v == null ? '' : v).replace(/\s/g, '');
+    if (!s) return '';
+    var neg = s[0] === '-'; if (neg) s = s.slice(1);
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d+(,\d+)?$/.test(s)) s = s.replace(',', '.');
+    else if (!/^\d+(\.\d+)?$/.test(s)) return null;
+    var p = s.split('.'), ip = p[0].replace(/^0+(?=\d)/, ''), fp = (p[1] || '').replace(/0+$/, '');
+    var out = fp ? ip + '.' + fp : ip;
+    return neg && out !== '0' ? '-' + out : out;
+  }
+  // Canónico (inteiro ou real) -> "1.234,5"
+  function formatNumber(canon) {
+    if (!canon && canon !== 0) return '';
+    var neg = String(canon)[0] === '-', p = String(canon).replace('-', '').split('.');
+    return (neg ? '-' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (p[1] ? ',' + p[1] : '');
+  }
+  // Valor canónico -> texto para mostrar, conforme o tipo
+  function displayValue(type, canon) {
+    return type === 'money' ? formatMoney(canon) : type === 'number' || type === 'real' ? formatNumber(canon) : canon || '';
+  }
   function validDate(v) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
     var d = new Date(v + 'T00:00:00Z');
@@ -50,13 +89,39 @@
     v = String(v == null ? '' : v).trim();
     if (type === 'list') return !v ? '' : (options || []).indexOf(v) >= 0 ? v : null;
     if (type === 'date') return !v ? '' : validDate(v) ? v : null;
-    if (type === 'money' || type === 'number') return parseMoney(v);
+    if (type === 'money') return parseMoney(v);
+    if (type === 'number') return parseInteger(v);
+    if (type === 'real') return parseReal(v);
     return v;
   }
 
+  function isNumeric(t) { return t === 'number' || t === 'real' || t === 'money'; }
+  // limite válido: número finito (ou vazio → sem limite)
+  function cleanLimit(v) { if (v === '' || v == null) return null; var n = Number(v); return isFinite(n) ? n : null; }
+
   function withOptions(o, src) {
     if (isChoice(o.type)) o.options = cleanOptions(src && src.options);
+    if ((isNumeric(o.type) || o.type === 'date') && src) {
+      var vn = typeof src.variable === 'string' ? src.variable.trim() : '', fm = typeof src.formula === 'string' ? src.formula.trim() : '';
+      if (vn) o.variable = vn;
+      if (fm) o.formula = fm;
+    }
+    if (isNumeric(o.type) && src) {
+      var lo = cleanLimit(src.min), hi = cleanLimit(src.max);
+      if (lo !== null) o.min = lo;
+      if (hi !== null) o.max = hi;
+    }
     return o;
+  }
+
+  // Valor canónico (número/dinheiro) dentro dos limites do entregável? -> mensagem de erro ou ''
+  function checkRange(inp, canon) {
+    if (!isNumeric(inp.type) || canon === '' || canon == null) return '';
+    var v = parseFloat(canon), f = function (n) { return inp.type === 'money' ? formatMoney(n.toFixed(2)) : formatNumber(String(n)); };
+    var lo = cleanLimit(inp.min), hi = cleanLimit(inp.max);
+    if (lo !== null && v < lo) return t('O valor tem de ser pelo menos {min}.', { min: f(lo) });
+    if (hi !== null && v > hi) return t('O valor tem de ser no máximo {max}.', { max: f(hi) });
+    return '';
   }
 
   function effectiveInputs(cfg, dataInputs) {
@@ -67,14 +132,14 @@
       if (i.dataObject) {
         var d = linked[i.id];
         if (!d) return;
-        out.push(withOptions({ id: i.id, label: d.name || '', uri: i.uri || '', link: !!i.link, type: inputType(i.type), dataObject: true }, i));
+        out.push(withOptions({ id: i.id, label: d.name || '', uri: i.uri || '', link: !!i.link, type: inputType(i.type), required: i.required !== false, dataObject: true }, i));
       } else {
-        out.push(withOptions({ id: i.id, label: i.label || '', uri: i.uri || '', link: !!i.link, type: inputType(i.type), dataObject: false }, i));
+        out.push(withOptions({ id: i.id, label: i.label || '', uri: i.uri || '', link: !!i.link, type: inputType(i.type), required: i.required !== false, dataObject: false }, i));
       }
       seen[i.id] = true;
     });
     (dataInputs || []).forEach(function (d) {
-      if (!seen[d.id]) out.push({ id: d.id, label: d.name || '', uri: '', link: false, type: 'text', dataObject: true });
+      if (!seen[d.id]) out.push({ id: d.id, label: d.name || '', uri: '', link: false, type: 'bool', required: true, dataObject: true });
     });
     return out;
   }
@@ -88,42 +153,77 @@
     Object.keys(wf.activities || {}).forEach(function (aid) {
       var a = wf.activities[aid];
       var label = a.name || aid;
-      var n = effectiveInputs(a, (dataInputsByActivity || {})[aid]).length;
-      if (a.rule === 'any' && n === 0) {
-        warnings.push({ activity: aid, message: 'A atividade «' + label + '» exige pelo menos uma entrada marcada, mas não tem entradas.' });
-      }
-      if (a.rule === 'min' && a.min > n) {
-        warnings.push({ activity: aid, message: 'A atividade «' + label + '» exige ' + a.min + ' entradas marcadas, mas só tem ' + n + '.' });
-      }
       var ids = {};
       (a.inputs || []).forEach(function (i) {
-        if (ids[i.id]) warnings.push({ activity: aid, message: 'A atividade «' + label + '» tem entradas com o id repetido «' + i.id + '».' });
+        if (i.variable && !F.validName(i.variable))
+          warnings.push({ activity: aid, message: t('Nome de variável inválido «{name}» na atividade «{label}» (use letras, números, _ e hífens entre letras).', { name: i.variable, label: label }) });
+        if (i.formula) {
+          try { F.parse(i.formula); } catch (e) {
+            warnings.push({ activity: aid, message: t('Fórmula do entregável «{name}» da atividade «{label}»: {error}', { name: i.label || i.id, label: label, error: e.message }) });
+          }
+        }
+        if (isNumeric(i.type) && cleanLimit(i.min) !== null && cleanLimit(i.max) !== null && Number(i.min) > Number(i.max))
+          warnings.push({ activity: aid, message: t('O entregável «{name}» da atividade «{label}» tem o mínimo maior que o máximo.', { name: i.label || i.id, label: label }) });
+        if (ids[i.id]) warnings.push({ activity: aid, message: t('A atividade «{label}» tem entregáveis com o id repetido «{id}».', { label: label, id: i.id }) });
         ids[i.id] = true;
       });
     });
+    variableWarnings(wf, warnings);
     return warnings;
   }
 
-  // Entradas efetivas na forma gravada no .toml (Data Objects sem rótulo: vem do diagrama)
+  // Variáveis repetidas, referências a variáveis inexistentes e ciclos entre fórmulas (todo o workflow)
+  function variableWarnings(wf, warnings) {
+    var byName = {}, entries = [];
+    Object.keys(wf.activities || {}).forEach(function (aid) {
+      var a = wf.activities[aid];
+      (a.inputs || []).forEach(function (i) {
+        if (!i.variable || !F.validName(i.variable)) { if (i.formula) entries.push({ aid: aid, i: i }); return; }
+        if (byName[i.variable]) warnings.push({ activity: aid, message: t('A variável «{name}» está definida em mais de um entregável.', { name: i.variable }) });
+        else byName[i.variable] = { aid: aid, i: i };
+        entries.push({ aid: aid, i: i });
+      });
+    });
+    var deps = {};
+    entries.forEach(function (e) {
+      if (!e.i.formula) return;
+      var p; try { p = F.parse(e.i.formula); } catch (x) { return; }
+      var key = e.i.variable || '';
+      p.vars.forEach(function (v) {
+        if (!byName[v]) warnings.push({ activity: e.aid, message: t('A fórmula de «{name}» usa a variável «{v}», que não existe.', { name: e.i.label || e.i.id, v: v }) });
+      });
+      if (key) deps[key] = p.vars.filter(function (v) { return byName[v]; });
+    });
+    var state = {};
+    function visit(n, path) {
+      if (state[n] === 2) return;
+      if (state[n] === 1) { warnings.push({ activity: byName[n].aid, message: t('Ciclo entre fórmulas: {path}', { path: path.concat(n).join(' → ') }) }); return; }
+      state[n] = 1;
+      (deps[n] || []).forEach(function (m) { visit(m, path.concat(n)); });
+      state[n] = 2;
+    }
+    Object.keys(deps).forEach(function (n) { visit(n, []); });
+  }
+
+  // Entregáveis efetivos na forma gravada no .toml (Data Objects sem rótulo: vem do diagrama)
   function storedInputs(cfg, dataInputs) {
     return effectiveInputs(cfg, dataInputs).map(function (i) {
-      return withOptions(i.dataObject ? { id: i.id, label: '', uri: i.uri, link: i.link, type: i.type, dataObject: true }
-                                      : { id: i.id, label: i.label, uri: i.uri, link: i.link, type: i.type, dataObject: false }, i);
+      return withOptions(i.dataObject ? { id: i.id, label: '', uri: i.uri, link: i.link, type: i.type, required: i.required, dataObject: true }
+                                      : { id: i.id, label: i.label, uri: i.uri, link: i.link, type: i.type, required: i.required, dataObject: false }, i);
     });
   }
 
   /*
    * Reconstrói a secção activities ao gravar, a partir das atividades do diagrama
    * (nodes: [{id, name, dataInputs}] por ordem do documento). Apaga configurações de
-   * atividades que já não existem, atualiza nomes e fixa as entradas de Data Objects.
+   * atividades que já não existem, atualiza nomes e fixa os entregáveis de Data Objects.
    */
   function rebuildActivities(acts, nodes) {
     var out = {};
     (nodes || []).forEach(function (n) {
       var cfg = (acts || {})[n.id];
       if (!cfg && !(n.dataInputs || []).length) return;
-      var a = { name: n.name || '', rule: cfg ? cfg.rule : 'none' };
-      if (a.rule === 'min') a.min = Math.max(1, parseInt(cfg.min, 10) || 1);
+      var a = { name: n.name || '' };
       a.inputs = storedInputs(cfg, n.dataInputs);
       out[n.id] = a;
     });
@@ -196,8 +296,11 @@
   return {
     INPUT_TYPES: INPUT_TYPES,
     normalizeValue: normalizeValue,
+    checkRange: checkRange,
     cleanOptions: cleanOptions,
     formatMoney: formatMoney,
+    formatNumber: formatNumber,
+    displayValue: displayValue,
     effectiveInputs: effectiveInputs,
     storedInputs: storedInputs,
     rebuildActivities: rebuildActivities,
