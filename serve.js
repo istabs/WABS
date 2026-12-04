@@ -8,10 +8,14 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.toml': 'text/plain; charset=utf-8', '.bpmn': 'application/xml', '.xml': 'application/xml', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]);
+  let p;
+  try { p = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400).end('400'); return; }
+  if (p.includes('\0')) { res.writeHead(400).end('400'); return; }
   if (p.endsWith('/')) p += 'index.html';
   const file = path.normalize(path.join(root, p));
   if (!file.startsWith(root + path.sep) && file !== root) { res.writeHead(403).end('403'); return; }
+  // não serve ficheiros ocultos (.git, .env…) nem node_modules
+  if (path.relative(root, file).split(path.sep).some(s => s[0] === '.' || s === 'node_modules')) { res.writeHead(403).end('403'); return; }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404).end('404'); return; }
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });

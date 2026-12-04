@@ -51,8 +51,8 @@
   }
   var MARKERS = ['wf-done', 'wf-active', 'wf-waiting', 'wf-pending', 'wf-forced', 'wf-ahead', 'wf-taken', 'wf-checked', 'wf-selected'];
 
-  // Só cria ligações para URIs seguros (nunca javascript:, data:, vbscript:)
-  function safeHref(uri) { return uri && !/^\s*(javascript|data|vbscript):/i.test(uri) ? uri : null; }
+  // Só cria ligações para URIs seguros (http, https, mailto ou relativos)
+  function safeHref(uri) { return WF.util.safeUri(uri); }
   function link(uri, text, cls) {
     var href = safeHref(uri);
     return href ? h('a', { class: cls || 'ext', href: href, target: '_blank', rel: 'noopener noreferrer', title: uri,

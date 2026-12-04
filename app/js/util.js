@@ -75,8 +75,19 @@
   function parseFolder(v) {
     var parts = Array.isArray(v) ? v : String(v == null ? '' : v).split(/[\/\\>]/);
     return parts.map(function (p) {
-      return String(p).replace(/[:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().replace(/^\.+$/, '');
+      return String(p).replace(/[:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().replace(/^\.+/, '');
     }).filter(Boolean);
+  }
+  // Só ligações http(s), mailto ou relativas. Os browsers ignoram tabs/quebras de linha dentro do esquema
+  // ("java\tscript:"), por isso o esquema é verificado depois de remover espaços e carateres de controlo.
+  function safeUri(uri) {
+    if (typeof uri !== 'string') return null;
+    var s = uri.replace(/[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, '');
+    if (!s) return null;
+    var m = /^([a-z][a-z0-9+.\-]*):/i.exec(s);
+    if (m && !/^(https?|mailto)$/i.test(m[1])) return null;
+    if (/^[\\/]{2}/.test(s) && /^[\\]/.test(s)) return null;
+    return uri.trim();
   }
   function folderLabel(f) { return (f || []).join(' / '); }
 
@@ -110,5 +121,5 @@
   }
 
   return { slug: slug, randomId: randomId, nowIso: nowIso, h: h, fill: fill,
-    parseFolder: parseFolder, folderLabel: folderLabel, compareValues: compareValues, multiSort: multiSort };
+    parseFolder: parseFolder, safeUri: safeUri, folderLabel: folderLabel, compareValues: compareValues, multiSort: multiSort };
 });

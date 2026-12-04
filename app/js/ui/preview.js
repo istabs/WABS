@@ -52,7 +52,7 @@
       else if (m[3]) out.push(h('em', null, s.slice(1, -1)));
       else {
         var p = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(s);
-        out.push(/^\s*(javascript|data|vbscript):/i.test(p[2]) ? p[1]
+        out.push(!WF.util.safeUri(p[2]) ? p[1]
           : h('a', { href: p[2], target: '_blank', rel: 'noopener noreferrer' }, p[1]));
       }
       last = m.index + s.length;
@@ -112,13 +112,14 @@
   }
 
   function frame(src, sandbox) {
-    var a = { class: 'pv-frame', src: src, title: src, referrerpolicy: 'no-referrer' };
-    if (sandbox) a.sandbox = 'allow-scripts allow-forms allow-popups';
+    var a = { class: 'pv-frame', src: src, title: src, referrerpolicy: 'no-referrer', allow: '' };
+    a.sandbox = sandbox ? 'allow-scripts' : '';   // nunca sem sandbox: sem allow-same-origin a página não acede à app
     return h('iframe', a);
   }
   function unavailable(msg) { return h('p', { class: 'pv-msg muted' }, msg); }
 
   async function render(uri) {
+    if (!WF.util.safeUri(uri)) return unavailable(t('Sem pré-visualização.'));
     var k = kind(uri);
     if (k === 'image') return h('img', { class: 'pv-img', src: uri, alt: uri, referrerpolicy: 'no-referrer' });
     if (k === 'video') return h('video', { class: 'pv-media', src: uri, controls: true });
@@ -130,7 +131,7 @@
     if (k === 'none') return unavailable(t('Sem pré-visualização.'));
     // Tipos de texto: obtidos por fetch (requer CORS)
     try {
-      var res = await fetch(uri, { referrerPolicy: 'no-referrer' });
+      var res = await fetch(uri, { referrerPolicy: 'no-referrer', credentials: 'omit' });
       if (!res.ok) throw new Error(res.status);
       var text = await res.text();
       if (text.length > 500000) text = text.slice(0, 500000) + '\n…';
@@ -143,8 +144,27 @@
     }
   }
 
+  // Pré-visualizar contacta o servidor do documento (revela o IP e pode correr o código dessa página
+  // num iframe isolado): pede confirmação uma vez por origem externa; "lembrar" guarda-a neste browser.
+  var TRUST_KEY = 'wf.trustedOrigins';
+  function trusted() { try { return JSON.parse(localStorage.getItem(TRUST_KEY)) || []; } catch (e) { return []; } }
+  function originOf(uri) {
+    try { var u = new URL(uri, location.href); return /^https?:$/.test(u.protocol) && u.origin !== location.origin ? u.origin : null; } catch (e) { return null; }
+  }
+  async function allowed(uri) {
+    var o = originOf(uri);
+    if (!o || trusted().indexOf(o) >= 0) return true;
+    var remember = h('input', { type: 'checkbox' });
+    var ok = await ui.confirm({ title: t('Pré-visualizar documento externo'), ok: t('Carregar'),
+      body: h('div', null, h('p', null, t('A pré-visualização liga ao servidor {origin}, que fica a saber o seu endereço IP, e mostra o conteúdo numa janela isolada.', { origin: o })),
+        h('label', null, remember, ' ', t('Confiar neste servidor neste browser'))) });
+    if (ok && remember.checked) { try { localStorage.setItem(TRUST_KEY, JSON.stringify(trusted().concat(o))); } catch (e) { /* sem armazenamento */ } }
+    return ok;
+  }
+
   // Abre a pré-visualização num diálogo
-  ui.preview = function (uri, title) {
+  ui.preview = async function (uri, title) {
+    if (!(await allowed(uri))) return;
     var body = h('div', { class: 'pv-body' }, h('p', { class: 'muted' }, t('A carregar…')));
     var dlg = h('dialog', { class: 'dlg preview' });
     dlg.append(h('div', { class: 'pv-head' },

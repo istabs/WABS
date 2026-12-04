@@ -3,6 +3,12 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Pré-visualizar documento externo': { en: 'Preview external document', fr: 'Aperçu d\'un document externe', de: 'Externes Dokument in der Vorschau anzeigen' },
+    'Carregar': { en: 'Load', fr: 'Charger', de: 'Laden' },
+    'A pré-visualização liga ao servidor {origin}, que fica a saber o seu endereço IP, e mostra o conteúdo numa janela isolada.': { en: 'The preview connects to {origin}, which will see your IP address, and shows the content in an isolated frame.', fr: 'L\'aperçu se connecte à {origin}, qui verra votre adresse IP, et affiche le contenu dans un cadre isolé.', de: 'Die Vorschau verbindet sich mit {origin}, das Ihre IP-Adresse sieht, und zeigt den Inhalt in einem isolierten Frame.' },
+    'Confiar neste servidor neste browser': { en: 'Trust this server in this browser', fr: 'Faire confiance à ce serveur dans ce navigateur', de: 'Diesem Server in diesem Browser vertrauen' },
+    'Id duplicado: já existe em «{path}»; este ficheiro é ignorado (mude-lhe o nome ou apague-o).': { en: 'Duplicate id: already exists in "{path}"; this file is ignored (rename or delete it).', fr: 'Id en double : existe déjà dans « {path} » ; ce fichier est ignoré (renommez-le ou supprimez-le).', de: 'Doppelte ID: existiert bereits in „{path}“; diese Datei wird ignoriert (umbenennen oder löschen).' },
+    'Valor inválido em «{key}»: não pode conter / \\ nem começar por ponto.': { en: 'Invalid value in "{key}": must not contain / \\ or start with a dot.', fr: 'Valeur invalide dans « {key} » : ne doit pas contenir / \\ ni commencer par un point.', de: 'Ungültiger Wert in „{key}“: darf kein / \\ enthalten und nicht mit einem Punkt beginnen.' },
     'Pasta': { en: 'Folder', fr: 'Dossier', de: 'Ordner' },
     'Criada': { en: 'Created', fr: 'Créée', de: 'Erstellt' },
     'Ordenar por:': { en: 'Sort by:', fr: 'Trier par :', de: 'Sortieren nach:' },

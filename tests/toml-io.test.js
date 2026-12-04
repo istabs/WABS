@@ -156,3 +156,11 @@ test('variável e fórmula fazem round-trip', () => {
     inputs: [{ id: 'd', label: 'D', uri: '', link: false, type: 'date', variable: 'data-início', formula: '$a + ($b - $a) / 3', required: true, dataObject: false }] } } };
   assert.deepEqual(io.parseWorkflow(io.serializeWorkflow(wf)), wf);
 });
+
+test('ids com separadores de caminho ou ponto inicial são rejeitados', () => {
+  const io = require('../app/js/toml-io.js');
+  for (const id of ['../x', 'a/b', 'a\\b', '.', '..', '.oculto'])
+    assert.throws(() => io.parseInstance(`schema = 1\nid = ${JSON.stringify(id)}\nworkflow = "w"\n`), /inválido|Invalid/i);
+  assert.throws(() => io.parseInstance('schema = 1\nid = "ok"\nworkflow = "../w"\n'), /inválido|Invalid/i);
+  assert.throws(() => io.parseWorkflow('schema = 1\nid = "../w"\n'), /inválido|Invalid/i);
+});

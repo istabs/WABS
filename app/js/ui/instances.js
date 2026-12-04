@@ -36,6 +36,7 @@
         return ui.statusMatch(state.status, r.status) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
       });
       shown = WF.util.multiSort(shown, state.sort, columns);
+      if (sortBar) sortBar.refresh();
       count.textContent = t('{shown} de {total}', { shown: shown.length, total: rows.length });
       var keys = ['title', 'wf', 'folder', 'status', 'active', 'done', 'updated'];
       thead.replaceChildren(h('tr', null, keys.map(function (k) { return ui.sortHeader(columns, k, state.sort, paint, k === 'done' ? 'num' : ''); }), h('th')));
@@ -55,6 +56,7 @@
       }) : [h('tr', null, h('td', { colspan: 8, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
     }
 
+    var sortBar = ui.sortBar(columns, state.sort, paint);
     WF.util.fill(el,
       ui.entryTabs('instances'),
       h('div', { class: 'page-head' }, h('h1', null, t('Instâncias'))),
@@ -66,7 +68,7 @@
         h('input', { type: 'search', placeholder: t('Filtrar por nome ou pasta…'), oninput: function (e) { state.text = e.target.value; paint(); } }),
         h('label', null, h('input', { type: 'checkbox', checked: state.group, onchange: function (e) { state.group = e.target.checked; paint(); } }), ' ', t('Agrupar por pastas')),
         count),
-      ui.sortBar(columns, state.sort, paint),
+      sortBar,
       h('table', { class: 'list' }, thead, tbody));
     paint();
   };
