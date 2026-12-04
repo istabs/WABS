@@ -205,6 +205,7 @@ if they get out of sync).
 # in a temporary folder, outside the project
 npm init -y && npm install smol-toml@1.9.1 esbuild
 npx esbuild node_modules/smol-toml/dist/index.js --bundle --minify --format=iife --global-name=TOML \
+  --banner:js="/*! smol-toml 1.9.1 | BSD-3-Clause | Copyright (c) Squirrel Chat et al., All rights reserved. See ./LICENSE */" \
   --footer:js="if(typeof module==='object'&&module.exports)module.exports=TOML;" \
   --outfile=<project>/vendor/smol-toml/smol-toml.js
 ```
@@ -387,3 +388,27 @@ versions are listed above and in *Development*), no declared support period, no 
 (`SECURITY.md`), no automated dependency or vulnerability scanning, no signed releases, and no explicit open-source licence
 file in the repository. A licence should be chosen and added, because it defines the terms on which others may
 use, modify and redistribute the code, and it supports the non-commercial classification above.
+
+## Licences and third-party components
+
+**This project.** The repository does not yet include a licence file for the project's own code, documentation and sample
+data (`exemplo/`). Until one is added, the default copyright rules apply and others have no explicit permission to reuse,
+modify or redistribute it. The maintainer should choose a licence (for example MIT, Apache-2.0 or EUPL-1.2) and add a
+`LICENSE` file. If you wish to publish the documentation or sample data under Creative Commons, state that separately
+(for example CC BY 4.0); Creative Commons licences are not recommended for software code.
+
+**Third-party components** (vendored in `vendor/`, unmodified, pinned versions):
+
+| Component | Version | Licence | Obligations |
+|---|---|---|---|
+| [bpmn-js](https://github.com/bpmn-io/bpmn-js) (with diagram-js and its CSS) | 18.33.1 | bpmn.io licence (MIT-style, © Camunda Services GmbH) | Keep the licence notice; **the bpmn.io logo/link shown on the diagram canvas must not be removed or hidden** (the app does not hide it). See <https://bpmn.io/license/>. |
+| bpmn-font (`bpmn-embedded.css`) | 0.13.0 (npm `bpmn-font`) | SIL Open Font License 1.1 (© Camunda Services GmbH) | Keep the notice and licence text; the font may not be sold on its own. |
+| [smol-toml](https://github.com/squirrelchat/smol-toml) | 1.9.1 | BSD-3-Clause (© Squirrel Chat) | Redistributions must reproduce the copyright notice and disclaimer. |
+
+All three are permissive licences, compatible with any licence chosen for this project, including commercial and
+EUPL/GPL-style distribution of the combined work. Their licence texts travel with the code: `vendor/bpmn-js/LICENSE`,
+`vendor/bpmn-js/LICENSE-bpmn-font` and `vendor/smol-toml/LICENSE`, and the minified `smol-toml.js` carries a header with its
+copyright notice (BSD-3-Clause requires the notice to be reproduced). Keep these files when redistributing, and update them
+when you bump a version. The app icons in `assets/` and the
+sample data in `exemplo/` were produced for this project; confirm their origin before redistributing them under a
+different licence.
