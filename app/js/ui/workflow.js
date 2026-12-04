@@ -77,6 +77,7 @@
         return ui.statusMatch(state.status, r.status) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
       });
       shown = WF.util.multiSort(shown, state.sort, columns);
+      if (sortBar) sortBar.refresh();
       count.textContent = t('{shown} de {total}', { shown: shown.length, total: rows.length });
       var keys = ['title', 'folder', 'status', 'active', 'done', 'updated'];
       thead.replaceChildren.apply(thead, [h('tr', null, keys.map(function (k) { return ui.sortHeader(columns, k, state.sort, paint, k === 'done' ? 'num' : ''); }).concat(h('th')))]);
@@ -94,6 +95,7 @@
       }) : [h('tr', null, h('td', { colspan: 7, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
     }
 
+    var sortBar = ui.sortBar(columns, state.sort, paint);
     var warnings = (graph ? graph.warnings : []).map(function (w) { return w.message; });
     if (loaded.missingDiagram) warnings.unshift(t('O ficheiro do diagrama (.bpmn) não existe; está a ser usado um diagrama mínimo.'));
 
@@ -111,7 +113,7 @@
         h('input', { type: 'search', placeholder: t('Filtrar por título ou pasta…'), oninput: function (e) { state.text = e.target.value; paint(); } }),
         h('label', null, h('input', { type: 'checkbox', checked: state.group, onchange: function (e) { state.group = e.target.checked; paint(); } }), ' ', t('Agrupar por pastas')),
         count),
-      ui.sortBar(columns, state.sort, paint),
+      sortBar,
       h('table', { class: 'list' }, thead, tbody)
     );
     paint();

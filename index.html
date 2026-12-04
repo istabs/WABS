@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- CSP: nenhum script inline nem eval. connect/frame/img/media abertos porque a pré-visualização
+     de documentos (só após confirmação do utilizador) carrega URLs externos. `file:` permite abrir por duplo clique. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob:; font-src 'self' data:; connect-src *; frame-src http: https:; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
 <title>Workflows BPMN</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
@@ -18,9 +21,9 @@
 
 <!-- bpmn-js: os dois UMD definem window.BpmnJS; guardar cada um com nome próprio -->
 <script src="vendor/bpmn-js/bpmn-navigated-viewer.production.min.js"></script>
-<script>window.BpmnViewer = window.BpmnJS;</script>
+<script src="app/js/boot/alias-viewer.js"></script>
 <script src="vendor/bpmn-js/bpmn-modeler.production.min.js"></script>
-<script>window.BpmnModeler = window.BpmnJS;</script>
+<script src="app/js/boot/alias-modeler.js"></script>
 <script src="vendor/smol-toml/smol-toml.js"></script>
 
 <script src="app/js/i18n.js"></script>
@@ -47,6 +50,6 @@
 <script src="app/js/ui/designer.js"></script>
 <script src="app/js/ui/instance.js"></script>
 <script src="app/js/main.js"></script>
-<script>if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});</script>
+<script src="app/js/boot/sw-register.js"></script>
 </body>
 </html>

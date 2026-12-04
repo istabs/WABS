@@ -131,6 +131,14 @@ In the instance tables, a **Folder** column and the "Group by folders" option sh
 **several criteria** at once: click a header to sort by it, Shift+click to add a further criterion (click again to reverse it, a
 third time to remove it), or use the "Sort by" bar to add, reverse and remove criteria. Empty values always come last.
 
+Two files with the same id in different folders cannot coexist: the first one found is used and the other is listed as an error until you rename or delete it.
+
+## Security notes
+
+The page has a Content-Security-Policy (no inline scripts, no `eval`). Document links accept only `http(s)`, `mailto` and relative
+URIs. Previewing a document from another server asks for confirmation first (it reveals your IP to that server), loads it in a
+sandboxed frame, and can remember the server in this browser.
+
 ## How instances follow the workflow
 
 An instance **stores neither a copy of the workflow nor the "current position"**: it stores only facts (activity completed,

@@ -173,3 +173,17 @@ test('instâncias em hierarquia de pastas de profundidade arbitrária', async ()
   assert.ok(!s.files[`instances/admissao/Arquivo/2026/${a.id}.toml`]);
   assert.equal((await r2.listAllInstances()).length, 3);
 });
+
+test('id duplicado em pastas diferentes: o primeiro prevalece e o outro aparece como erro', async () => {
+  const { s, r } = mk();
+  const src = s.files['instances/admissao/2026-12-01-joao-silva.toml'].text;
+  await s.write('instances/admissao/Arquivo/2026-12-01-joao-silva.toml', src);
+  const rows = await r.listInstances('admissao');
+  const same = rows.filter(x => x.id === '2026-12-01-joao-silva');
+  assert.equal(same.length, 2);
+  assert.ok(same.find(x => x.inst && x.folder.length === 0));
+  const dup = same.find(x => x.duplicate);
+  assert.deepEqual(dup.folder, ['Arquivo']);
+  assert.match(dup.error, /duplicado/);
+  assert.equal((await r.instanceIds('admissao')).filter(i => i === '2026-12-01-joao-silva').length, 1);
+});

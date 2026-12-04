@@ -78,21 +78,23 @@
   // Percorre instances/<wf>/ recursivamente: {items:[{id, folder}], folders:[[segmentos]…]} (folders inclui pastas vazias).
   // Os ids são únicos por workflow; se repetidos em pastas diferentes, vale a primeira encontrada.
   Repo.prototype.scanInstances = async function (wfId) {
-    var self = this, items = [], folders = [], seen = {};
+    var self = this, items = [], dups = [], folders = [], seen = Object.create(null);
     async function walk(folder) {
       var entries = await self.s.list(self.instancesDir(wfId) + (folder.length ? '/' + folder.join('/') : ''));
       var dirs = [];
       entries.forEach(function (e) {
         if (e.kind === 'dir') { if (e.name[0] !== '.') dirs.push(e.name); return; }
         var id = withoutExt(e.name, '.toml');
-        if (id && !seen[id]) { seen[id] = true; items.push({ id: id, folder: folder }); }
+        if (!id) return;
+        if (!seen[id]) { seen[id] = folder; items.push({ id: id, folder: folder }); }
+        else dups.push({ id: id, folder: folder, of: seen[id] });
       });
       for (var i = 0; i < dirs.length; i++) { var f = folder.concat(dirs[i]); folders.push(f); await walk(f); }
     }
     await walk([]);
-    var loc = this.locs[wfId] = {};
+    var loc = this.locs[wfId] = Object.create(null);
     items.forEach(function (it) { loc[it.id] = it.folder; });
-    return { items: items, folders: folders };
+    return { items: items, dups: dups, folders: folders };
   };
 
   Repo.prototype.instanceIds = async function (wfId) {
@@ -176,13 +178,18 @@
 
   // [{id, folder, inst?, error?}]
   Repo.prototype.listInstances = async function (wfId) {
-    var items = (await this.scanInstances(wfId)).items, out = [];
+    var scan = await this.scanInstances(wfId), items = scan.items, out = [];
     for (var i = 0; i < items.length; i++) {
       var row = { id: items[i].id, folder: items[i].folder };
       try { row.inst = io.parseInstance((await this._read(this.instancePath(wfId, row.id, row.folder))).text); }
       catch (e) { row.error = msg(e); }
       out.push(row);
     }
+    // Mesmo id noutra pasta: o ficheiro fica ignorado (o primeiro encontrado prevalece), mas é mostrado como erro
+    scan.dups.forEach(function (d) {
+      out.push({ id: d.id, folder: d.folder, duplicate: true,
+        error: t('Id duplicado: já existe em «{path}»; este ficheiro é ignorado (mude-lhe o nome ou apague-o).', { path: d.of.join('/') || '/' }) });
+    });
     return out;
   };
 
@@ -228,7 +235,7 @@
     var inst = model.newInstance({ workflow: wfId, title: title, existingIds: await this.instanceIds(wfId) });
     try { var l = await this.loadWorkflow(wfId); inst = eng().stamp(l.graph, l.wf, inst, inst.created); } catch (e) { /* sem workflow legível: sem marcas de início */ }
     await this._write(this.instancePath(wfId, inst.id, fol), io.serializeInstance(inst), true);
-    (this.locs[wfId] = this.locs[wfId] || {})[inst.id] = fol;
+    (this.locs[wfId] = this.locs[wfId] || Object.create(null))[inst.id] = fol;
     return inst;
   };
 

@@ -35,15 +35,16 @@
       WF.util.fill(box, h('span', { class: 'muted' }, t('Ordenar por:')),
         sort.map(function (c, i) {
           return h('span', { class: 'chip' },
-            h('button', { type: 'button', class: 'link', title: t('Inverter a direção'), onclick: function () { c.dir = c.dir === 'asc' ? 'desc' : 'asc'; draw(); repaint(); } },
+            h('button', { type: 'button', class: 'link', title: t('Inverter a direção'), onclick: function () { c.dir = c.dir === 'asc' ? 'desc' : 'asc'; repaint(); } },
               (i + 1) + '. ' + columns[c.key].label() + ' ' + arrow(c.dir)),
-            h('button', { type: 'button', class: 'link', title: t('Remover critério'), onclick: function () { sort.splice(i, 1); draw(); repaint(); } }, '×'));
+            h('button', { type: 'button', class: 'link', title: t('Remover critério'), onclick: function () { sort.splice(i, 1); repaint(); } }, '×'));
         }),
-        unused.length > 0 && h('select', { onchange: function (e) { if (e.target.value) { sort.push({ key: e.target.value, dir: 'asc' }); draw(); repaint(); } } },
+        unused.length > 0 && h('select', { onchange: function (e) { if (e.target.value) { sort.push({ key: e.target.value, dir: 'asc' }); repaint(); } } },
           h('option', { value: '' }, t('+ critério')),
           unused.map(function (k) { return h('option', { value: k }, columns[k].label()); })));
     }
     draw();
+    box.refresh = draw;   // a página chama-o em cada repaint (os cabeçalhos também mudam os critérios)
     return box;
   };
 

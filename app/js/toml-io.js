@@ -35,7 +35,13 @@
   function required(raw, key, what) {
     if (typeof raw[key] !== 'string' || !raw[key])
       throw new Error(what === 'workflow' ? t('workflow: campo obrigatório em falta: {key}', { key: key }) : t('instância: campo obrigatório em falta: {key}', { key: key }));
+    if (key === 'id' || key === 'workflow') checkName(raw[key], key);
     return raw[key];
+  }
+  // id de workflow/instância é usado em caminhos de ficheiro: sem separadores, '.', '..' nem controlo
+  function checkName(v, key) {
+    if (/[\/\\\u0000-\u001f]/.test(v) || v === '.' || v === '..' || v[0] === '.')
+      throw new Error(t('Valor inválido em «{key}»: não pode conter / \\ nem começar por ponto.', { key: key }));
   }
 
   function parseWorkflow(text) {

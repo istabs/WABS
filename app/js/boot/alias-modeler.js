@@ -1,0 +1,1 @@
+window.BpmnModeler = window.BpmnJS;
