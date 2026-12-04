@@ -30,7 +30,7 @@ The app is static and ships all its dependencies in the `vendor/` folder, so it 
 **Clone and run** (needs only Node ≥ 18, or Python):
 
 ```
-git clone <repository-url> workflows && cd workflows
+git clone https://github.com/istabs/WABS.git WABS && cd WABS
 node serve.js            # or: npm start   — serves at http://localhost:8000 and opens the browser
 # without Node:  python3 -m http.server 8000
 ```
