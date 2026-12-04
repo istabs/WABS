@@ -68,7 +68,8 @@
     var selected = null;
     var marked = [];   // [{id, cls}] marcadores aplicados no diagrama
 
-    var canvasEl = h('div', { class: 'designer-canvas' });
+    var fitBtn = h('button', { class: 'fit-btn', title: t('Ajustar o diagrama à janela'), onclick: function () { canvas.resized(); canvas.zoom('fit-viewport', 'auto'); } }, '⤢');
+    var canvasEl = h('div', { class: 'designer-canvas' }, fitBtn);
     var panelEl = h('div', { class: 'instance-panel-body' });
     var barState = h('span');
     var barBtns = h('span', { class: 'btns' });

@@ -60,6 +60,7 @@
     'Desenhar': { en: 'Design', fr: 'Dessiner', de: 'Entwerfen' },
     'Substituir o diagrama por um ficheiro .bpmn': { en: 'Replace the diagram with a .bpmn file', fr: 'Remplacer le diagramme par un fichier .bpmn', de: 'Das Diagramm durch eine .bpmn-Datei ersetzen' },
     'Importar .bpmn…': { en: 'Import .bpmn…', fr: 'Importer .bpmn…', de: '.bpmn importieren…' },
+    'Ajustar o diagrama à janela': { en: 'Fit diagram to window', fr: 'Ajuster le diagramme à la fenêtre', de: 'Diagramm an Fenster anpassen' },
     'Descarregar .bpmn': { en: 'Download .bpmn', fr: 'Télécharger .bpmn', de: '.bpmn herunterladen' },
     'O ficheiro .bpmn não existia; foi criado um diagrama mínimo. Grave para o criar.': { en: 'The .bpmn file did not exist; a minimal diagram was created. Save to create it.', fr: 'Le fichier .bpmn n\'existait pas ; un diagramme minimal a été créé. Enregistrez pour le créer.', de: 'Die .bpmn-Datei existierte nicht; es wurde ein minimales Diagramm erstellt. Speichern Sie, um sie anzulegen.' },
     'Alterações por gravar': { en: 'Unsaved changes', fr: 'Modifications non enregistrées', de: 'Ungespeicherte Änderungen' },
