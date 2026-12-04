@@ -229,3 +229,161 @@ npx esbuild node_modules/smol-toml/dist/index.js --bundle --minify --format=iife
 - **If you add AI features** (e.g. text generation or automated decisions) or build on this project
   within a larger system, re-assess your obligations under the AI Act, including Article 50 (disclosing AI
   interaction and AI-generated content) and Article 4 (AI literacy).
+
+## GDPR (Regulation (EU) 2016/679)
+
+This section describes how the software handles personal data. It is technical information, not legal advice.
+
+**Assessment.** The application is a client-side tool with no server component, no analytics, no telemetry, no
+advertising and no third-party scripts, fonts or trackers (all dependencies are vendored in `vendor/`). The
+maintainers receive no personal data from it and do not process any on your behalf, so they are neither
+controller nor processor for the data you enter. **You** (or your organisation) are the controller of any
+personal data you put in your workflows and instances, and you are responsible for the lawfulness of that
+processing (Art. 5 and 6), for informing data subjects (Art. 13–14) and for the other duties below.
+
+**Where personal data may appear.** Instance titles and ids (e.g. a person's name, as in the example
+`2026-12-01-joao-silva`), notes, links to documents, justifications for forcing/skipping an activity, the
+history (`[[log]]`) and folder names. The example data in `exemplo/` is fictitious.
+
+**Where it is stored.**
+
+| Data | Location | Purpose / retention |
+|---|---|---|
+| Workflows and instances (`.toml`, `.bpmn`) | The data folder you choose, on your device or sync service (OneDrive, Dropbox, git…) | Kept until you delete the files |
+| Reference to the chosen folder (IndexedDB `wf-app`) | This browser only | Lets the app reopen the folder; removed by clearing site data |
+| Language preference (`wf.lang`) and trusted preview servers (`localStorage`) | This browser only | Strictly functional, no identifier; removed by clearing site data |
+| Offline cache of the app's own files (`sw.js`) | This browser only | Contains application code only, never your data |
+| Demo mode (`?demo`) | Browser private storage or memory | Fictitious sample data; `?demo=reset` restores it |
+
+The app sets **no cookies** and uses no tracking or advertising identifiers. The storage above is strictly necessary
+to provide the functionality you request, so no consent banner is required under the ePrivacy rules.
+
+**Data flows to third parties.**
+
+- The app itself makes **no network requests with your data**. Opening a document link or loading the app from a
+  web server are the only network activity.
+- **Document preview** is optional and off by default for each server. Before loading a document from another
+  server the app asks for confirmation, because the server learns your IP address and that you opened the link.
+  Previews are loaded in a sandboxed frame, with no referrer and without credentials. Some links are converted
+  to embeds of Google (Docs/Drive) or YouTube (`youtube-nocookie.com`); those providers then process your data
+  under their own policies. Choosing "remember this server" stores only the server's origin in this browser.
+- **Hosting.** If you use the published GitHub Pages site, GitHub as the host processes technical data such as your
+  IP address in its server logs (see GitHub's privacy statement). Your workflow and instance data is never sent
+  there. To avoid this, run the app locally (`node serve.js`) or from `index.html`.
+- **Sync services.** If the data folder is inside OneDrive, Dropbox, git, etc., that service processes the files as
+  your processor or independent controller; you need an appropriate agreement and transfer basis (Chapter V).
+
+**Data-subject rights (Art. 15–21).** Since the data are plain text files in a folder you control, access,
+portability, rectification and erasure are done by reading, copying, editing or deleting the files (or from the
+app: edit, **Clear orphans**, **Move…**). Remember that:
+
+- erasing an instance file does not erase copies in backups, sync history or **git history**; if you use git,
+  rewrite history or avoid committing personal data;
+- the instance history (`[[log]]`) is an append-only record by design; edit or remove entries by hand in the
+  `.toml` when erasure or rectification requires it;
+- document links point to files that live elsewhere; erase those separately.
+
+**Recommendations for controllers.**
+
+- **Minimise** (Art. 5(1)(c), 25): prefer pseudonymous ids and titles (a case number instead of a name), and do not
+  record special-category data (Art. 9) or criminal-offence data (Art. 10) in titles, notes or justifications.
+- **Retention** (Art. 5(1)(e)): define how long instances are kept and delete the files afterwards.
+- **Security** (Art. 32): the files are **not encrypted** by the app. Use full-disk encryption, access controls on
+  the folder and the sync service, and trusted devices. There is no authentication or access control inside the
+  app and it does not support several simultaneous users.
+- **Accountability** (Art. 30, 35): record this processing in your register of processing activities and carry out a
+  data-protection impact assessment where required, e.g. for large-scale or systematic processing of staff data.
+- **Automated decisions** (Art. 22): the app takes no decisions on its own; gateway choices, forcing and skipping are
+  made by people and logged (see the EU AI Act section).
+- **Breaches** (Art. 33–34): since the data live on your own systems, detection and notification of a breach are your
+  responsibility.
+
+**Privacy by design.** Local-first storage, no server, no telemetry, a strict Content-Security-Policy, safe-URI
+filtering and explicit confirmation before contacting third-party servers (see *Security notes*).
+
+## NIS2 (Directive (EU) 2022/2555)
+
+This section is technical information, not legal advice.
+
+**Applicability.** NIS2 applies to *entities* (essential or important entities in the sectors of Annexes I and II,
+subject to size thresholds and national transposition), not to software as such. This project is a free, client-side
+tool: it is not an operator of any service, it has no servers, accounts or infrastructure, and the maintainers
+are not an entity in scope because of it. If **your organisation** is in scope and uses the app, the app is one
+component of *your* risk-management and supply-chain measures (Art. 21), and the obligations below are yours.
+
+**How the project supports your Art. 21(2) measures.**
+
+| Art. 21(2) measure | Relevant facts about the app |
+|---|---|
+| (a) Risk analysis and information-system security | Attack surface is small: static files, no server-side code, no database, no network API. Data stays in a local folder. |
+| (d) Supply-chain security | Only two runtime dependencies, **vendored at pinned versions** (bpmn-js 18.33.1, smol-toml 1.9.1); no package manager at runtime, no CDN, no third-party scripts. The regeneration steps are in *Development*. Source is public for review. |
+| (e) Secure development and vulnerability handling | Content-Security-Policy (no inline scripts, no `eval`), safe-URI filtering, id validation, sandboxed previews with confirmation, hardened `serve.js` (loopback only, host/method/path allow-list, security headers). Tests run in CI before every publish (`.github/workflows/pages.yml`). |
+| (f) Effectiveness assessment | Automated tests (`npm test`); security reviews and DAST-style checks were carried out on the code base (see the git history). |
+| (g) Basic cyber hygiene | Keep the browser up to date; install the app only from a source you trust. |
+| (h) Cryptography and encryption | The app does not encrypt data at rest. Use full-disk or folder encryption; use HTTPS (or `localhost`) to load the app. |
+| (i) Access control and asset management | None inside the app (single user, no authentication). Control access through the operating system and the sync service. |
+| (c) Business continuity and backup | The data are plain text files: back them up and version them like any other files. The app works offline after the first visit. |
+
+**What remains your responsibility** (not covered by the software):
+
+- **Governance and training** (Art. 20, 21(2)(g)): management approval of the measures and cybersecurity training.
+- **Incident handling and reporting** (Art. 21(2)(b), Art. 23): the app has no logging or monitoring and does not detect
+  incidents. The instance history (`[[log]]`) records workflow events, not security events, and is not tamper-proof.
+  Early warning (24 h), notification (72 h) and final report (one month) are obligations of the entity.
+- **Hosting and endpoints**: patching of the browser and operating system, protection of the machines and sync
+  services that hold the data folder, and secure configuration of any server you use to publish the app.
+- **Supplier assessment**: if you use the published GitHub Pages site, GitHub is a supplier in your supply chain.
+  Running the app locally removes that dependency.
+- **Multi-factor authentication, secure communications and network security** (Art. 21(2)(i)–(j)) for the
+  systems around the app.
+
+**Vulnerability disclosure** (Art. 12 and Art. 21(2)(e); see also the Cyber Resilience Act, Regulation (EU) 2024/2847,
+for products with digital elements). Please report suspected vulnerabilities privately to the maintainer through the
+repository's *Security → Report a vulnerability* (GitHub private advisories), not in public issues. Dependency
+updates are manual: when a vulnerability is published for bpmn-js or smol-toml, bump the pinned version, regenerate
+the vendored files as described in *Development*, and run the tests.
+
+## Cyber Resilience Act (Regulation (EU) 2024/2847)
+
+This section is technical information, not legal advice.
+
+**Applicability.** The CRA covers *products with digital elements* made available on the EU market **in the course of a
+commercial activity** (Art. 2, 3). Free and open-source software that is developed or supplied **outside a commercial
+activity** is not in scope (Recitals 15 and 18). This project is a non-commercial, publicly available source code
+project: it is offered free of charge, with no paid support, no monetisation (no ads, no data collection) and no
+sale of related services. On that basis, **the maintainer is not a manufacturer under the CRA and no CE marking applies**.
+The maintainer would only be an *open-source software steward* (Art. 24) if the project were supported on a
+sustained basis for commercial use; light-touch duties would then apply (a cybersecurity policy, cooperation with
+market surveillance authorities and handling of vulnerabilities).
+
+**This changes if** you, or your organisation, distribute the app or a derivative **commercially** (sell it, bundle it
+in a paid product or service, charge for support, or monetise it). You then become the manufacturer of that product
+and must meet the CRA yourself:
+
+- **Essential requirements** (Annex I): secure by design and by default, no known exploitable vulnerabilities on release,
+  security updates, protection of data, minimal attack surface, and a software bill of materials (SBOM).
+- **Due diligence on components** (Art. 13(5)): the vendored dependencies (bpmn-js 18.33.1, smol-toml 1.9.1) are
+  integrated components that you must keep free of known vulnerabilities.
+- **Technical documentation, risk assessment, conformity assessment, EU declaration of conformity and CE marking**
+  (Art. 13, 28–32), and a support period of normally at least five years (Art. 13(8)).
+- **Reporting** actively exploited vulnerabilities and severe incidents to the CSIRT and ENISA (Art. 14), which applies from
+  **11 September 2026** (early warning within 24 h, notification within 72 h, final report afterwards). Most other
+  obligations apply from **11 December 2027**.
+
+**How the project already lines up with the CRA's essential requirements** (useful to downstream manufacturers):
+
+| Annex I topic | State of the project |
+|---|---|
+| Attack surface and secure defaults | Static files; no server, accounts, network API or default credentials. `serve.js` listens on loopback only with a host/method/path allow-list and security headers. |
+| Protection against common attacks | Content-Security-Policy (no inline scripts, no `eval`), safe-URI filtering, id validation, sandboxed previews behind a confirmation. |
+| Data minimisation and confidentiality | Local-first; no telemetry; no data leaves the device (see *GDPR*). Data at rest is **not encrypted** by the app. |
+| Integrity | Pinned vendored dependencies; tests run in CI before publishing; file-change detection prevents silent overwrite. |
+| Vulnerability handling | Private reporting channel and manual dependency-update process (see *NIS2*). |
+| Security updates | Delivered by `git pull`, or automatically by the service worker when the installed app is reopened online. |
+| Transparency | Open source, with the source code, dependency versions and build steps documented in this README. |
+
+**Known gaps** for anyone who needs to comply as a manufacturer: no formal SBOM file (the two runtime components and their
+versions are listed above and in *Development*), no declared support period, no published security policy file
+(`SECURITY.md`), no automated dependency or vulnerability scanning, no signed releases, and no explicit open-source licence
+file in the repository. A licence should be chosen and added, because it defines the terms on which others may
+use, modify and redistribute the code, and it supports the non-commercial classification above.
