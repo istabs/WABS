@@ -88,7 +88,8 @@
     var id = wf.id;
 
     /* ---------- estrutura da página ---------- */
-    var canvasEl = h('div', { class: 'designer-canvas' });
+    var fitBtn = h('button', { class: 'fit-btn', title: t('Ajustar o diagrama à janela'), onclick: function () { canvas.resized(); canvas.zoom('fit-viewport', 'auto'); } }, '⤢');
+    var canvasEl = h('div', { class: 'designer-canvas' }, fitBtn);
     var panelEl = h('div', { class: 'designer-panel-body' });
     var warnEl = h('div', { class: 'designer-warnings' });
     var saveBtn = h('button', { class: 'primary', disabled: true, onclick: function () { save(); } }, t('Gravar'));
