@@ -44,3 +44,11 @@ test('safeUri: só http(s), mailto e relativos; resiste a tabs/controlo no esque
     'data:text/html,x', 'vbscript:x', 'file:///etc/passwd', 'blob:x', '', '   ', null]) assert.equal(safeUri(bad), null, String(bad));
   assert.deepEqual(parseFolder('.git/.hidden/ok'), ['git', 'hidden', 'ok']);
 });
+
+test('router: %-sequência malformada dá notfound em vez de lançar', () => {
+  global.WF = { ui: {} }; global.document = undefined;
+  require('../app/js/ui/router.js');
+  assert.equal(global.WF.ui.router.parse('#/w/%E0%A4%A').name, 'notfound');
+  assert.equal(global.WF.ui.router.parse('#/w/x/i/y').name, 'instance');
+  delete global.WF;
+});
