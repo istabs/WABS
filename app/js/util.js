@@ -91,6 +91,8 @@
   }
   function folderLabel(f) { return (f || []).join(' / '); }
 
+  var COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
   // Comparação de valores de ordenação: vazios no fim; números; listas (ex.: pasta) segmento a segmento; texto "natural".
   function compareValues(a, b) {
     var ea = a == null || a === '' || (Array.isArray(a) && !a.length), eb = b == null || b === '' || (Array.isArray(b) && !b.length);
@@ -101,7 +103,7 @@
       return a.length - b.length;
     }
     if (typeof a === 'number' && typeof b === 'number') return a - b;
-    return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+    return COLLATOR.compare(String(a), String(b));
   }
 
   // Ordena (cópia) por vários critérios: criteria = [{key, dir:'asc'|'desc'}]; columns[key].value(row) dá o valor.

@@ -134,7 +134,7 @@
       var res = await fetch(uri, { referrerPolicy: 'no-referrer', credentials: 'omit' });
       if (!res.ok) throw new Error(res.status);
       var text = await res.text();
-      if (text.length > 500000) text = text.slice(0, 500000) + '\n…';
+      if (text.length > 200000) text = text.slice(0, 200000) + '\n…';   // limita também o custo do renderizador de Markdown
       if (k === 'markdown') return markdown(text);
       if (k === 'csv') return table(text, uri);
       if (k === 'json') { try { text = JSON.stringify(JSON.parse(text), null, 2); } catch (e) { /* mostra tal como está */ } }
