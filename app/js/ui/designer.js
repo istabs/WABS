@@ -96,6 +96,8 @@
     var stateEl = h('span', { class: 'muted' });
     var importInput = h('input', { type: 'file', accept: '.bpmn,.xml,application/xml,text/xml', hidden: true, onchange: onImport });
 
+    var panelAside = h('aside', { class: 'designer-panel' + (ro ? ' readonly' : '') }, panelEl, warnEl);
+    var canvas;
     fill(el, h('div', { class: 'designer' },
       h('div', { class: 'designer-bar' },
         h('p', { class: 'crumbs' }, h('a', { href: '#/' }, t('Workflows')), ' › ',
@@ -107,14 +109,14 @@
         !ro && saveBtn),
       loaded.missingDiagram && h('div', { class: 'banner warn' }, t('O ficheiro .bpmn não existia; foi criado um diagrama mínimo. Grave para o criar.')),
       h('div', { class: 'designer-main' }, canvasEl,
-        h('aside', { class: 'designer-panel' + (ro ? ' readonly' : '') }, panelEl, warnEl))));
+        ui.splitter(panelAside, function () { if (canvas) canvas.resized(); }), panelAside)));
 
     /* ---------- bpmn-js ---------- */
     var Ctor = ro ? window.BpmnViewer : window.BpmnModeler;
     var modeler = new Ctor({ container: canvasEl });
     WF.ctx.modeler = modeler; // depuração e testes
     var importResult = await modeler.importXML(loaded.xml);
-    var canvas = modeler.get('canvas'), registry = modeler.get('elementRegistry'), eventBus = modeler.get('eventBus');
+    canvas = modeler.get('canvas'); var registry = modeler.get('elementRegistry'), eventBus = modeler.get('eventBus');
     var modeling = ro ? null : modeler.get('modeling');
     var selection = ro ? null : modeler.get('selection');
 
