@@ -74,7 +74,7 @@ Updating on another machine: `git pull` (or, in the installed app, just reopen i
 <data folder>/
   workflows/<id>.toml        condition and deliverables of each activity, name, notes
   workflows/<id>.bpmn        the diagram (plain BPMN 2.0; opens in Camunda Modeler, bpmn.io…)
-  instances/<id>/<instance>.toml   what happened in each instance
+  instances/<id>/<folders…>/<instance>.toml   what happened in each instance (folders optional, any depth)
 ```
 
 You can edit the `.toml` files by hand (the app detects the change when the window regains focus) and the `.bpmn` with
@@ -119,6 +119,17 @@ at = 2026-12-02T10:00:00Z
 event = "complete"
 element = "Activity_Docs"
 ```
+
+## Organising instances in folders
+
+Instances can be arranged in a hierarchy of **any structure and depth**, such as `2026/Subject`, `Subject/2026` or
+`Client/2026/Subject`. The hierarchy is simply the sub-folders under `instances/<workflow>/`: choose the folder when creating
+an instance (levels separated by `/`; existing folders are suggested), move it later with **Move…** on the instance page, or move
+the `.toml` file by hand. Instance ids stay unique within a workflow, regardless of folder.
+
+In the instance tables, a **Folder** column and the "Group by folders" option show the hierarchy, and the list can be sorted by
+**several criteria** at once: click a header to sort by it, Shift+click to add a further criterion (click again to reverse it, a
+third time to remove it), or use the "Sort by" bar to add, reverse and remove criteria. Empty values always come last.
 
 ## How instances follow the workflow
 

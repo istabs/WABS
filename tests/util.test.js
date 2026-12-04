@@ -19,3 +19,20 @@ test('nowIso sem milissegundos', () => {
   assert.equal(u.nowIso(new Date('2026-12-01T16:00:00.123Z')), '2026-12-01T16:00:00Z');
   assert.match(u.nowIso(), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 });
+
+test('parseFolder: profundidade arbitrária e nomes saneados', () => {
+  const { parseFolder, folderLabel } = require('../app/js/util.js');
+  assert.deepEqual(parseFolder('2026/Cliente A/ Assunto '), ['2026', 'Cliente A', 'Assunto']);
+  assert.deepEqual(parseFolder('/a//../b/./c:d/'), ['a', 'b', 'cd']);
+  assert.deepEqual(parseFolder(''), []);
+  assert.equal(folderLabel(['a', 'b']), 'a / b');
+});
+
+test('multiSort: vários critérios, vazios no fim, estável', () => {
+  const { multiSort } = require('../app/js/util.js');
+  const cols = { f: { value: r => r.f }, n: { value: r => r.n } };
+  const rows = [{ f: ['2026', 'b'], n: 1 }, { f: ['2025'], n: 2 }, { f: ['2026', 'a'], n: 3 }, { f: [], n: 4 }, { f: ['2026', 'a'], n: 5 }];
+  assert.deepEqual(multiSort(rows, [{ key: 'f', dir: 'asc' }, { key: 'n', dir: 'desc' }], cols).map(r => r.n), [2, 5, 3, 1, 4]);
+  assert.deepEqual(multiSort(rows, [{ key: 'f', dir: 'desc' }], cols).map(r => r.n), [1, 3, 5, 2, 4]);
+  assert.deepEqual(multiSort([{ n: 10 }, { n: 9 }], [{ key: 'n', dir: 'asc' }], cols).map(r => r.n), [9, 10]);
+});
