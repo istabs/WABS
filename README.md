@@ -385,17 +385,18 @@ and must meet the CRA yourself:
 
 **Known gaps** for anyone who needs to comply as a manufacturer: no formal SBOM file (the two runtime components and their
 versions are listed above and in *Development*), no declared support period, no published security policy file
-(`SECURITY.md`), no automated dependency or vulnerability scanning, no signed releases, and no explicit open-source licence
-file in the repository. A licence should be chosen and added, because it defines the terms on which others may
-use, modify and redistribute the code, and it supports the non-commercial classification above.
+(`SECURITY.md`), no automated dependency or vulnerability scanning, no signed releases. The project is licensed under the
+EUPL-1.2 (see *Licences and third-party components*), which defines the terms on which others may use, modify and
+redistribute the code.
 
 ## Licences and third-party components
 
-**This project.** The repository does not yet include a licence file for the project's own code, documentation and sample
-data (`exemplo/`). Until one is added, the default copyright rules apply and others have no explicit permission to reuse,
-modify or redistribute it. The maintainer should choose a licence (for example MIT, Apache-2.0 or EUPL-1.2) and add a
-`LICENSE` file. If you wish to publish the documentation or sample data under Creative Commons, state that separately
-(for example CC BY 4.0); Creative Commons licences are not recommended for software code.
+**This project.** The project's own code, documentation and sample data (`exemplo/`) are licensed under the
+[European Union Public Licence v. 1.2 (EUPL-1.2)](LICENSE). In short: you may use, modify and redistribute the work,
+including commercially, but if you distribute a modified version (or provide it as an online service) you must make
+its source code available under the EUPL or a compatible licence (listed in the Appendix of the licence, which includes the
+GPL, LGPL, MPL and others). The licence applies to this project only: the third-party components below keep their own
+licences.
 
 **Third-party components** (vendored in `vendor/`, unmodified, pinned versions):
 
@@ -405,8 +406,7 @@ modify or redistribute it. The maintainer should choose a licence (for example M
 | bpmn-font (`bpmn-embedded.css`) | 0.13.0 (npm `bpmn-font`) | SIL Open Font License 1.1 (© Camunda Services GmbH) | Keep the notice and licence text; the font may not be sold on its own. |
 | [smol-toml](https://github.com/squirrelchat/smol-toml) | 1.9.1 | BSD-3-Clause (© Squirrel Chat) | Redistributions must reproduce the copyright notice and disclaimer. |
 
-All three are permissive licences, compatible with any licence chosen for this project, including commercial and
-EUPL/GPL-style distribution of the combined work. Their licence texts travel with the code: `vendor/bpmn-js/LICENSE`,
+All three are permissive licences, compatible with the EUPL-1.2 and with commercial distribution of the combined work. Their licence texts travel with the code: `vendor/bpmn-js/LICENSE`,
 `vendor/bpmn-js/LICENSE-bpmn-font` and `vendor/smol-toml/LICENSE`, and the minified `smol-toml.js` carries a header with its
 copyright notice (BSD-3-Clause requires the notice to be reproduced). Keep these files when redistributing, and update them
 when you bump a version. The app icons in `assets/` and the
