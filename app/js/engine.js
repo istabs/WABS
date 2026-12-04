@@ -487,11 +487,12 @@
           clearBoundaries(graph, ctx.inst, id);
           prune(ctx.inst, id);
         }
-        if (kind === 'xor') delete ctx.inst.gateways[id];
+        if (kind === 'xor') { delete ctx.inst.gateways[id]; if (ctx.inst.gatewayDates) delete ctx.inst.gatewayDates[id]; }
       });
       return finish(ctx, 'rework', g.id, args.flow);
     }
     ctx.inst.gateways[g.id] = args.flow;
+    if (ctx.inst.gatewayDates) delete ctx.inst.gatewayDates[g.id];
     return finish(ctx, 'decide', g.id, args.flow);
   }
 
@@ -505,7 +506,33 @@
     if (!old) throw new Error(t('Este gateway não tem decisão gravada.'));
     var ctx = begin(instance, args);
     delete ctx.inst.gateways[args.gateway];
+    if (ctx.inst.gatewayDates) delete ctx.inst.gatewayDates[args.gateway];
     return finish(ctx, 'undecide', args.gateway, old);
+  }
+
+  // Data da decisão de um gateway: a editada, senão a do último evento 'decide' ('' se desconhecida)
+  function decisionAt(instance, gid) {
+    var ed = (instance.gatewayDates || {})[gid];
+    if (ed) return ed;
+    var at = '';
+    (instance.log || []).forEach(function (e) { if (e.event === 'decide' && e.element === gid) at = e.at; });
+    return at;
+  }
+
+  // Edita a data/hora da decisão de um gateway já decidido. args: {gateway, at: ISO UTC}
+  function setDecisionDate(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var g = graph.nodes[args.gateway];
+    if (!g || g.kind !== 'xor') throw new Error(t('Gateway exclusivo inexistente: {id}', { id: args.gateway }));
+    if (!(instance.gateways || {})[args.gateway]) throw new Error(t('Este gateway não tem decisão gravada.'));
+    var at = String(args.at || '');
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error(t('Data/hora inválida.'));
+    var old = decisionAt(instance, args.gateway);
+    if (at === old) return instance;
+    var ctx = begin(instance, args);
+    ctx.inst.gatewayDates = ctx.inst.gatewayDates || {};
+    ctx.inst.gatewayDates[args.gateway] = at;
+    return finish(ctx, 'redate', args.gateway, (old || '—') + ' → ' + at);
   }
 
   function cancel(graph, workflow, instance, args) {
@@ -529,7 +556,7 @@
     var ctx = begin(instance, args);
     list.forEach(function (o) {
       if (o.kind === 'activity') delete ctx.inst.activities[o.id];
-      if (o.kind === 'gateway') delete ctx.inst.gateways[o.id];
+      if (o.kind === 'gateway') { delete ctx.inst.gateways[o.id]; if (ctx.inst.gatewayDates) delete ctx.inst.gatewayDates[o.id]; }
       if (o.kind === 'boundary') delete ctx.inst.boundaries[o.id];
       if (o.kind === 'check') { delete ctx.inst.activities[o.activity].checks[o.id]; prune(ctx.inst, o.activity); }
     });
@@ -616,7 +643,7 @@
   var rawActions = {
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
     complete: complete, fireBoundary: fireBoundary, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
-    reopenDecision: reopenDecision, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes
+    reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes
   };
   var actions = {};
   Object.keys(rawActions).forEach(function (name) {
@@ -629,6 +656,7 @@
   return {
     stamp: stamp,
     startOf: startOf,
+    decisionAt: decisionAt,
     segments: segments,
     timeline: timeline,
     ruleOk: ruleOk,

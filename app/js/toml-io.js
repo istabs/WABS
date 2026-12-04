@@ -108,6 +108,11 @@
       inst.boundaries = {};
       Object.keys(bds).forEach(function (b) { inst.boundaries[b] = dateStr(bds[b]); });
     }
+    var gds = obj(raw.gateway_dates);
+    if (Object.keys(gds).length) {
+      inst.gatewayDates = {};
+      Object.keys(gds).forEach(function (g) { inst.gatewayDates[g] = dateStr(gds[g]); });
+    }
     var gws = obj(raw.gateways);
     Object.keys(gws).forEach(function (g) { inst.gateways[g] = str(gws[g]); });
     var acts = obj(raw.activities);
@@ -207,6 +212,11 @@
     var gk = Object.keys(inst.gateways || {});
     if (gk.length) {
       blocks.push(['[gateways]'].concat(gk.map(function (g) { return kv(key(g), q(inst.gateways[g])); })).join('\n'));
+    }
+
+    var gdk = Object.keys(inst.gatewayDates || {}).filter(function (g) { return inst.gatewayDates[g]; });
+    if (gdk.length) {
+      blocks.push(['[gateway_dates]'].concat(gdk.map(function (g) { return kv(key(g), dt(inst.gatewayDates[g])); })).join('\n'));
     }
 
     var bk = Object.keys(inst.boundaries || {});

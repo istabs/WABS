@@ -90,6 +90,8 @@
     'Concluída em {date}': { en: 'Completed on {date}', fr: 'Terminée le {date}', de: 'Abgeschlossen am {date}' },
     'Sem entregáveis.': { en: 'No deliverables.', fr: 'Aucun deliverable.', de: 'Keine Deliverables.' },
     'A decidir': { en: 'To decide', fr: 'À décider', de: 'Zu entscheiden' },
+    'em {date}': { en: 'on {date}', fr: 'le {date}', de: 'am {date}' },
+    'Data da decisão de «{name}»': { en: 'Decision date of “{name}”', fr: 'Date de la décision de « {name} »', de: 'Datum der Entscheidung von „{name}“' },
     'Alterar decisão': { en: 'Change decision', fr: 'Modifier la décision', de: 'Entscheidung ändern' },
     'Atividades': { en: 'Activities', fr: 'Activités', de: 'Aktivitäten' },
     'A condição atual já não está cumprida': { en: 'The current condition is no longer met', fr: 'La condition actuelle n\'est plus remplie', de: 'Die aktuelle Bedingung ist nicht mehr erfüllt' },
