@@ -21,8 +21,11 @@
 
   // Pede um texto; devolve a string ou null se cancelado
   ui.prompt = function (o) {
+    var listId = o.suggestions && o.suggestions.length ? 'dl-' + Math.random().toString(36).slice(2) : '';
     var input = h('input', { type: 'text', value: o.value || '', placeholder: o.placeholder || '' });
-    var body = h('label', null, o.label || '', input);
+    if (listId) input.setAttribute('list', listId);
+    var body = h('label', null, o.label || '', input,
+      listId && h('datalist', { id: listId }, o.suggestions.map(function (s) { return h('option', { value: s }); })));
     return new Promise(function (resolve) {
       var dlg = h('dialog', { class: 'dlg' });
       function done(v) { dlg.close(); resolve(v); }
