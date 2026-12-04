@@ -6,7 +6,8 @@ code { background: var(--bg2); padding: 1px 4px; border-radius: 3px; }
 h1 { font-size: 20px; margin: 0; } h2 { font-size: 16px; margin: 0 0 8px; }
 
 #hdr { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--bg2); flex-wrap: wrap; }
-#hdr .brand { font-weight: 700; color: var(--fg); }
+#hdr .brand { font-weight: 700; color: var(--fg); display: inline-flex; align-items: center; gap: 8px; }
+#hdr .brand-icon { width: 22px; height: 22px; border-radius: 5px; }
 #hdr .spacer { flex: 1; }
 .folder { color: var(--muted); }
 .mode { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
