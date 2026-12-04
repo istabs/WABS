@@ -193,3 +193,20 @@ npx esbuild node_modules/smol-toml/dist/index.js --bundle --minify --format=iife
 **bpmn-js**: copy from `https://unpkg.com/bpmn-js@18.33.1/dist/` the files
 `bpmn-modeler.production.min.js`, `bpmn-navigated-viewer.production.min.js`, `assets/diagram-js.css`,
 `assets/bpmn-js.css` and `assets/bpmn-font/css/bpmn-embedded.css` into `vendor/bpmn-js/`.
+
+## EU AI Act (Regulation (EU) 2024/1689)
+
+- **No AI system.** The application does not contain, call or embed any AI model or service. It is
+  deterministic software (BPMN editing, a rule/formula engine and TOML files) that runs entirely in your
+  browser and sends no data anywhere. It does not generate, manipulate or classify content, and it does not
+  interact with people through an AI system, so the transparency obligations of Article 50 do not apply, and
+  no AI-system risk classification (prohibited, high-risk) is triggered by its features.
+- **Decisions stay human.** Gateway decisions, forcing and skipping activities are always made by the user
+  and recorded in the instance history. If you use the app for decisions about people (e.g. staff
+  onboarding), you remain responsible for complying with the applicable law, including the GDPR.
+- **AI-assisted development.** Parts of the source code, tests and documentation (including this README's
+  English translation) were written with the help of an AI assistant (Claude, by Anthropic) and reviewed by the
+  maintainer. This disclosure is voluntary; it is not required by the AI Act for software of this kind.
+- **If you add AI features** (e.g. text generation or automated decisions) or build on this project
+  within a larger system, re-assess your obligations under the AI Act, including Article 50 (disclosing AI
+  interaction and AI-generated content) and Article 4 (AI literacy).
