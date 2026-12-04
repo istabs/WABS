@@ -184,3 +184,6 @@ dialog.dlg.preview[open] { display: flex; flex-direction: column; gap: 8px; }
 .md { max-width: 75ch; line-height: 1.5; } .md blockquote { border-left: 3px solid var(--line); margin-left: 0; padding-left: 12px; }
 .csv { overflow: auto; } .csv table { border-collapse: collapse; font-size: 13px; } .csv th, .csv td { border: 1px solid var(--line); padding: 3px 8px; text-align: left; }
 .pv-msg { padding: 16px; }
+#src-link { text-align: center; font-size: 11px; color: var(--muted); padding: 16px 8px 12px; }
+#src-link a { color: inherit; text-decoration: none; } #src-link a:hover { text-decoration: underline; color: var(--accent); }
+body:has(.designer) #src-link { display: none; }
