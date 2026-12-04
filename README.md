@@ -133,6 +133,17 @@ third time to remove it), or use the "Sort by" bar to add, reverse and remove cr
 
 Two files with the same id in different folders cannot coexist: the first one found is used and the other is listed as an error until you rename or delete it.
 
+## Versioning
+
+The app follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`):
+
+- **MAJOR**: a change that breaks existing data folders (e.g. a new `schema` that older files cannot be read with) or removes a feature;
+- **MINOR**: new backwards-compatible features;
+- **PATCH**: bug fixes, security fixes and documentation.
+
+The version is shown in the header, next to the icon. It lives in `app/js/version.js` and must equal `version` in `package.json`
+(a test enforces this). To release: bump both, run `npm test`, commit, and tag it (`git tag vX.Y.Z && git push --tags`).
+
 ## Security notes
 
 The page has a Content-Security-Policy (no inline scripts, no `eval`). Document links accept only `http(s)`, `mailto` and relative
