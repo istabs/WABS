@@ -3,7 +3,9 @@
   var ui = (WF.ui = WF.ui || {});
 
   function parse(hash) {
-    var parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+    var parts;
+    try { parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent); }
+    catch (e) { return { name: 'notfound', params: {} }; }   // %-sequência malformada
     if (!parts.length) return { name: 'home', params: {} };
     if (parts[0] === 'instances' && !parts[1]) return { name: 'instances', params: {} };
     if (parts[0] === 'w' && parts[1]) {

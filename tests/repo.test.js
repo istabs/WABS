@@ -149,3 +149,41 @@ test('cloneWorkflow copia diagrama e entregáveis, sem instâncias', async () =>
   assert.deepEqual(await r.instanceIds(w.id), []);
   assert.equal((await r.instanceIds('admissao')).length, 2);
 });
+
+test('instâncias em hierarquia de pastas de profundidade arbitrária', async () => {
+  const { s, r } = mk();
+  const a = await r.createInstance('admissao', 'Caso A', '2026/Cliente X/Assunto 1');
+  const b = await r.createInstance('admissao', 'Caso B', ['2025']);
+  assert.ok(s.files[`instances/admissao/2026/Cliente X/Assunto 1/${a.id}.toml`]);
+  const r2 = new Repo(s, { graphFn: null });   // repositório novo: descobre as pastas pela leitura
+  const rows = await r2.listInstances('admissao');
+  assert.deepEqual(rows.find(x => x.id === a.id).folder, ['2026', 'Cliente X', 'Assunto 1']);
+  assert.deepEqual(rows.find(x => x.id === b.id).folder, ['2025']);
+  assert.deepEqual(rows.find(x => x.id === '2026-12-01-joao-silva').folder, []);
+  assert.equal((await r2.loadInstance('admissao', a.id)).title, 'Caso A');
+  assert.deepEqual((await r2.instanceFolders('admissao')).map(f => f.join('/')), ['2025', '2026', '2026/Cliente X', '2026/Cliente X/Assunto 1']);
+  // mover e apagar
+  await r2.moveInstance('admissao', a.id, 'Arquivo/2026');
+  assert.ok(!s.files[`instances/admissao/2026/Cliente X/Assunto 1/${a.id}.toml`]);
+  assert.deepEqual(await r2.instanceFolder('admissao', a.id), ['Arquivo', '2026']);
+  const inst = await r2.loadInstance('admissao', a.id); inst.notes = 'x';
+  await r2.saveInstance(inst);
+  assert.ok(s.files[`instances/admissao/Arquivo/2026/${a.id}.toml`].text.includes('notes'));
+  await r2.deleteInstance('admissao', a.id);
+  assert.ok(!s.files[`instances/admissao/Arquivo/2026/${a.id}.toml`]);
+  assert.equal((await r2.listAllInstances()).length, 3);
+});
+
+test('id duplicado em pastas diferentes: o primeiro prevalece e o outro aparece como erro', async () => {
+  const { s, r } = mk();
+  const src = s.files['instances/admissao/2026-12-01-joao-silva.toml'].text;
+  await s.write('instances/admissao/Arquivo/2026-12-01-joao-silva.toml', src);
+  const rows = await r.listInstances('admissao');
+  const same = rows.filter(x => x.id === '2026-12-01-joao-silva');
+  assert.equal(same.length, 2);
+  assert.ok(same.find(x => x.inst && x.folder.length === 0));
+  const dup = same.find(x => x.duplicate);
+  assert.deepEqual(dup.folder, ['Arquivo']);
+  assert.match(dup.error, /duplicado/);
+  assert.equal((await r.instanceIds('admissao')).filter(i => i === '2026-12-01-joao-silva').length, 1);
+});

@@ -70,5 +70,58 @@
     return el;
   }
 
-  return { slug: slug, randomId: randomId, nowIso: nowIso, h: h, fill: fill };
+  // Hierarquia de pastas das instâncias: "2026/Cliente A/Assunto" -> ['2026','Cliente A','Assunto'].
+  // Profundidade arbitrária; remove carateres inválidos em nomes de pasta, '.', '..' e segmentos vazios.
+  function parseFolder(v) {
+    var parts = Array.isArray(v) ? v : String(v == null ? '' : v).split(/[\/\\>]/);
+    return parts.map(function (p) {
+      return String(p).replace(/[:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().replace(/^\.+/, '');
+    }).filter(Boolean);
+  }
+  // Só ligações http(s), mailto ou relativas. Os browsers ignoram tabs/quebras de linha dentro do esquema
+  // ("java\tscript:"), por isso o esquema é verificado depois de remover espaços e carateres de controlo.
+  function safeUri(uri) {
+    if (typeof uri !== 'string') return null;
+    var s = uri.replace(/[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, '');
+    if (!s) return null;
+    var m = /^([a-z][a-z0-9+.\-]*):/i.exec(s);
+    if (m && !/^(https?|mailto)$/i.test(m[1])) return null;
+    if (/^[\\/]{2}/.test(s) && /^[\\]/.test(s)) return null;
+    return uri.trim();
+  }
+  function folderLabel(f) { return (f || []).join(' / '); }
+
+  var COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+  // Comparação de valores de ordenação: vazios no fim; números; listas (ex.: pasta) segmento a segmento; texto "natural".
+  function compareValues(a, b) {
+    var ea = a == null || a === '' || (Array.isArray(a) && !a.length), eb = b == null || b === '' || (Array.isArray(b) && !b.length);
+    if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1;
+    if (Array.isArray(a) || Array.isArray(b)) {
+      a = [].concat(a); b = [].concat(b);
+      for (var i = 0; i < Math.min(a.length, b.length); i++) { var c = compareValues(a[i], b[i]); if (c) return c; }
+      return a.length - b.length;
+    }
+    if (typeof a === 'number' && typeof b === 'number') return a - b;
+    return COLLATOR.compare(String(a), String(b));
+  }
+
+  // Ordena (cópia) por vários critérios: criteria = [{key, dir:'asc'|'desc'}]; columns[key].value(row) dá o valor.
+  // Os vazios ficam sempre no fim, em qualquer direção. Estável: empates mantêm a ordem original.
+  function multiSort(rows, criteria, columns) {
+    var cs = (criteria || []).filter(function (c) { return columns[c.key]; });
+    return rows.map(function (r, i) { return { r: r, i: i }; }).sort(function (x, y) {
+      for (var k = 0; k < cs.length; k++) {
+        var f = columns[cs[k].key].value, a = f(x.r), b = f(y.r);
+        var empty = function (v) { return v == null || v === '' || (Array.isArray(v) && !v.length); };
+        if (empty(a) || empty(b)) { if (empty(a) !== empty(b)) return empty(a) ? 1 : -1; continue; }
+        var c = compareValues(a, b);
+        if (c) return cs[k].dir === 'desc' ? -c : c;
+      }
+      return x.i - y.i;
+    }).map(function (x) { return x.r; });
+  }
+
+  return { slug: slug, randomId: randomId, nowIso: nowIso, h: h, fill: fill,
+    parseFolder: parseFolder, safeUri: safeUri, folderLabel: folderLabel, compareValues: compareValues, multiSort: multiSort };
 });

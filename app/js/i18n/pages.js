@@ -3,6 +3,28 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Pré-visualizar documento externo': { en: 'Preview external document', fr: 'Aperçu d\'un document externe', de: 'Externes Dokument in der Vorschau anzeigen' },
+    'Carregar': { en: 'Load', fr: 'Charger', de: 'Laden' },
+    'A pré-visualização liga ao servidor {origin}, que fica a saber o seu endereço IP, e mostra o conteúdo numa janela isolada.': { en: 'The preview connects to {origin}, which will see your IP address, and shows the content in an isolated frame.', fr: 'L\'aperçu se connecte à {origin}, qui verra votre adresse IP, et affiche le contenu dans un cadre isolé.', de: 'Die Vorschau verbindet sich mit {origin}, das Ihre IP-Adresse sieht, und zeigt den Inhalt in einem isolierten Frame.' },
+    'Confiar neste servidor neste browser': { en: 'Trust this server in this browser', fr: 'Faire confiance à ce serveur dans ce navigateur', de: 'Diesem Server in diesem Browser vertrauen' },
+    'Id duplicado: já existe em «{path}»; este ficheiro é ignorado (mude-lhe o nome ou apague-o).': { en: 'Duplicate id: already exists in "{path}"; this file is ignored (rename or delete it).', fr: 'Id en double : existe déjà dans « {path} » ; ce fichier est ignoré (renommez-le ou supprimez-le).', de: 'Doppelte ID: existiert bereits in „{path}“; diese Datei wird ignoriert (umbenennen oder löschen).' },
+    'Valor inválido em «{key}»: não pode conter / \\ nem começar por ponto.': { en: 'Invalid value in "{key}": must not contain / \\ or start with a dot.', fr: 'Valeur invalide dans « {key} » : ne doit pas contenir / \\ ni commencer par un point.', de: 'Ungültiger Wert in „{key}“: darf kein / \\ enthalten und nicht mit einem Punkt beginnen.' },
+    'Pasta': { en: 'Folder', fr: 'Dossier', de: 'Ordner' },
+    'Criada': { en: 'Created', fr: 'Créée', de: 'Erstellt' },
+    'Ordenar por:': { en: 'Sort by:', fr: 'Trier par :', de: 'Sortieren nach:' },
+    '+ critério': { en: '+ criterion', fr: '+ critère', de: '+ Kriterium' },
+    'Inverter a direção': { en: 'Reverse direction', fr: 'Inverser le sens', de: 'Richtung umkehren' },
+    'Remover critério': { en: 'Remove criterion', fr: 'Retirer le critère', de: 'Kriterium entfernen' },
+    'Clique para ordenar; Shift+clique acrescenta um critério': { en: 'Click to sort; Shift+click adds a criterion', fr: 'Cliquer pour trier ; Maj+clic ajoute un critère', de: 'Klicken zum Sortieren; Umschalt+Klick fügt ein Kriterium hinzu' },
+    'Agrupar por pastas': { en: 'Group by folders', fr: 'Grouper par dossiers', de: 'Nach Ordnern gruppieren' },
+    'Filtrar por título ou pasta…': { en: 'Filter by title or folder…', fr: 'Filtrer par titre ou dossier…', de: 'Nach Titel oder Ordner filtern…' },
+    'Filtrar por nome ou pasta…': { en: 'Filter by name or folder…', fr: 'Filtrer par nom ou dossier…', de: 'Nach Namen oder Ordner filtern…' },
+    'Pasta da instância': { en: 'Instance folder', fr: 'Dossier de l\'instance', de: 'Ordner der Instanz' },
+    'Pasta (níveis separados por /, ex.: 2026/Cliente A; vazio = raiz)': { en: 'Folder (levels separated by /, e.g. 2026/Client A; empty = root)', fr: 'Dossier (niveaux séparés par /, p. ex. 2026/Client A ; vide = racine)', de: 'Ordner (Ebenen durch / getrennt, z. B. 2026/Kunde A; leer = Wurzel)' },
+    'Mover instância': { en: 'Move instance', fr: 'Déplacer l\'instance', de: 'Instanz verschieben' },
+    'Mover': { en: 'Move', fr: 'Déplacer', de: 'Verschieben' },
+    'Mover…': { en: 'Move…', fr: 'Déplacer…', de: 'Verschieben…' },
+    'Instância movida.': { en: 'Instance moved.', fr: 'Instance déplacée.', de: 'Instanz verschoben.' },
     'Tarefa': { en: 'Task', fr: 'Tâche', de: 'Aufgabe' },
     'variável…': { en: 'variable…', fr: 'variable…', de: 'Variable…' },
     'fórmula…': { en: 'formula…', fr: 'formule…', de: 'Formel…' },
@@ -129,7 +151,6 @@
     'Nenhuma instância corresponde ao filtro.': { en: 'No instance matches the filter.', fr: 'Aucune instance ne correspond au filtre.', de: 'Keine Instanz entspricht dem Filter.' },
     'Ainda não há instâncias.': { en: 'There are no instances yet.', fr: 'Il n\'y a pas encore d\'instances.', de: 'Es gibt noch keine Instanzen.' },
     'Todos os workflows': { en: 'All workflows', fr: 'Tous les workflows', de: 'Alle Workflows' },
-    'Filtrar por nome…': { en: 'Filter by name…', fr: 'Filtrer par nom…', de: 'Nach Namen filtern…' },
     'Instância': { en: 'Instance', fr: 'Instance', de: 'Instanz' },
     'Estado': { en: 'Status', fr: 'État', de: 'Status' },
     'Atividades ativas': { en: 'Active activities', fr: 'Activités actives', de: 'Aktive Aktivitäten' },
@@ -146,7 +167,6 @@
     'O ficheiro do diagrama (.bpmn) não existe; está a ser usado um diagrama mínimo.': { en: 'The diagram file (.bpmn) does not exist; a minimal diagram is being used.', fr: 'Le fichier du diagramme (.bpmn) n\'existe pas ; un diagramme minimal est utilisé.', de: 'Die Diagrammdatei (.bpmn) existiert nicht; es wird ein minimales Diagramm verwendet.' },
     'Ver diagrama': { en: 'View diagram', fr: 'Voir le diagramme', de: 'Diagramm anzeigen' },
     'Nova instância': { en: 'New instance', fr: 'Nouvelle instance', de: 'Neue Instanz' },
-    'Filtrar por título…': { en: 'Filter by title…', fr: 'Filtrer par titre…', de: 'Nach Titel filtern…' },
     'Título': { en: 'Title', fr: 'Titre', de: 'Titel' }
   });
 });

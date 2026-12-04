@@ -26,6 +26,7 @@
     this.s = storage;
     this.readOnly = !!storage.readOnly;
     this.stamps = {};
+    this.locs = {};   // workflow -> {id da instância: pasta [segmentos]} (a pasta é a hierarquia; não vai no .toml)
     var f = opts && opts.graphFn;
     if (f === undefined) f = root.WF && root.WF.bpmnGraph && typeof DOMParser !== 'undefined' ? root.WF.bpmnGraph.fromXml : null;
     this.graphFn = f;
@@ -34,7 +35,11 @@
   Repo.prototype.workflowPath = function (id) { return 'workflows/' + id + '.toml'; };
   Repo.prototype.diagramPath = function (id) { return 'workflows/' + id + '.bpmn'; };
   Repo.prototype.instancesDir = function (wfId) { return 'instances/' + wfId; };
-  Repo.prototype.instancePath = function (wfId, id) { return 'instances/' + wfId + '/' + id + '.toml'; };
+  // Instâncias vivem em instances/<wf>/<pasta…>/<id>.toml, com pastas de profundidade arbitrária
+  Repo.prototype.instancePath = function (wfId, id, folder) {
+    if (!folder) folder = (this.locs[wfId] || {})[id] || [];
+    return this.instancesDir(wfId) + '/' + folder.concat(id + '.toml').join('/');
+  };
 
   Repo.prototype._read = async function (path) {
     var r = await this.s.read(path);
@@ -70,9 +75,35 @@
       .map(function (e) { return withoutExt(e.name, '.toml'); }).filter(Boolean);
   };
 
+  // Percorre instances/<wf>/ recursivamente: {items:[{id, folder}], folders:[[segmentos]…]} (folders inclui pastas vazias).
+  // Os ids são únicos por workflow; se repetidos em pastas diferentes, vale a primeira encontrada.
+  Repo.prototype.scanInstances = async function (wfId) {
+    var self = this, items = [], dups = [], folders = [], seen = Object.create(null);
+    async function walk(folder) {
+      var entries = await self.s.list(self.instancesDir(wfId) + (folder.length ? '/' + folder.join('/') : ''));
+      var dirs = [];
+      entries.forEach(function (e) {
+        if (e.kind === 'dir') { if (e.name[0] !== '.') dirs.push(e.name); return; }
+        var id = withoutExt(e.name, '.toml');
+        if (!id) return;
+        if (!seen[id]) { seen[id] = folder; items.push({ id: id, folder: folder }); }
+        else dups.push({ id: id, folder: folder, of: seen[id] });
+      });
+      for (var i = 0; i < dirs.length; i++) { var f = folder.concat(dirs[i]); folders.push(f); await walk(f); }
+    }
+    await walk([]);
+    var loc = this.locs[wfId] = Object.create(null);
+    items.forEach(function (it) { loc[it.id] = it.folder; });
+    return { items: items, dups: dups, folders: folders };
+  };
+
   Repo.prototype.instanceIds = async function (wfId) {
-    return (await this.s.list(this.instancesDir(wfId))).filter(function (e) { return e.kind === 'file'; })
-      .map(function (e) { return withoutExt(e.name, '.toml'); }).filter(Boolean);
+    return (await this.scanInstances(wfId)).items.map(function (it) { return it.id; });
+  };
+
+  // Pastas existentes (com as de nível superior implícitas): [[segmentos]…] ordenadas
+  Repo.prototype.instanceFolders = async function (wfId) {
+    return (await this.scanInstances(wfId)).folders.slice().sort(function (a, b) { return util.compareValues(a, b); });
   };
 
   // [{id, wf?, error?, instanceCount}]
@@ -139,20 +170,26 @@
     await this._remove(this.workflowPath(id));
     await this._remove(this.diagramPath(id));
     await this.s.removeDir(this.instancesDir(id));
+    delete this.locs[id];
     Object.keys(this.stamps).forEach(function (p) { if (p.indexOf(self.instancesDir(id) + '/') === 0) delete self.stamps[p]; });
   };
 
   /* ------------------------------ instâncias ------------------------------ */
 
-  // [{id, inst?, error?}]
+  // [{id, folder, inst?, error?}]
   Repo.prototype.listInstances = async function (wfId) {
-    var ids = await this.instanceIds(wfId), out = [];
-    for (var i = 0; i < ids.length; i++) {
-      var row = { id: ids[i] };
-      try { row.inst = io.parseInstance((await this._read(this.instancePath(wfId, ids[i]))).text); }
+    var scan = await this.scanInstances(wfId), items = scan.items, out = [];
+    for (var i = 0; i < items.length; i++) {
+      var row = { id: items[i].id, folder: items[i].folder };
+      try { row.inst = io.parseInstance((await this._read(this.instancePath(wfId, row.id, row.folder))).text); }
       catch (e) { row.error = msg(e); }
       out.push(row);
     }
+    // Mesmo id noutra pasta: o ficheiro fica ignorado (o primeiro encontrado prevalece), mas é mostrado como erro
+    scan.dups.forEach(function (d) {
+      out.push({ id: d.id, folder: d.folder, duplicate: true,
+        error: t('Id duplicado: já existe em «{path}»; este ficheiro é ignorado (mude-lhe o nome ou apague-o).', { path: d.of.join('/') || '/' }) });
+    });
     return out;
   };
 
@@ -164,32 +201,62 @@
       try { loaded = await this.loadWorkflow(wfId); } catch (e) { wfError = msg(e); }
       var rows = await this.listInstances(wfId);
       rows.forEach(function (r) {
-        out.push({ wfId: wfId, wf: loaded && loaded.wf, graph: loaded && loaded.graph, wfError: wfError, id: r.id, inst: r.inst, error: r.error });
+        out.push({ wfId: wfId, wf: loaded && loaded.wf, graph: loaded && loaded.graph, wfError: wfError, id: r.id, folder: r.folder, inst: r.inst, error: r.error });
       });
     }
     return out;
   };
 
+  Repo.prototype._ensureLoc = async function (wfId, id) {
+    if (!(this.locs[wfId] && id in this.locs[wfId])) await this.scanInstances(wfId);
+  };
+
+  Repo.prototype.instanceFolder = async function (wfId, id) {
+    await this._ensureLoc(wfId, id);
+    return ((this.locs[wfId] || {})[id] || []).slice();
+  };
+
   Repo.prototype.loadInstance = async function (wfId, id) {
+    await this._ensureLoc(wfId, id);
     var r = await this._read(this.instancePath(wfId, id));
     if (!r) throw new Error(t('A instância «{id}» não existe.', { id: id }));
     return io.parseInstance(r.text);
   };
 
   Repo.prototype.saveInstance = async function (inst, opts) {
+    await this._ensureLoc(inst.workflow, inst.id);
     await this._write(this.instancePath(inst.workflow, inst.id), io.serializeInstance(inst), !!(opts && opts.force));
     return inst;
   };
 
-  Repo.prototype.createInstance = async function (wfId, title) {
+  // `folder`: texto "2026/Cliente A" ou lista de segmentos (profundidade arbitrária); omitido = raiz
+  Repo.prototype.createInstance = async function (wfId, title, folder) {
+    var fol = util.parseFolder(folder);
     var inst = model.newInstance({ workflow: wfId, title: title, existingIds: await this.instanceIds(wfId) });
     try { var l = await this.loadWorkflow(wfId); inst = eng().stamp(l.graph, l.wf, inst, inst.created); } catch (e) { /* sem workflow legível: sem marcas de início */ }
-    await this._write(this.instancePath(wfId, inst.id), io.serializeInstance(inst), true);
+    await this._write(this.instancePath(wfId, inst.id, fol), io.serializeInstance(inst), true);
+    (this.locs[wfId] = this.locs[wfId] || Object.create(null))[inst.id] = fol;
     return inst;
   };
 
+  // Muda a instância de pasta (grava na nova, apaga a antiga); [] = raiz
+  Repo.prototype.moveInstance = async function (wfId, id, folder) {
+    if (this.readOnly) throw new Error(t('A pasta está aberta só para leitura.'));
+    var fol = util.parseFolder(folder), from = await this.instanceFolder(wfId, id);
+    if (util.folderLabel(fol) === util.folderLabel(from)) return fol;
+    var oldPath = this.instancePath(wfId, id, from), newPath = this.instancePath(wfId, id, fol);
+    var r = await this._read(oldPath);
+    if (!r) throw new Error(t('A instância «{id}» não existe.', { id: id }));
+    await this._write(newPath, r.text, true);
+    await this._remove(oldPath);
+    this.locs[wfId][id] = fol;
+    return fol;
+  };
+
   Repo.prototype.deleteInstance = async function (wfId, id) {
+    await this._ensureLoc(wfId, id);
     await this._remove(this.instancePath(wfId, id));
+    if (this.locs[wfId]) delete this.locs[wfId][id];
   };
 
   return { Repo: Repo };

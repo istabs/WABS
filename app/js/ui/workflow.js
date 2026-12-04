@@ -38,45 +38,64 @@
     var insts = await repo.listInstances(id);
 
     var rows = insts.map(function (r) {
-      if (r.error) return { id: r.id, error: r.error };
+      if (r.error) return { id: r.id, folder: r.folder || [], error: r.error };
       var d = WF.engine.derive(graph, wf, r.inst);
       return {
-        id: r.id, inst: r.inst, status: d.status, d: d,
+        id: r.id, folder: r.folder || [], inst: r.inst, status: d.status, d: d,
         active: d.summary.active.map(function (a) { return d.nodes[a].name || a; })
       };
     });
-    var state = { status: ui.OPEN, text: '' };
+    var columns = {
+      title: { label: function () { return t('Título'); }, value: function (r) { return r.inst ? (r.inst.title || r.id) : r.id; } },
+      folder: { label: function () { return t('Pasta'); }, value: function (r) { return r.folder; } },
+      status: { label: function () { return t('Estado'); }, value: function (r) { return r.status; } },
+      active: { label: function () { return t('Atividades ativas'); }, value: function (r) { return r.active && r.active.join(', '); } },
+      done: { label: function () { return t('Concluídas'); }, value: function (r) { return r.d && r.d.summary.done; } },
+      updated: { label: function () { return t('Atualizada'); }, value: function (r) { return r.inst && r.inst.updated; } },
+      created: { label: function () { return t('Criada'); }, value: function (r) { return r.inst && r.inst.created; } }
+    };
+    var hasFolders = rows.some(function (r) { return r.folder.length; });
+    var state = { status: ui.OPEN, text: '', group: hasFolders, sort: [{ key: 'folder', dir: 'asc' }, { key: 'updated', dir: 'desc' }] };
 
     async function create() {
       var title = await ui.prompt({ title: t('Nova instância de «{name}»', { name: wf.name || wf.id }), label: t('Título (ex.: nome do caso)'), ok: t('Criar') });
       if (!title) return;
+      var folder = await ui.askFolder(repo, id, { title: t('Pasta da instância'), ok: t('Criar') });
+      if (folder == null) return;
       try {
-        var inst = await repo.createInstance(id, title);
+        var inst = await repo.createInstance(id, title, folder);
         location.hash = ui.router.href('instance', { wf: id, inst: inst.id });
       } catch (e) { ui.toast(e.message, 'error'); }
     }
 
-    var tbody = h('tbody');
+    var tbody = h('tbody'), thead = h('thead');
     var count = h('span', { class: 'muted' });
     function paint() {
       var q = state.text.toLowerCase();
       var shown = rows.filter(function (r) {
         if (r.error) return (!state.status || state.status === ui.OPEN) && !q;
-        return ui.statusMatch(state.status, r.status) && (!q || r.inst.title.toLowerCase().indexOf(q) >= 0);
+        return ui.statusMatch(state.status, r.status) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
       });
+      shown = WF.util.multiSort(shown, state.sort, columns);
+      if (sortBar) sortBar.refresh();
       count.textContent = t('{shown} de {total}', { shown: shown.length, total: rows.length });
-      tbody.replaceChildren.apply(tbody, shown.length ? shown.map(function (r) {
-        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', { colspan: 5 }, t('Ficheiro inválido: {error}', { error: r.error })));
-        return h('tr', { class: 'click', onclick: function () { location.hash = ui.router.href('instance', { wf: id, inst: r.id }); } },
-          h('td', null, h('a', { href: ui.router.href('instance', { wf: id, inst: r.id }) }, r.inst.title || r.id)),
+      var keys = ['title', 'folder', 'status', 'active', 'done', 'updated'];
+      thead.replaceChildren.apply(thead, [h('tr', null, keys.map(function (k) { return ui.sortHeader(columns, k, state.sort, paint, k === 'done' ? 'num' : ''); }).concat(h('th')))]);
+      tbody.replaceChildren.apply(tbody, shown.length ? ui.groupedRows(shown, 7, state.group, function (r, depth) {
+        var href = ui.router.href('instance', { wf: id, inst: r.id });
+        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 5 }, t('Ficheiro inválido: {error}', { error: r.error })));
+        return h('tr', { class: 'click', onclick: function () { location.hash = href; } },
+          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id)),
+          h('td', { class: 'folder' }, ui.folderText(r.folder)),
           h('td', null, h('span', { class: 'badge ' + r.status }, STATUS[r.status])),
           h('td', null, r.active.join(', ')),
           h('td', { class: 'num' }, r.d.summary.done + '/' + r.d.summary.activities),
           h('td', null, fmt(r.inst.updated)),
           h('td', { class: 'num' }, r.d.orphans.length ? h('span', { class: 'warn', title: t('Registos órfãos') }, '⚠ ' + r.d.orphans.length) : ''));
-      }) : [h('tr', null, h('td', { colspan: 6, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
+      }) : [h('tr', null, h('td', { colspan: 7, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
     }
 
+    var sortBar = ui.sortBar(columns, state.sort, paint);
     var warnings = (graph ? graph.warnings : []).map(function (w) { return w.message; });
     if (loaded.missingDiagram) warnings.unshift(t('O ficheiro do diagrama (.bpmn) não existe; está a ser usado um diagrama mínimo.'));
 
@@ -91,13 +110,11 @@
       warnings.length > 0 && h('ul', { class: 'banner warn' }, warnings.map(function (m) { return h('li', null, m); })),
       h('div', { class: 'filters' },
         h('select', { onchange: function (e) { state.status = e.target.value; paint(); } }, ui.statusOptions(h, state.status)),
-        h('input', { type: 'search', placeholder: t('Filtrar por título…'), oninput: function (e) { state.text = e.target.value; paint(); } }),
+        h('input', { type: 'search', placeholder: t('Filtrar por título ou pasta…'), oninput: function (e) { state.text = e.target.value; paint(); } }),
+        h('label', null, h('input', { type: 'checkbox', checked: state.group, onchange: function (e) { state.group = e.target.checked; paint(); } }), ' ', t('Agrupar por pastas')),
         count),
-      h('table', { class: 'list' },
-        h('thead', null, h('tr', null, [t('Título'), t('Estado'), t('Atividades ativas'), t('Concluídas'), t('Atualizada'), ''].map(function (c, i) {
-          return h('th', { class: i === 3 || i === 5 ? 'num' : '' }, c);
-        }))),
-        tbody)
+      sortBar,
+      h('table', { class: 'list' }, thead, tbody)
     );
     paint();
   };

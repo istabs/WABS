@@ -44,6 +44,7 @@
     'Língua': { en: 'Language', fr: 'Langue', de: 'Sprache' },
     'Workflows BPMN': { en: 'BPMN Workflows', fr: 'Workflows BPMN', de: 'BPMN-Workflows' },
     'Pasta de dados': { en: 'Data folder', fr: 'Dossier de données', de: 'Datenordner' },
+    'Versão': { en: 'Version', fr: 'Version', de: 'Version' },
     'Repor demonstração': { en: 'Reset demo', fr: 'Réinitialiser la démonstration', de: 'Demo zurücksetzen' },
     'Sair da demonstração': { en: 'Leave demo', fr: 'Quitter la démonstration', de: 'Demo verlassen' },
     'Trocar pasta…': { en: 'Change folder…', fr: 'Changer de dossier…', de: 'Ordner wechseln…' },

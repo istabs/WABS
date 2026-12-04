@@ -51,8 +51,8 @@
   }
   var MARKERS = ['wf-done', 'wf-active', 'wf-waiting', 'wf-pending', 'wf-forced', 'wf-ahead', 'wf-taken', 'wf-checked', 'wf-selected'];
 
-  // Só cria ligações para URIs seguros (nunca javascript:, data:, vbscript:)
-  function safeHref(uri) { return uri && !/^\s*(javascript|data|vbscript):/i.test(uri) ? uri : null; }
+  // Só cria ligações para URIs seguros (http, https, mailto ou relativos)
+  function safeHref(uri) { return WF.util.safeUri(uri); }
   function link(uri, text, cls) {
     var href = safeHref(uri);
     return href ? h('a', { class: cls || 'ext', href: href, target: '_blank', rel: 'noopener noreferrer', title: uri,
@@ -64,6 +64,7 @@
     var loaded = await repo.loadWorkflow(params.wf);
     var wf = loaded.wf, graph = loaded.graph;
     var inst = await repo.loadInstance(params.wf, params.inst);
+    var folder = await repo.instanceFolder(params.wf, params.inst);
     var d = E.derive(graph, wf, inst);
     var selected = null;
     var marked = [];   // [{id, cls}] marcadores aplicados no diagrama
@@ -73,11 +74,15 @@
     var panelEl = h('div', { class: 'instance-panel-body' });
     var barState = h('span');
     var barBtns = h('span', { class: 'btns' });
+    var folderEl = h('span', { class: 'folder' });
+    function paintFolder() { folderEl.textContent = folder.length ? folder.join(' › ') + ' › ' : ''; }
+    paintFolder();
 
     fill(el, h('div', { class: 'designer' },
       h('div', { class: 'designer-bar' },
         h('p', { class: 'crumbs' }, h('a', { href: '#/' }, t('Workflows')), ' › ',
-          h('a', { href: ui.router.href('workflow', { wf: wf.id }) }, wf.name || wf.id), ' › ', inst.title || inst.id),
+          h('a', { href: ui.router.href('workflow', { wf: wf.id }) }, wf.name || wf.id), ' › ',
+          folderEl, inst.title || inst.id),
         h('span', { class: 'spacer' }), barState, barBtns),
       h('div', { class: 'designer-main' }, canvasEl, h('aside', { class: 'designer-panel instance-panel' }, panelEl))));
 
@@ -475,6 +480,12 @@
               var note = await ui.prompt({ title: t('Cancelar instância'), label: t('Motivo (opcional)'), ok: t('Cancelar instância'), allowEmpty: true });
               if (note !== null) act('cancel', { note: note });
             } }, t('Cancelar instância'))),
+        !ro && h('button', { 'data-act': 'move', onclick: async function () {
+          var f = await ui.askFolder(repo, wf.id, { title: t('Mover instância'), ok: t('Mover'), value: folder.join('/') });
+          if (f == null) return;
+          try { folder = await repo.moveInstance(wf.id, inst.id, f); paintFolder(); ui.toast(t('Instância movida.')); }
+          catch (e) { ui.toast(e.message, 'error'); }
+        } }, t('Mover…')),
         !ro && h('button', { class: 'danger', 'data-act': 'delete', onclick: async function () {
           var ok = await ui.confirm({ title: t('Apagar instância'), danger: true, ok: t('Apagar'), message: t('Apagar «{name}» e o respetivo ficheiro?', { name: inst.title || inst.id }) });
           if (!ok) return;
