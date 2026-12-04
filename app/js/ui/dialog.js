@@ -19,6 +19,29 @@
     });
   }
 
+  // Divisória arrastável à esquerda de um painel lateral; a largura fica guardada entre visitas.
+  ui.splitter = function (panel, onResize) {
+    var key = 'wabs.panelWidth', min = 260;
+    function max() { return Math.max(min, window.innerWidth - 240); }
+    function apply(w) { panel.style.width = Math.min(max(), Math.max(min, w)) + 'px'; if (onResize) onResize(); }
+    try { var saved = parseInt(localStorage.getItem(key), 10); if (saved) panel.style.width = Math.min(max(), Math.max(min, saved)) + 'px'; } catch (e) {}
+    var bar = h('div', { class: 'splitter', title: t('Arrastar para ajustar a largura do painel') });
+    bar.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      bar.classList.add('dragging');
+      var move = function (ev) { apply(window.innerWidth - ev.clientX); };
+      var up = function () {
+        bar.classList.remove('dragging');
+        bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up);
+        try { localStorage.setItem(key, String(parseInt(panel.style.width, 10))); } catch (e2) {}
+      };
+      bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up);
+    });
+    bar.addEventListener('dblclick', function () { panel.style.width = ''; try { localStorage.removeItem(key); } catch (e) {} if (onResize) onResize(); });
+    return bar;
+  };
+
   // Pede um texto; devolve a string ou null se cancelado
   ui.prompt = function (o) {
     var listId = o.suggestions && o.suggestions.length ? 'dl-' + Math.random().toString(36).slice(2) : '';
