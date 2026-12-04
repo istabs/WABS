@@ -1,102 +1,102 @@
-# Workflows BPMN
+# BPMN Workflows
 
-Aplicação de browser para **desenhar workflows em BPMN** e **seguir instâncias** desses workflows.
-Não tem servidor nem base de dados: tudo fica em ficheiros de texto (`.toml` e `.bpmn`) numa pasta do
-seu computador. Se alterar um workflow, todas as suas instâncias mudam de acordo.
+A browser application to **design workflows in BPMN** and **track instances** of those workflows.
+It has no server and no database: everything is stored as text files (`.toml` and `.bpmn`) in a folder on
+your computer. If you change a workflow, all of its instances change accordingly.
 
-## Como abrir
+## How to open
 
-Precisa de **Chrome ou Edge** para ler e gravar numa pasta (File System Access API).
+You need **Chrome or Edge** to read and write to a folder (File System Access API).
 
-- **Duplo clique em `index.html`** funciona.
-- Em alternativa, sirva a pasta do projeto com qualquer servidor estático e abra-a no browser:
-  `python3 -m http.server 8000` e `http://localhost:8000/`. (Os dados continuam a ficar na sua pasta.)
+- **Double-clicking `index.html`** works.
+- Alternatively, serve the project folder with any static server and open it in the browser:
+  `python3 -m http.server 8000` and `http://localhost:8000/`. (Your data still stays in your folder.)
 
-Na primeira vez, escolha a **pasta de dados** (pode ser nova e vazia, ou estar em OneDrive, Dropbox ou git).
-Nas vezes seguintes, o botão «Reabrir pasta» pede de novo permissão com um clique.
+The first time, choose the **data folder** (it can be new and empty, or inside OneDrive, Dropbox or git).
+On later visits, the "Reopen folder" button asks for permission again with one click.
 
-Outros modos:
+Other modes:
 
-- **Demonstração**: `?demo` (ex.: `index.html?demo`) abre dados de exemplo no armazenamento privado do
-  browser, sem tocar em nenhuma pasta. `?demo=reset` repõe os dados. Aberto por `file://`, o browser
-  bloqueia esse armazenamento e a demonstração fica só em memória (o cabeçalho avisa que não é guardada).
-- **Só leitura**: em Safari ou Firefox (sem acesso a pastas), a app abre a pasta por seleção de
-  ficheiros, em modo só de leitura. Todas as ações de edição ficam desativadas.
+- **Demo**: `?demo` (e.g. `index.html?demo`) opens sample data in the browser's private storage,
+  without touching any folder. `?demo=reset` restores the data. When opened via `file://`, the browser
+  blocks that storage and the demo is kept in memory only (the header warns that it is not saved).
+- **Read-only**: in Safari or Firefox (no folder access), the app opens the folder through file
+  selection, in read-only mode. All editing actions are disabled.
 
-## Instalar a partir do GitHub
+## Installing from GitHub
 
-A app é estática e traz todas as dependências na pasta `vendor/`, por isso é igual em macOS, Windows e Linux.
+The app is static and ships all its dependencies in the `vendor/` folder, so it behaves the same on macOS, Windows and Linux.
 
-**Clonar e executar** (precisa só de Node ≥ 18, ou Python):
-
-```
-git clone <url-do-repositório> workflows && cd workflows
-node serve.js            # ou: npm start   — serve em http://localhost:8000 e abre o browser
-# sem Node:  python3 -m http.server 8000
-```
-
-**Instalar como app** (Chrome/Edge: ícone «Instalar» na barra de endereço): funciona a partir de
-`http://localhost:8000` ou do site publicado. Para o publicar, ative *Settings → Pages → Source: GitHub Actions*
-no repositório; o workflow `.github/workflows/pages.yml` corre os testes e publica a cada *push* em `main`.
-O site fica em `https://<utilizador>.github.io/<repositório>/`. Depois da primeira visita funciona offline
-(`sw.js`) e os dados continuam na pasta que escolher, nunca no servidor.
-
-Atualizar noutra máquina: `git pull` (ou, na app instalada, basta voltar a abri-la online).
-
-## Como se usa
-
-1. **Novo workflow** (página inicial) cria um diagrama com um evento de início e abre o editor.
-2. **Desenhar** — edite o diagrama BPMN. Selecione uma atividade para definir:
-   - a lista de **entregáveis** (ex.: documentos), cada um com um link de referência opcional e uma caixa
-     **Obrigatório**: a atividade só pode ser concluída quando todos os obrigatórios estão marcados.
-     Os tipos **Número inteiro** (`number`), **Número real** (`real`, qualquer n.º de casas decimais) e **Dinheiro** aceitam um **Mínimo** e/ou **Máximo** (`min`/`max` no `.toml`); valores fora dos limites são recusados na instância.
-     **Variáveis e fórmulas** (tipos Data, Número inteiro, Número real e Dinheiro): dê um nome ao entregável (ex.: `prazo-propostas`) e,
-     noutro entregável, uma fórmula que a refere com `$`, como `$data-início + ($prazo-propostas - $data-início) / 3`. Operadores
-     `+ - * /` e parênteses; um hífen entre letras faz parte do nome, por isso **subtraia com espaços** (`$a - $b`).
-     Datas valem dias: data − data = dias, data + dias = data (arredondada ao dia). O valor calculado pré-preenche
-     o campo na instância (a itálico); se o alterar à mão, prevalece e aparece «↺ calculado» para o repor.
-     Fórmulas podem encadear-se; faltando uma variável, não há valor calculado. No `.toml`: `var = "…"`, `formula = "…"`.
-     (Ficheiros antigos com `rule`: `all` → todos obrigatórios; `none`/`any`/`min` → nenhum.)
-   Um **Data Object** ligado a uma atividade (seta do Data Object para a atividade) entra
-   automaticamente na lista de entregáveis dessa atividade. Grave com o botão ou Ctrl/Cmd+S.
-   Ao gravar, a app indica que instâncias mudam de estado e pede confirmação.
-3. **Nova instância** (página do workflow) cria um caso a seguir. Na instância:
-   - marque os entregáveis, registe o link do documento concreto e notas;
-   - **Concluir** só fica ativo quando a condição está cumprida; **Forçar…** e **Saltar…** ignoram a
-     condição, com justificação obrigatória, que fica no histórico;
-   - nos gateways exclusivos escolha o fluxo de saída; escolher um fluxo que volta atrás reabre as
-     atividades do ciclo (retrabalho); **Alterar decisão** apaga uma decisão já tomada;
-   - **Reabrir** volta a abrir uma atividade concluída (as marcações mantêm-se).
-
-## Ficheiros
+**Clone and run** (needs only Node ≥ 18, or Python):
 
 ```
-<pasta de dados>/
-  workflows/<id>.toml        condição e entregáveis de cada atividade, nome, notas
-  workflows/<id>.bpmn        o diagrama (BPMN 2.0 normal; abre no Camunda Modeler, bpmn.io…)
-  instances/<id>/<instância>.toml   o que aconteceu em cada instância
+git clone <repository-url> workflows && cd workflows
+node serve.js            # or: npm start   — serves at http://localhost:8000 and opens the browser
+# without Node:  python3 -m http.server 8000
 ```
 
-Pode editar os `.toml` à mão (a app deteta a alteração quando a janela recupera o foco) e o `.bpmn` com
-outro editor BPMN. Exemplos completos em [exemplo/](exemplo/).
+**Install as an app** (Chrome/Edge: "Install" icon in the address bar): works from
+`http://localhost:8000` or from the published site. To publish it, enable *Settings → Pages → Source: GitHub Actions*
+in the repository; the `.github/workflows/pages.yml` workflow runs the tests and publishes on every push to `main`.
+The site lives at `https://<user>.github.io/<repository>/`. After the first visit it works offline
+(`sw.js`), and the data stays in the folder you choose, never on the server.
+
+Updating on another machine: `git pull` (or, in the installed app, just reopen it while online).
+
+## How to use
+
+1. **New workflow** (home page) creates a diagram with a start event and opens the editor.
+2. **Design** — edit the BPMN diagram. Select an activity to define:
+   - the list of **deliverables** (e.g. documents), each with an optional reference link and a
+     **Required** checkbox: the activity can only be completed when all required ones are ticked.
+     The **Integer** (`number`), **Real number** (`real`, any number of decimal places) and **Money** types accept a **Minimum** and/or **Maximum** (`min`/`max` in the `.toml`); values outside the limits are rejected in the instance.
+     **Variables and formulas** (types Date, Integer, Real number and Money): give a deliverable a name (e.g. `proposal-deadline`) and,
+     in another deliverable, a formula that refers to it with `$`, such as `$start-date + ($proposal-deadline - $start-date) / 3`. Operators
+     `+ - * /` and parentheses; a hyphen between letters is part of the name, so **subtract with spaces** (`$a - $b`).
+     Dates count in days: date − date = days, date + days = date (rounded to the day). The calculated value pre-fills
+     the field in the instance (in italics); if you change it by hand, your value prevails and a "↺ calculated" button appears to restore it.
+     Formulas can be chained; if a variable is missing, there is no calculated value. In the `.toml`: `var = "…"`, `formula = "…"`.
+     (Old files with `rule`: `all` → all required; `none`/`any`/`min` → none.)
+   A **Data Object** linked to an activity (arrow from the Data Object to the activity) is added
+   automatically to that activity's list of deliverables. Save with the button or Ctrl/Cmd+S.
+   When saving, the app tells you which instances change state and asks for confirmation.
+3. **New instance** (workflow page) creates a case to track. In the instance:
+   - tick the deliverables, record the link to the actual document, and add notes;
+   - **Complete** is only enabled when the condition is met; **Force…** and **Skip…** bypass the
+     condition, with a mandatory justification that is kept in the history;
+   - at exclusive gateways, choose the outgoing flow; choosing a flow that goes back reopens
+     the activities in the loop (rework); **Change decision** erases a decision already made;
+   - **Reopen** reopens a completed activity (the ticks are kept).
+
+## Files
+
+```
+<data folder>/
+  workflows/<id>.toml        condition and deliverables of each activity, name, notes
+  workflows/<id>.bpmn        the diagram (plain BPMN 2.0; opens in Camunda Modeler, bpmn.io…)
+  instances/<id>/<instance>.toml   what happened in each instance
+```
+
+You can edit the `.toml` files by hand (the app detects the change when the window regains focus) and the `.bpmn` with
+another BPMN editor. Complete examples in [exemplo/](exemplo/).
 
 **Workflow** (`workflows/admissao.toml`):
 
 ```toml
 schema = 1
 id = "admissao"
-name = "Admissão de colaborador"
+name = "Employee onboarding"
 updated = 2026-12-01T16:00:00Z
 
-[activities.Activity_Docs]          # id do elemento no diagrama
-name = "Recolher documentos"        # informativo (vem do diagrama)
+[activities.Activity_Docs]          # id of the element in the diagram
+name = "Collect documents"          # informational (comes from the diagram)
 inputs = [
-  { id = "in_cc0001", label = "Cartão de cidadão", required = false, uri = "https://exemplo.pt/modelos/cc.pdf" },
-  { id = "DataObjectReference_Form", dataObject = true },   # vem de um Data Object do diagrama
+  { id = "in_cc0001", label = "ID card", required = false, uri = "https://example.com/templates/id.pdf" },
+  { id = "DataObjectReference_Form", dataObject = true },   # comes from a Data Object in the diagram
 ]
 ```
 
-**Instância** (`instances/admissao/2026-12-01-joao-silva.toml`):
+**Instance** (`instances/admissao/2026-12-01-joao-silva.toml`):
 
 ```toml
 schema = 1
@@ -106,90 +106,90 @@ title = "João Silva"
 cancelled = false
 
 [gateways]
-Gateway_Valid = "Flow_Sim"                      # fluxo escolhido
+Gateway_Valid = "Flow_Sim"                      # chosen flow
 
 [activities.Activity_Docs]
-done = 2026-12-02T10:00:00Z                     # ausente = não concluída
+done = 2026-12-02T10:00:00Z                     # absent = not completed
 [activities.Activity_Docs.checks.in_cc0001]
 checked = true
-uri = "https://drive.exemplo.pt/joao/cc.pdf"    # documento desta instância
+uri = "https://drive.example.com/joao/id.pdf"   # this instance's document
 
-[[log]]                                         # histórico, sempre no fim
+[[log]]                                         # history, always at the end
 at = 2026-12-02T10:00:00Z
 event = "complete"
 element = "Activity_Docs"
 ```
 
-## Como as instâncias seguem o workflow
+## How instances follow the workflow
 
-A instância **não guarda cópia do workflow nem a «posição atual»**: guarda só factos (atividade concluída,
-entrada marcada, decisão num gateway), ligados a ids do diagrama. O estado mostrado (ativa, pendente,
-concluída…) é sempre **calculado** a partir do workflow atual e desses factos. Por isso não há migrações:
+An instance **stores neither a copy of the workflow nor the "current position"**: it stores only facts (activity completed,
+input ticked, decision at a gateway), linked to diagram ids. The state shown (active, pending,
+completed…) is always **calculated** from the current workflow and those facts. That is why there are no migrations:
 
-| Alteração ao workflow | Efeito nas instâncias |
+| Change to the workflow | Effect on instances |
 |---|---|
-| Nova atividade antes do ponto atual | Passa a ativa; as seguintes já concluídas ficam «concluídas antecipadamente» |
-| Atividade removida | Os seus factos ficam **órfãos**; o fluxo segue pelo novo caminho |
-| Entregável acrescentado | Aparece por marcar; atividades já concluídas mantêm-se, com aviso de condição não cumprida |
-| Entregável removido / condição alterada | Reavaliado; marcações sem entregável ficam órfãs |
-| Renomear, mover, mudar o tipo de tarefa | Sem efeito (os ids mantêm-se) |
-| Apagar e recriar um elemento | Id novo: o estado do antigo fica órfão |
+| New activity before the current point | It becomes active; the following ones already completed become "completed ahead of time" |
+| Activity removed | Its facts become **orphans**; the flow follows the new path |
+| Deliverable added | It appears unticked; activities already completed stay completed, with a warning that the condition is not met |
+| Deliverable removed / condition changed | Re-evaluated; ticks without a deliverable become orphans |
+| Rename, move, change the task type | No effect (the ids are kept) |
+| Delete and recreate an element | New id: the old one's state becomes orphaned |
 
-Os órfãos **nunca são apagados automaticamente**: se desfizer a alteração ao workflow, o estado volta.
-A página da instância lista-os e permite limpá-los.
+Orphans are **never deleted automatically**: if you undo the change to the workflow, the state comes back.
+The instance page lists them and lets you clear them.
 
-## BPMN suportado
+## Supported BPMN
 
-Tarefas de qualquer tipo, sub-processos (contam como uma só atividade), eventos de início/fim e
-intermédios, gateways exclusivos (decisão manual) e paralelos (bifurcação e junção), Data Objects como
-entregáveis. Pools e lanes são só visuais. **Não suportado** (a app avisa): gateways inclusivos e baseados em
-eventos (tratados como exclusivos), execução do interior de sub-processos, temporizadores automáticos
-e saídas de dados. Eventos de fronteira (ex.: «1/3 prazo») não disparam sozinhos: disparam-se à mão no cartão da atividade.
+Tasks of any type, sub-processes (counted as a single activity), start/end and
+intermediate events, exclusive gateways (manual decision) and parallel gateways (fork and join), Data Objects as
+deliverables. Pools and lanes are visual only. **Not supported** (the app warns you): inclusive and event-based
+gateways (treated as exclusive), execution of the inside of sub-processes, automatic timers
+and data outputs. Boundary events (e.g. "1/3 deadline") do not fire on their own: trigger them by hand on the activity card.
 
-## Limitações
+## Limitations
 
-- Comentários escritos à mão nos `.toml` não sobrevivem a uma regravação feita pela app.
-- Um `notes` escrito como string simples perde uma quebra de linha final ao ser regravado.
-- Datas são normalizadas para UTC sem milissegundos.
-- Se um ficheiro foi alterado fora da app, gravar pede para escolher entre recarregar e substituir.
-- Entregáveis só de uma instância (fora do workflow) e vários utilizadores em simultâneo não estão previstos.
+- Comments written by hand in the `.toml` files do not survive a rewrite by the app.
+- A `notes` value written as a plain string loses a trailing line break when rewritten.
+- Dates are normalised to UTC without milliseconds.
+- If a file was changed outside the app, saving asks you to choose between reloading and overwriting.
+- Deliverables belonging only to one instance (outside the workflow) and several simultaneous users are not supported.
 
-## Desenvolvimento
+## Development
 
-Sem build: HTML, CSS e JavaScript em scripts clássicos (funciona em `file://`). A lógica (formatos,
-grafo, motor) está em módulos puros que correm no browser e em Node.
+No build: HTML, CSS and JavaScript in classic scripts (works on `file://`). The logic (formats,
+graph, engine) lives in pure modules that run in the browser and in Node.
 
 ```
 app/js/      util, toml-io, model, bpmn-graph, engine, storage, repo, main, ui/*
 app/css/     app.css
-vendor/      bpmn-js 18.33.1 e smol-toml 1.9.1 (versões fixas, copiadas para o projeto)
-exemplo/     dados de exemplo; app/js/exemplo.js é gerado a partir deles
-tests/       testes
+vendor/      bpmn-js 18.33.1 and smol-toml 1.9.1 (pinned versions, copied into the project)
+exemplo/     sample data; app/js/exemplo.js is generated from it
+tests/       tests
 tools/       gen-exemplo.js
 ```
 
-**Testes**
+**Tests**
 
 ```
-node --test                      # formatos, modelo, motor e repositório (sem dependências)
+node --test                      # formats, model, engine and repository (no dependencies)
 ```
 
-e abrir `http://localhost:8000/tests/graph.html` (servidor estático) para o teste da leitura de BPMN,
-que precisa de `DOMParser`.
+and open `http://localhost:8000/tests/graph.html` (static server) for the BPMN reading test,
+which needs `DOMParser`.
 
-**Regenerar `app/js/exemplo.js`** depois de alterar `exemplo/`: `node tools/gen-exemplo.js` (um teste falha
-se ficarem desfasados).
+**Regenerate `app/js/exemplo.js`** after changing `exemplo/`: `node tools/gen-exemplo.js` (a test fails
+if they get out of sync).
 
-**Regenerar `vendor/smol-toml/smol-toml.js`** (o pacote só publica ESM/CJS; gera-se um bundle clássico):
+**Regenerate `vendor/smol-toml/smol-toml.js`** (the package only publishes ESM/CJS; a classic bundle is generated):
 
 ```
-# numa pasta temporária, fora do projeto
+# in a temporary folder, outside the project
 npm init -y && npm install smol-toml@1.9.1 esbuild
 npx esbuild node_modules/smol-toml/dist/index.js --bundle --minify --format=iife --global-name=TOML \
   --footer:js="if(typeof module==='object'&&module.exports)module.exports=TOML;" \
-  --outfile=<projeto>/vendor/smol-toml/smol-toml.js
+  --outfile=<project>/vendor/smol-toml/smol-toml.js
 ```
 
-**bpmn-js**: copiar de `https://unpkg.com/bpmn-js@18.33.1/dist/` os ficheiros
+**bpmn-js**: copy from `https://unpkg.com/bpmn-js@18.33.1/dist/` the files
 `bpmn-modeler.production.min.js`, `bpmn-navigated-viewer.production.min.js`, `assets/diagram-js.css`,
-`assets/bpmn-js.css` e `assets/bpmn-font/css/bpmn-embedded.css` para `vendor/bpmn-js/`.
+`assets/bpmn-js.css` and `assets/bpmn-font/css/bpmn-embedded.css` into `vendor/bpmn-js/`.
