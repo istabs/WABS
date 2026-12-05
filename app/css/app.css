@@ -75,7 +75,8 @@ main:has(.designer) { max-width: none; padding: 0; }
 .designer > .banner { margin: 8px 16px; }
 .designer-main { flex: 1; display: flex; min-height: 0; }
 .designer-canvas { flex: 1; min-width: 0; position: relative; }
-.fit-btn { position: absolute; left: 12px; bottom: 12px; z-index: 10; width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; }
+.fit-btn { position: absolute; left: 12px; bottom: 12px; z-index: 10; width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+.fit-btn-1 { left: 52px; font-size: 12px; font-weight: 600; }
 .splitter { width: 6px; margin: 0 -3px; flex: none; cursor: col-resize; position: relative; z-index: 11; touch-action: none; }
 .splitter:hover, .splitter.dragging { background: var(--accent, #8aa4d6); opacity: .5; }
 .designer-panel { flex: none; width: 380px; border-left: 1px solid var(--line); overflow: auto; padding: 12px 16px; background: #fcfcfd; }

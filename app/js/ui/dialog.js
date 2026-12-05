@@ -19,6 +19,29 @@
     });
   }
 
+  var FIT_PAD = 16;   // margem (px) junto às bordas nos ajustes
+
+  /* Ajusta o diagrama à largura da janela, alinhado ao topo (a altura pode exceder e fazer scroll). */
+  ui.fitWidth = function (canvas) {
+    canvas.resized();
+    canvas.zoom('fit-viewport', 'auto');   // repõe a vista e dá o tamanho do diagrama
+    var inner = canvas.viewbox().inner, outer = canvas.viewbox().outer;
+    if (!inner || !inner.width) return;
+    var scale = (outer.width - 2 * FIT_PAD) / inner.width;
+    canvas.viewbox({ x: inner.x - FIT_PAD / scale, y: inner.y - FIT_PAD / scale, width: outer.width / scale, height: outer.height / scale });
+  };
+
+  /* Tamanho original (zoom 100%), ao topo; à esquerda, ou centrado se couber na largura. */
+  ui.fitOriginal = function (canvas) {
+    canvas.resized();
+    canvas.zoom('fit-viewport', 'auto');
+    var inner = canvas.viewbox().inner, outer = canvas.viewbox().outer;
+    if (!inner) return;
+    // à esquerda se for mais largo que a janela; centrado na horizontal se couber
+    var x = inner.width + 2 * FIT_PAD < outer.width ? inner.x - (outer.width - inner.width) / 2 : inner.x - FIT_PAD;
+    canvas.viewbox({ x: x, y: inner.y - FIT_PAD, width: outer.width, height: outer.height });
+  };
+
   // Divisória arrastável à esquerda de um painel lateral; a largura fica guardada entre visitas.
   ui.splitter = function (panel, onResize) {
     var key = 'wabs.panelWidth', min = 260;

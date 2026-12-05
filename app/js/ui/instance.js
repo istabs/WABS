@@ -69,8 +69,9 @@
     var selected = null;
     var marked = [];   // [{id, cls}] marcadores aplicados no diagrama
 
-    var fitBtn = h('button', { class: 'fit-btn', title: t('Ajustar o diagrama à janela'), onclick: function () { canvas.resized(); canvas.zoom('fit-viewport', 'auto'); } }, '⤢');
-    var canvasEl = h('div', { class: 'designer-canvas' }, fitBtn);
+    var fitBtn = h('button', { class: 'fit-btn', title: t('Ajustar o diagrama à janela'), innerHTML: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h14M6.5 6.5L3 10l3.5 3.5M13.5 6.5L17 10l-3.5 3.5"/></svg>', onclick: function () { ui.fitWidth(canvas); } });
+    var origBtn = h('button', { class: 'fit-btn fit-btn-1', title: t('Tamanho original (100%)'), onclick: function () { ui.fitOriginal(canvas); } }, '1:1');
+    var canvasEl = h('div', { class: 'designer-canvas' }, fitBtn, origBtn);
     var panelEl = h('div', { class: 'instance-panel-body' });
     var barState = h('span');
     var barBtns = h('span', { class: 'btns' });
@@ -95,7 +96,7 @@
     var eventBus = viewer.get('eventBus');
     WF.ctx.viewer = viewer;
 
-    ctx.afterMount = function () { canvas.resized(); canvas.zoom('fit-viewport', 'auto'); };
+    ctx.afterMount = function () { ui.fitOriginal(canvas); };
     ctx.cleanup = function () { viewer.destroy(); if (WF.ctx.viewer === viewer) WF.ctx.viewer = null; };
 
     function nameOf(id) { var n = graph.nodes[id]; return (n && n.name) || id; }
