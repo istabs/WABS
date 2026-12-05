@@ -39,6 +39,11 @@
   }
 
   function use(storage, demo) {
+    // Ao trocar de pasta, a rota atual (#/w/<id>…) refere-se à pasta antiga: volta ao início.
+    if (ctx.repo && location.hash && location.hash !== '#/') {
+      history.replaceState(null, '', location.pathname + location.search + '#/');
+      lastHash = location.hash;
+    }
     ctx.storage = storage; ctx.demo = !!demo; ctx.readOnly = !!storage.readOnly; ctx.dirty = false;
     ctx.repo = new WF.repo.Repo(storage);
     paintHeader();

@@ -88,8 +88,9 @@
     var id = wf.id;
 
     /* ---------- estrutura da página ---------- */
-    var fitBtn = h('button', { class: 'fit-btn', title: t('Ajustar o diagrama à janela'), onclick: function () { canvas.resized(); canvas.zoom('fit-viewport', 'auto'); } }, '⤢');
-    var canvasEl = h('div', { class: 'designer-canvas' }, fitBtn);
+    var fitBtn = h('button', { class: 'fit-btn', title: t('Ajustar o diagrama à janela'), innerHTML: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h14M6.5 6.5L3 10l3.5 3.5M13.5 6.5L17 10l-3.5 3.5"/></svg>', onclick: function () { ui.fitWidth(canvas); } });
+    var origBtn = h('button', { class: 'fit-btn fit-btn-1', title: t('Tamanho original (100%)'), onclick: function () { ui.fitOriginal(canvas); } }, '1:1');
+    var canvasEl = h('div', { class: 'designer-canvas' }, fitBtn, origBtn);
     var panelEl = h('div', { class: 'designer-panel-body' });
     var warnEl = h('div', { class: 'designer-warnings' });
     var saveBtn = h('button', { class: 'primary', disabled: true, onclick: function () { save(); } }, t('Gravar'));
@@ -133,8 +134,7 @@
     if (loaded.missingDiagram && !ro) setDirty(true);
 
     ctx.afterMount = function () {
-      canvas.resized();
-      canvas.zoom('fit-viewport', 'auto');
+      ui.fitOriginal(canvas);
     };
     function onKey(e) {
       if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
@@ -430,7 +430,7 @@
       try {
         var text = await file.text();
         var res = await modeler.importXML(text);
-        canvas.zoom('fit-viewport', 'auto');
+        ui.fitOriginal(canvas);
         show(null);
         setDirty(true);
         scheduleValidate();
