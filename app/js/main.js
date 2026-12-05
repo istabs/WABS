@@ -25,7 +25,7 @@
   function paintHeader(pending) {
     document.title = t('Workflows BPMN');
     WF.util.fill(hdr,
-      h('a', { class: 'brand', href: '#/' }, h('img', { class: 'brand-icon', src: 'assets/icon-192.png', alt: '', width: 22, height: 22 }), t('Workflows BPMN')),
+      h('a', { class: 'brand', href: '#/instances' }, h('img', { class: 'brand-icon', src: 'assets/icon-192.png', alt: '', width: 22, height: 22 }), t('Workflows BPMN')),
       h('span', { class: 'version', title: t('Versão') }, 'v' + WF.version),
       ctx.storage && h('span', { class: 'folder', title: t('Pasta de dados') }, '📁 ' + folderName()),
       ctx.storage && h('span', { class: 'mode ' + (ctx.demo ? 'demo' : ctx.readOnly ? 'ro' : 'rw') }, modeText()),
@@ -39,9 +39,9 @@
   }
 
   function use(storage, demo) {
-    // Ao trocar de pasta, a rota atual (#/w/<id>…) refere-se à pasta antiga: volta ao início.
-    if (ctx.repo && location.hash && location.hash !== '#/') {
-      history.replaceState(null, '', location.pathname + location.search + '#/');
+    // Ao trocar de pasta, a rota atual (#/w/<id>…) refere-se à pasta antiga: volta à página por omissão (Instâncias).
+    if (ctx.repo && location.hash !== '#/instances') {
+      history.replaceState(null, '', location.pathname + location.search + '#/instances');
       lastHash = location.hash;
     }
     ctx.storage = storage; ctx.demo = !!demo; ctx.readOnly = !!storage.readOnly; ctx.dirty = false;
@@ -125,6 +125,8 @@
   });
 
   (async function start() {
+    // Página por omissão: Instâncias (a lista de workflows está em #/)
+    if (!location.hash) { history.replaceState(null, '', location.pathname + location.search + '#/instances'); lastHash = location.hash; }
     try {
       if (q.has('demo')) {
         await use(await S.openDemo(WF.exemplo, q.get('demo') === 'reset'), true);
