@@ -3,5 +3,5 @@
   "version": "1.0.1",
   "private": true,
   "description": "Aplicação de workflows BPMN sem servidor",
-  "scripts": { "start": "node serve.js", "test": "node --test tests/*.test.js" }
+  "scripts": { "start": "node serve.js", "bump": "node tools/bump.js", "test": "node --test tests/*.test.js" }
 }
