@@ -9,6 +9,8 @@
       h('a', { class: active === 'instances' ? 'on' : '', href: ui.router.href('instances') }, t('Por instâncias')));
   };
 
+  var sort = [{ key: 'name', dir: 'asc' }];   // mantém-se entre visitas
+
   ui.home = async function (el, ctx) {
     var repo = ctx.repo;
     var rows = await repo.listWorkflows();
@@ -45,21 +47,36 @@
       catch (e) { ui.toast(e.message, 'error'); }
     }
 
+    var columns = {
+      name: { label: function () { return t('Nome'); }, value: function (r) { return r.wf ? (r.wf.name || r.id) : r.id; } },
+      description: { label: function () { return t('Descrição'); }, value: function (r) { return r.wf ? r.wf.description : ''; } },
+      instances: { label: function () { return t('Instâncias'); }, value: function (r) { return r.error ? null : r.instanceCount; } }
+    };
+    var thead = h('thead'), tbody = h('tbody');
+    var table = h('table', { class: 'list' }, thead, tbody);
+    function paint() {
+      var ok = WF.util.multiSort(rows.filter(function (r) { return !r.error; }), sort, columns);
+      var shown = ok.concat(rows.filter(function (r) { return r.error; }));
+      thead.replaceChildren(h('tr', null,
+        ui.sortHeader(columns, 'name', sort, paint), ui.sortHeader(columns, 'description', sort, paint),
+        ui.sortHeader(columns, 'instances', sort, paint, 'num'), h('th', null, '')));
+      tbody.replaceChildren.apply(tbody, shown.map(function (row) {
+        if (row.error) return h('tr', { class: 'bad' }, h('td', null, row.id), h('td', { colspan: 2 }, t('Ficheiro inválido: {error}', { error: row.error })), h('td', null, ''));
+        return h('tr', { class: 'click', onclick: function () { location.hash = ui.router.href('workflow', { wf: row.id }); } },
+          h('td', null, h('a', { href: ui.router.href('workflow', { wf: row.id }) }, row.wf.name || row.id)),
+          h('td', { class: 'muted' }, row.wf.description),
+          h('td', { class: 'num' }, String(row.instanceCount)),
+          h('td', { class: 'actions' }, !ctx.readOnly && h('button', { class: 'link', onclick: function (e) { e.stopPropagation(); clone(row); } }, t('Clonar')), ' ', !ctx.readOnly && h('button', { class: 'link danger', onclick: function (e) { e.stopPropagation(); remove(row); } }, t('Apagar'))));
+      }));
+    }
+    paint();
+
     WF.util.fill(el,
       ui.entryTabs('workflows'),
       h('div', { class: 'page-head' },
         h('h1', null, t('Workflows')),
         !ctx.readOnly && h('button', { class: 'primary', onclick: create }, t('Novo workflow'))),
-      rows.length ? h('table', { class: 'list' },
-        h('thead', null, h('tr', null, h('th', null, t('Nome')), h('th', null, t('Descrição')), h('th', { class: 'num' }, t('Instâncias')), h('th', null, ''))),
-        h('tbody', null, rows.map(function (row) {
-          if (row.error) return h('tr', { class: 'bad' }, h('td', null, row.id), h('td', { colspan: 2 }, t('Ficheiro inválido: {error}', { error: row.error })), h('td', null, ''));
-          return h('tr', { class: 'click', onclick: function () { location.hash = ui.router.href('workflow', { wf: row.id }); } },
-            h('td', null, h('a', { href: ui.router.href('workflow', { wf: row.id }) }, row.wf.name || row.id)),
-            h('td', { class: 'muted' }, row.wf.description),
-            h('td', { class: 'num' }, String(row.instanceCount)),
-            h('td', { class: 'actions' }, !ctx.readOnly && h('button', { class: 'link', onclick: function (e) { e.stopPropagation(); clone(row); } }, t('Clonar')), ' ', !ctx.readOnly && h('button', { class: 'link danger', onclick: function (e) { e.stopPropagation(); remove(row); } }, t('Apagar'))));
-        }))) :
+      rows.length ? table : 
         h('p', { class: 'empty' }, ctx.readOnly ? t('Ainda não há workflows nesta pasta.') : t('Ainda não há workflows nesta pasta. Crie o primeiro com «Novo workflow».'))
     );
   };
