@@ -122,6 +122,8 @@ ul.checklist { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap
 .chk-extra { display: grid; grid-template-columns: 1fr auto; gap: 4px; margin: 6px 0 0 24px; }
 .chk-extra input { width: 100%; font-size: 12px; } .chk-extra input.note { grid-column: 1 / -1; }
 .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; }
+code.path { font-size: 12px; overflow-wrap: anywhere; background: #f3f4f6; border-radius: 4px; padding: 0 4px; }
+.local-link { overflow-wrap: anywhere; }
 a.ext { font-size: 12px; white-space: nowrap; }
 .badge.st-active { color: var(--accent); border-color: #b4c9f7; background: #eef3fe; } .badge.st-done { color: var(--ok); border-color: #a7d7b3; background: #eefaf1; }
 .badge.st-waiting { color: var(--warn); border-color: #e7c873; background: #fff8e6; } .badge.forced { color: var(--warn); border-color: #e7c873; }

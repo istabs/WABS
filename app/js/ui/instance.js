@@ -53,7 +53,26 @@
 
   // Só cria ligações para URIs seguros (http, https, mailto ou relativos)
   function safeHref(uri) { return WF.util.safeUri(uri); }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var ta = h('textarea', { style: 'position:fixed;opacity:0' }, text);
+      document.body.append(ta); ta.select();
+      try { document.execCommand('copy') ? resolve() : reject(new Error('copy')); } catch (e) { reject(e); } finally { ta.remove(); }
+    });
+  }
+  // Ficheiro local (file:///…): o browser não o abre a partir de uma página web; mostra-se o caminho para copiar
+  function localLink(path, text, cls) {
+    var btn = h('button', { type: 'button', class: 'link small copy-path', title: path }, t('Copiar caminho'));
+    btn.onclick = function () {
+      copyText(path).then(function () { btn.textContent = t('Copiado'); }, function () { btn.textContent = t('Não foi possível copiar'); });
+      setTimeout(function () { btn.textContent = t('Copiar caminho'); }, 1800);
+    };
+    return h('span', { class: 'local-link' }, text && h('span', { class: cls || '' }, text, ' '), h('code', { class: 'path' }, path), ' ', btn);
+  }
   function link(uri, text, cls) {
+    var local = WF.util.localPath(uri);
+    if (local) return localLink(local, text, cls);
     var href = safeHref(uri);
     return href ? h('a', { class: cls || 'ext', href: href, target: '_blank', rel: 'noopener noreferrer', title: uri,
       onclick: function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); ui.preview(href); } }, text || '↗') : null;

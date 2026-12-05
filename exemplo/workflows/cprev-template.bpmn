@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
   <bpmn:collaboration id="Collaboration_1mtxh3g">
-    <bpmn:participant id="Participant_1n40nyb" name="MNE" processRef="Process_tramitacao_cprev">
+    <bpmn:participant id="Participant_1n40nyb" name="Entidade" processRef="Process_tramitacao_cprev">
       <bpmn:participantMultiplicity />
     </bpmn:participant>
     <bpmn:participant id="Participant_1qkequ7" name="Concorrentes" processRef="Process_0fqs9jd" />
@@ -14,7 +14,7 @@
   </bpmn:collaboration>
   <bpmn:process id="Process_tramitacao_cprev" isExecutable="false">
     <bpmn:laneSet id="LaneSet_1yko67k">
-      <bpmn:lane id="Lane_1s5p129" name="DSCI">
+      <bpmn:lane id="Lane_1s5p129" name="Serviço A">
         <bpmn:flowNodeRef>Activity_1ubgbsy</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_1q2w7th</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_03c7pxb</bpmn:flowNodeRef>
@@ -24,7 +24,7 @@
         <bpmn:flowNodeRef>Activity_075jb38</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_1ljc7gm</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_0owyv8b" name="UMC">
+      <bpmn:lane id="Lane_0owyv8b" name="Serviço B">
         <bpmn:flowNodeRef>Activity_0wi6qz0</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_0r4m9cd</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_04llxs9</bpmn:flowNodeRef>
@@ -93,7 +93,7 @@
         <bpmn:targetRef>DataStoreReference_0grk3io</bpmn:targetRef>
       </bpmn:dataOutputAssociation>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_1ljc7gm" name="ISMN">
+    <bpmn:userTask id="Activity_1ljc7gm" name="Verificação">
       <bpmn:incoming>Flow_0b02b23</bpmn:incoming>
       <bpmn:outgoing>Flow_0dyl5i4</bpmn:outgoing>
       <bpmn:dataOutputAssociation id="DataOutputAssociation_07bos5k">

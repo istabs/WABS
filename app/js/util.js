@@ -89,6 +89,18 @@
     if (/^[\\/]{2}/.test(s) && /^[\\]/.test(s)) return null;
     return uri.trim();
   }
+  // Caminho de ficheiro local a partir de "file:///…" (decodificado). Não é uma ligação clicável: os browsers
+  // não abrem file: a partir de páginas http(s), por isso a app mostra o caminho para ser copiado.
+  function localPath(uri) {
+    if (typeof uri !== 'string') return null;
+    var m = /^file:\/\/([^/?#]*)([^?#]*)/i.exec(uri.trim());
+    if (!m) return null;
+    var host = m[1], path = m[2];
+    try { path = decodeURIComponent(path); } catch (e) { /* mantém o texto como está */ }
+    if (/[\u0000-\u001f\u007f]/.test(path) || (!host && !path)) return null;
+    if (host && host.toLowerCase() !== 'localhost') path = '//' + host + path;   // partilha de rede (UNC)
+    return /^\/[a-z]:[\/\\]/i.test(path) ? path.slice(1) : path;               // file:///C:/x → C:/x
+  }
   function folderLabel(f) { return (f || []).join(' / '); }
 
   var COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -123,5 +135,5 @@
   }
 
   return { slug: slug, randomId: randomId, nowIso: nowIso, h: h, fill: fill,
-    parseFolder: parseFolder, safeUri: safeUri, folderLabel: folderLabel, compareValues: compareValues, multiSort: multiSort };
+    parseFolder: parseFolder, safeUri: safeUri, localPath: localPath, folderLabel: folderLabel, compareValues: compareValues, multiSort: multiSort };
 });
