@@ -134,8 +134,6 @@
     'Ficheiro alterado por fora': { en: 'File changed externally', fr: 'Fichier modifié en externe', de: 'Datei extern geändert' },
     'Substituir pela minha versão': { en: 'Replace with my version', fr: 'Remplacer par ma version', de: 'Durch meine Version ersetzen' },
     'Recarregar do disco': { en: 'Reload from disk', fr: 'Recharger depuis le disque', de: 'Von der Festplatte neu laden' },
-    'Por workflows': { en: 'By workflows', fr: 'Par workflows', de: 'Nach Workflows' },
-    'Por instâncias': { en: 'By instances', fr: 'Par instances', de: 'Nach Instanzen' },
     'Novo workflow': { en: 'New workflow', fr: 'Nouveau workflow', de: 'Neuer Workflow' },
     'Criar': { en: 'Create', fr: 'Créer', de: 'Erstellen' },
     'Apagar workflow': { en: 'Delete workflow', fr: 'Supprimer le workflow', de: 'Workflow löschen' },

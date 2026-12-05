@@ -5,8 +5,8 @@
   // Separadores de entrada: por workflows (#/) ou por instâncias (#/instances)
   ui.entryTabs = function (active) {
     return h('nav', { class: 'tabs' },
-      h('a', { class: active === 'workflows' ? 'on' : '', href: ui.router.href('home') }, t('Por workflows')),
-      h('a', { class: active === 'instances' ? 'on' : '', href: ui.router.href('instances') }, t('Por instâncias')));
+      h('a', { class: active === 'instances' ? 'on' : '', href: ui.router.href('instances') }, t('Instâncias')),
+      h('a', { class: active === 'workflows' ? 'on' : '', href: ui.router.href('home') }, t('Workflows')));
   };
 
   var sort = [{ key: 'name', dir: 'asc' }];   // mantém-se entre visitas
