@@ -120,6 +120,14 @@ event = "complete"
 element = "Activity_Docs"
 ```
 
+## Links to documents
+
+A document link accepts `http(s)://` addresses, `mailto:` and relative paths. For a file on your own computer, enter a
+`file:///` address, for example `file:///home/user/Documents/Project/report.pdf` (on Windows, `file:///C:/Documents/report.pdf`;
+spaces may be written as `%20` or left as they are). Browsers do not open `file:` links from a web page, so the app shows the
+path as text with a **Copy path** button, to paste into your file manager or a viewer. Paths are specific to each computer: for
+a document that others must open too, use a shared `https://` link.
+
 ## Organising instances in folders
 
 Instances can be arranged in a hierarchy of **any structure and depth**, such as `2026/Subject`, `Subject/2026` or

@@ -52,3 +52,12 @@ test('router: %-sequência malformada dá notfound em vez de lançar', () => {
   assert.equal(global.WF.ui.router.parse('#/w/x/i/y').name, 'instance');
   delete global.WF;
 });
+
+test('localPath: file:/// vira caminho local decodificado; outros esquemas não', () => {
+  const { localPath } = require('../app/js/util.js');
+  assert.equal(localPath('file:///home/ana/Docs/Projeto%20X/a.pdf'), '/home/ana/Docs/Projeto X/a.pdf');
+  assert.equal(localPath('file:///C:/Docs/a.pdf'), 'C:/Docs/a.pdf');
+  assert.equal(localPath('file://servidor/partilha/a.pdf'), '//servidor/partilha/a.pdf');
+  assert.equal(localPath('file://localhost/tmp/a.pdf'), '/tmp/a.pdf');
+  for (const no of ['https://a.pt/x.pdf', '/home/ana/a.pdf', 'file:', 'file://', '', null]) assert.equal(localPath(no), null, String(no));
+});
