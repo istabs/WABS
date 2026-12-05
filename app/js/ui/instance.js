@@ -511,6 +511,7 @@
       var cards = expandedIds().map(function (id) { return d.nodes[id].kind === 'xor' ? decisionCard(d.nodes[id]) : card(d.nodes[id]); });
       var warnings = d.warnings.map(function (w) { return w.message; });
       fill(panelEl,
+        h('h2', { class: 'panel-title' }, inst.title || inst.id),
         ro && h('div', { class: 'banner warn' }, t('Pasta aberta só para leitura: não é possível alterar a instância.')),
         inst.cancelled && h('div', { class: 'banner error' }, t('Esta instância está cancelada. Reative-a para continuar.')),
         d.status === 'done' && !inst.cancelled && h('div', { class: 'banner ok' }, t('Instância concluída.')),
