@@ -1,6 +1,6 @@
 {
-  "name": "Workflows BPMN",
-  "short_name": "Workflows",
+  "name": "WABS",
+  "short_name": "WABS",
   "description": "Desenhar workflows BPMN e seguir instâncias, sem servidor",
   "start_url": "./",
   "scope": "./",
