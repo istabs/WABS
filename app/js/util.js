@@ -101,6 +101,28 @@
     if (host && host.toLowerCase() !== 'localhost') path = '//' + host + path;   // partilha de rede (UNC)
     return /^\/[a-z]:[\/\\]/i.test(path) ? path.slice(1) : path;               // file:///C:/x → C:/x
   }
+  // Ligação "docs:pasta/ficheiro.pdf": caminho relativo à pasta de documentos escolhida no browser.
+  // Devolve o caminho normalizado (separador "/"), ou null se não for uma ligação docs: válida (sem "..", sem vazio).
+  function docsPath(uri) {
+    if (typeof uri !== 'string') return null;
+    var m = /^docs:(.*)$/i.exec(uri.trim());
+    if (!m) return null;
+    var p = m[1];
+    try { p = decodeURIComponent(p); } catch (e) { /* mantém o texto como está */ }
+    var parts = p.replace(/\\/g, '/').split('/').filter(Boolean);
+    if (!parts.length || parts.some(function (x) { return x === '.' || x === '..' || /[\u0000-\u001f\u007f]/.test(x); })) return null;
+    return parts.join('/');
+  }
+  // Tipo MIME ao abrir um documento local. Nunca HTML/SVG/XML/JS: um blob: herda a origem da app, por isso
+  // esses ficheiros abrem como texto simples. Desconhecidos → download.
+  var DOC_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+    mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg',
+    txt: 'text/plain', md: 'text/plain', csv: 'text/plain', tsv: 'text/plain', json: 'text/plain', log: 'text/plain',
+    html: 'text/plain', htm: 'text/plain', svg: 'text/plain', xml: 'text/plain', js: 'text/plain' };
+  function docsType(name) {
+    var m = /\.([a-z0-9]+)$/i.exec(String(name));
+    return (m && DOC_TYPES[m[1].toLowerCase()]) || 'application/octet-stream';
+  }
   function folderLabel(f) { return (f || []).join(' / '); }
 
   var COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -135,5 +157,5 @@
   }
 
   return { slug: slug, randomId: randomId, nowIso: nowIso, h: h, fill: fill,
-    parseFolder: parseFolder, safeUri: safeUri, localPath: localPath, folderLabel: folderLabel, compareValues: compareValues, multiSort: multiSort };
+    parseFolder: parseFolder, safeUri: safeUri, localPath: localPath, docsPath: docsPath, docsType: docsType, folderLabel: folderLabel, compareValues: compareValues, multiSort: multiSort };
 });

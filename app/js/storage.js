@@ -148,9 +148,9 @@
       });
     }), 2000);
   }
-  function saveHandle(h) { return kv('readwrite', function (s) { return s.put(h, 'dir'); }).catch(function () {}); }
-  function loadHandle() { return kv('readonly', function (s) { return s.get('dir'); }).catch(function () { return null; }); }
-  function forgetHandle() { return kv('readwrite', function (s) { return s.delete('dir'); }).catch(function () {}); }
+  function saveHandle(h, key) { return kv('readwrite', function (s) { return s.put(h, key || 'dir'); }).catch(function () {}); }
+  function loadHandle(key) { return kv('readonly', function (s) { return s.get(key || 'dir'); }).catch(function () { return null; }); }
+  function forgetHandle(key) { return kv('readwrite', function (s) { return s.delete(key || 'dir'); }).catch(function () {}); }
 
   // Escolher uma pasta (exige gesto do utilizador)
   async function pickFolder() {
@@ -176,6 +176,31 @@
     return new FolderStorage(handle);
   }
 
+  /* ---------- pasta de documentos (só leitura): resolve ligações "docs:caminho" ---------- */
+
+  function DocsFolder(handle) { this.handle = handle; this.name = handle.name; }
+  // Permissão de leitura; pedir exige um gesto do utilizador (o clique na ligação)
+  DocsFolder.prototype.ensure = async function () {
+    if ((await this.handle.queryPermission({ mode: 'read' })) === 'granted') return true;
+    return (await this.handle.requestPermission({ mode: 'read' })) === 'granted';
+  };
+  DocsFolder.prototype.file = async function (path) {
+    var parts = splitPath(path), name = parts.pop(), d = this.handle;
+    if (!name || parts.concat(name).some(function (x) { return x === '.' || x === '..'; })) throw new Error(t('Caminho inválido.'));
+    for (var i = 0; i < parts.length; i++) d = await d.getDirectoryHandle(parts[i]);
+    return (await d.getFileHandle(name)).getFile();
+  };
+  async function pickDocs() {
+    var h = await root.showDirectoryPicker({ mode: 'read', id: 'workflow-docs' });
+    await saveHandle(h, 'docs');
+    return new DocsFolder(h);
+  }
+  async function restoreDocs() {
+    if (!canPick) return null;
+    var h = await loadHandle('docs');
+    return h ? new DocsFolder(h) : null;
+  }
+
   // Modo demonstração: OPFS semeado com os ficheiros de exemplo.
   // Se o OPFS estiver bloqueado (ex.: página aberta por file://), usa memória volátil.
   async function openDemo(seed, reset) {
@@ -197,6 +222,6 @@
   return {
     FolderStorage: FolderStorage, MemoryStorage: MemoryStorage, ReadOnlyStorage: ReadOnlyStorage,
     canPick: canPick, pickFolder: pickFolder, restoreFolder: restoreFolder, grantFolder: grantFolder,
-    forgetHandle: forgetHandle, openDemo: openDemo
+    forgetHandle: forgetHandle, DocsFolder: DocsFolder, pickDocs: pickDocs, restoreDocs: restoreDocs, openDemo: openDemo
   };
 });

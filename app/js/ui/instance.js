@@ -73,6 +73,8 @@
   function link(uri, text, cls) {
     var local = WF.util.localPath(uri);
     if (local) return localLink(local, text, cls);
+    var doc = WF.util.docsPath(uri);
+    if (doc) return h('a', { class: cls || 'ext', href: '#', title: uri, onclick: function (e) { e.preventDefault(); ui.docs.open(doc); } }, text || '↗');
     var href = safeHref(uri);
     return href ? h('a', { class: cls || 'ext', href: href, target: '_blank', rel: 'noopener noreferrer', title: uri,
       onclick: function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); ui.preview(href); } }, text || '↗') : null;

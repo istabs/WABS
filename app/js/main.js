@@ -32,6 +32,8 @@
       h('span', { class: 'spacer' }),
       ctx.demo && h('a', { class: 'btn', href: '?demo=reset' }, t('Repor demonstração')),
       ctx.demo && h('a', { class: 'btn', href: location.pathname }, t('Sair da demonstração')),
+      S.canPick && h('button', { class: 'docs-folder', title: t('Pasta de documentos: as ligações «docs:caminho» abrem ficheiros relativos a esta pasta'), onclick: pickDocs },
+        ui.docs.name() ? '📄 ' + ui.docs.name() : t('Pasta de documentos…')),
       !ctx.demo && ctx.storage && S.canPick && h('button', { onclick: pick }, t('Trocar pasta…')),
       !ctx.demo && ctx.storage && !S.canPick && fileInput(t('Abrir outra pasta…')),
       langSelect()
@@ -56,6 +58,8 @@
     try { await use(await S.pickFolder()); }
     catch (e) { if (e.name !== 'AbortError') ui.toast(e.message, 'error'); }
   }
+
+  async function pickDocs() { if (await ui.docs.pick()) paintHeader(); }
 
   function fileInput(label) {
     return h('label', { class: 'btn file' }, label,
@@ -127,6 +131,8 @@
   (async function start() {
     // Página por omissão: Instâncias (a lista de workflows está em #/)
     if (!location.hash) { history.replaceState(null, '', location.pathname + location.search + '#/instances'); lastHash = location.hash; }
+    await ui.docs.load();
+    paintHeader();
     try {
       if (q.has('demo')) {
         await use(await S.openDemo(WF.exemplo, q.get('demo') === 'reset'), true);
