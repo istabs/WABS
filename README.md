@@ -128,6 +128,12 @@ spaces may be written as `%20` or left as they are). Browsers do not open `file:
 path as text with a **Copy path** button, to paste into your file manager or a viewer. Paths are specific to each computer: for
 a document that others must open too, use a shared `https://` link.
 
+**Documents folder (Chrome, Edge).** To open a local file with one click, choose a **Documents folder…** in the header (read-only
+access, asked once; the browser may ask again after a restart) and write the link relative to it, for example
+`docs:reports/2026/summary.pdf`. The file opens in a new tab. Only files inside that folder can be reached (`..` is refused), and
+HTML, SVG and script files open as plain text. The same `docs:` link works for anyone who chooses a folder with the same
+structure. The folder choice is stored in this browser only.
+
 ## Organising instances in folders
 
 Instances can be arranged in a hierarchy of **any structure and depth**, such as `2026/Subject`, `Subject/2026` or

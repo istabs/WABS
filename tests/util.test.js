@@ -61,3 +61,14 @@ test('localPath: file:/// vira caminho local decodificado; outros esquemas não'
   assert.equal(localPath('file://localhost/tmp/a.pdf'), '/tmp/a.pdf');
   for (const no of ['https://a.pt/x.pdf', '/home/ana/a.pdf', 'file:', 'file://', '', null]) assert.equal(localPath(no), null, String(no));
 });
+
+test('docsPath: docs:caminho relativo, sem "..", e docsType nunca devolve HTML/SVG', () => {
+  const { docsPath, docsType } = require('../app/js/util.js');
+  assert.equal(docsPath('docs:requisitos/Relatorio%20final.pdf'), 'requisitos/Relatorio final.pdf');
+  assert.equal(docsPath('docs:/a\\b//c.pdf'), 'a/b/c.pdf');
+  assert.equal(docsPath('DOCS:x.txt'), 'x.txt');
+  for (const no of ['docs:', 'docs:../x.pdf', 'docs:a/../x', 'docs:./x', 'https://a.pt/x', 'x.pdf', null]) assert.equal(docsPath(no), null, String(no));
+  assert.equal(docsType('a.PDF'), 'application/pdf');
+  for (const f of ['a.html', 'a.svg', 'a.xml', 'a.js']) assert.equal(docsType(f), 'text/plain', f);
+  assert.equal(docsType('a.docx'), 'application/octet-stream');
+});
