@@ -4,12 +4,14 @@
 
   ui.instances = async function (el, ctx) {
     var all = await ctx.repo.listAllInstances();
+    var today = ui.today();
     var rows = all.map(function (r) {
       var wfName = r.wf ? (r.wf.name || r.wfId) : r.wfId;
       if (r.error || !r.graph) return { wfId: r.wfId, wfName: wfName, id: r.id, folder: r.folder || [], error: r.error || r.wfError };
       var d = WF.engine.derive(r.graph, r.wf, r.inst);
       return {
-        wfId: r.wfId, wfName: wfName, id: r.id, folder: r.folder || [], inst: r.inst, status: d.status, d: d,
+        wfId: r.wfId, wfName: wfName, id: r.id, folder: r.folder || [], inst: r.inst, status: d.status, d: d, al: WF.engine.alerts(d, today),
+        names: Object.keys(r.graph.nodes).reduce(function (m, k) { m[k] = r.graph.nodes[k].name; return m; }, {}),
         active: d.summary.active.map(function (a) { return d.nodes[a].name || a; })
       };
     });
@@ -21,6 +23,7 @@
       folder: { label: function () { return t('Pasta'); }, value: function (r) { return r.folder; } },
       status: { label: function () { return t('Estado'); }, value: function (r) { return r.status; } },
       active: { label: function () { return t('Atividades ativas'); }, value: function (r) { return r.active && r.active.join(', '); } },
+      deadline: { label: function () { return t('Prazo'); }, value: function (r) { return r.al && r.al.next; } },
       done: { label: function () { return t('Concluídas'); }, value: function (r) { return r.d && r.d.summary.done; } },
       updated: { label: function () { return t('Atualizada'); }, value: function (r) { return r.inst && r.inst.updated; } },
       created: { label: function () { return t('Criada'); }, value: function (r) { return r.inst && r.inst.created; } }
@@ -38,22 +41,23 @@
       shown = WF.util.multiSort(shown, state.sort, columns);
       if (sortBar) sortBar.refresh();
       count.textContent = t('{shown} de {total}', { shown: shown.length, total: rows.length });
-      var keys = ['title', 'wf', 'folder', 'status', 'active', 'done', 'updated'];
+      var keys = ['title', 'wf', 'folder', 'status', 'active', 'deadline', 'done', 'updated'];
       thead.replaceChildren(h('tr', null, keys.map(function (k) { return ui.sortHeader(columns, k, state.sort, paint, k === 'done' ? 'num' : ''); }), h('th')));
-      tbody.replaceChildren.apply(tbody, shown.length ? ui.groupedRows(shown, 8, state.group, function (r, depth) {
+      tbody.replaceChildren.apply(tbody, shown.length ? ui.groupedRows(shown, 9, state.group, function (r, depth) {
         var wfLink = h('a', { href: ui.router.href('workflow', { wf: r.wfId }), onclick: function (e) { e.stopPropagation(); } }, r.wfName);
-        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, wfLink), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 5 }, t('Ficheiro inválido: {error}', { error: r.error })));
+        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, wfLink), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
         var href = ui.router.href('instance', { wf: r.wfId, inst: r.id });
         return h('tr', { class: 'click', onclick: function () { location.hash = href; } },
           h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id)),
           h('td', null, wfLink),
           h('td', { class: 'folder' }, ui.folderText(r.folder)),
           h('td', null, h('span', { class: 'badge ' + r.status }, ui.STATUS[r.status])),
-          h('td', null, r.active.join(', ')),
+          h('td', null, ui.activeTags(h, r.d.summary.active, r.names, r.al)),
+          h('td', null, ui.deadlineCell(h, r.al)),
           h('td', { class: 'num' }, r.d.summary.done + '/' + r.d.summary.activities),
           h('td', null, ui.fmtDate(r.inst.updated)),
           h('td', { class: 'num' }, r.d.orphans.length ? h('span', { class: 'warn', title: t('Registos órfãos') }, '⚠ ' + r.d.orphans.length) : ''));
-      }) : [h('tr', null, h('td', { colspan: 8, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
+      }) : [h('tr', null, h('td', { colspan: 9, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
     }
 
     var sortBar = ui.sortBar(columns, state.sort, paint);
