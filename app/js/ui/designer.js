@@ -58,6 +58,32 @@
   }
   var INPUT_TYPE_CODES = ['text', 'date', 'today', 'money', 'number', 'real', 'list', 'checklist', 'bool'];
 
+  var UNIT_CODES = ['days', 'weeks', 'months'];
+  function unitName(code) {
+    switch (code) {
+      case 'days': return t('dias');
+      case 'weeks': return t('semanas');
+      case 'months': return t('meses');
+      default: return code;
+    }
+  }
+  function unitSelect(value, disabled, onchange) {
+    return h('select', { class: 'unit', disabled: disabled, onchange: function (e) { onchange(e.target.value); } },
+      UNIT_CODES.map(function (u) { return h('option', { value: u, selected: u === value }, unitName(u)); }));
+  }
+  function intInput(value, disabled, oninput) {
+    return h('input', { type: 'number', min: 0, step: 1, class: 'amount', value: value, disabled: disabled,
+      oninput: function (e) { var n = parseInt(e.target.value, 10); oninput(isFinite(n) && n >= 0 ? n : 0); } });
+  }
+  function isTimerEvent(bo) {
+    return bo.$instanceOf('bpmn:BoundaryEvent') && (bo.eventDefinitions || []).some(function (d) { return d.$instanceOf('bpmn:TimerEventDefinition'); });
+  }
+  // Duração ISO do diagrama (<timeDuration>P5D</timeDuration>), como texto, ou ''
+  function diagramDuration(bo) {
+    var def = (bo.eventDefinitions || []).filter(function (d) { return d.$instanceOf('bpmn:TimerEventDefinition'); })[0];
+    return (def && def.timeDuration && def.timeDuration.body || '').trim();
+  }
+
   function isActivity(bo) { return bo && bo.$instanceOf && bo.$instanceOf('bpmn:Activity'); }
 
   // Data Objects/Stores ligados como entrada (dataInputAssociation) — igual ao bpmn-graph
@@ -196,6 +222,8 @@
         parts.push(h('p', { class: 'small' }, t('Este documento entra automaticamente na lista de entregáveis das atividades a que está ligado (seta do Data Object para a atividade).')),
           users.length ? h('p', { class: 'small' }, t('Ligado a: {list}', { list: users.map(function (u) { return u.businessObject.name || u.id; }).join(', ') }))
                        : h('p', { class: 'small warn' }, t('Ainda não está ligado a nenhuma atividade.')));
+      } else if (isTimerEvent(bo)) {
+        parts.push(h('div', { 'data-role': 'timer' }));
       } else if (bo.$instanceOf('bpmn:ExclusiveGateway')) {
         parts.push(h('p', { class: 'small' }, t('Nas instâncias, a decisão é tomada escolhendo um dos fluxos de saída; dê um nome a cada fluxo (ex.: «Sim», «Não»).')));
       } else if (bo.$instanceOf('bpmn:ParallelGateway')) {
@@ -203,6 +231,40 @@
       }
       fill(panelEl, parts);
       if (isActivity(bo)) renderActivityConfig(element);
+      else if (isTimerEvent(bo)) renderTimerConfig(element);
+    }
+
+    // Vencimento de um evento de fronteira com timer: após o início da atividade, ou fração do prazo dela
+    function renderTimerConfig(element) {
+      var box = panelEl.querySelector('[data-role=timer]');
+      if (!box) return;
+      var bo = element.businessObject, tid = element.id, fromDiagram = diagramDuration(bo);
+      var cur = (wf.timers || {})[tid];
+      var mode = !cur ? 'none' : cur.fraction ? 'fraction' : 'after';
+      function set(v) { wf.timers = wf.timers || {}; if (v) wf.timers[tid] = v; else delete wf.timers[tid]; changed(); }
+      var body = [];
+      if (mode === 'after') body.push(h('div', { class: 'deadline-row' }, intInput(cur.amount, ro, function (n) { cur.amount = n; set(cur); }),
+        unitSelect(cur.unit, ro, function (u) { cur.unit = u; set(cur); }), h('span', { class: 'small muted' }, t('após o início da atividade'))));
+      if (mode === 'fraction') {
+        var fr = cur.fraction.split('/');
+        var upd = function () { var n = parseInt(num.value, 10), d = parseInt(den.value, 10); if (n > 0 && d > 0 && n <= d) set({ fraction: n + '/' + d }); else set({ fraction: (n || 0) + '/' + (d || 0) }); };
+        var num = h('input', { type: 'number', min: 1, step: 1, class: 'amount', value: fr[0], disabled: ro, oninput: upd });
+        var den = h('input', { type: 'number', min: 1, step: 1, class: 'amount', value: fr[1], disabled: ro, oninput: upd });
+        body.push(h('div', { class: 'deadline-row' }, num, ' / ', den, h('span', { class: 'small muted' }, t('do prazo da atividade'))));
+      }
+      fill(box,
+        h('h3', null, t('Vencimento')),
+        field(t('Quando vence'), h('select', { disabled: ro, 'data-role': 'timer-mode',
+          onchange: function (e) {
+            var m = e.target.value;
+            set(m === 'after' ? { amount: 5, unit: 'days' } : m === 'fraction' ? { fraction: '1/3' } : null);
+            renderTimerConfig(element);
+          } },
+          h('option', { value: 'none', selected: mode === 'none' }, fromDiagram ? t('Valor do diagrama ({value})', { value: fromDiagram }) : t('Sem vencimento')),
+          h('option', { value: 'after', selected: mode === 'after' }, t('Após o início da atividade')),
+          h('option', { value: 'fraction', selected: mode === 'fraction' }, t('Fração do prazo da atividade')))),
+        body,
+        h('p', { class: 'muted small' }, t('Depois de vencido, o evento fica em destaque na instância (a atividade passa a amarela, ou a vermelha se o evento a interrompe); o disparo continua a ser manual.')));
     }
 
     function renderActivityConfig(element) {
@@ -259,6 +321,32 @@
           } }));
       }
 
+      // Prazo da atividade: N dias/semanas/meses após a conclusão (prevista ou real) de outra atividade
+      function deadlineBox() {
+        var d = cfgOf(aid) && cfgOf(aid).deadline;
+        if (!d) return [h('p', { class: 'muted small' }, t('Sem prazo.')),
+          !ro && h('button', { 'data-act': 'add-deadline', onclick: function () {
+            ensureCfg(aid).deadline = { amount: 5, unit: 'days', after: '', basis: 'planned', warn: 0, warnUnit: 'days' }; changed(); rerender();
+          } }, t('+ Definir prazo'))];
+        var refs = registry.filter(function (e) { return e.type !== 'label' && isActivity(e.businessObject) && e.id !== aid; })
+          .map(function (e) { return { id: e.id, name: e.businessObject.name || e.id }; });
+        if (d.after && !refs.some(function (r) { return r.id === d.after; })) refs.push({ id: d.after, name: t('(inexistente) {id}', { id: d.after }) });
+        return [
+          h('div', { class: 'deadline-row' }, intInput(d.amount, ro, function (n) { d.amount = n; changed(); }), unitSelect(d.unit, ro, function (u) { d.unit = u; changed(); }),
+            h('span', { class: 'small muted' }, t('após'))),
+          field(t('Contar a partir de'), h('select', { disabled: ro, 'data-role': 'deadline-after', onchange: function (e) {
+              d.after = e.target.value; if (!d.after) d.basis = 'planned'; changed(); rerender();
+            } },
+            h('option', { value: '', selected: !d.after }, t('Início da instância')),
+            refs.map(function (r) { return h('option', { value: r.id, selected: r.id === d.after }, r.name); }))),
+          d.after && field(t('Data de referência'), h('select', { disabled: ro, 'data-role': 'deadline-basis', onchange: function (e) { d.basis = e.target.value; changed(); } },
+            h('option', { value: 'planned', selected: d.basis !== 'actual' }, t('Conclusão prevista (o prazo dessa atividade)')),
+            h('option', { value: 'actual', selected: d.basis === 'actual' }, t('Conclusão real (estimada até ser concluída)')))),
+          field(t('Aviso de risco'), h('div', { class: 'deadline-row' }, intInput(d.warn || 0, ro, function (n) { d.warn = n; changed(); }),
+            unitSelect(d.warnUnit || 'days', ro, function (u) { d.warnUnit = u; changed(); }), h('span', { class: 'small muted' }, t('antes do prazo (0 = sem aviso)')))),
+          !ro && h('button', { class: 'link', 'data-act': 'remove-deadline', onclick: function () { delete cfgOf(aid).deadline; changed(); rerender(); } }, t('Remover prazo'))];
+      }
+
       var list = h('ol', { class: 'inputs' }, inputs.map(function (inp, idx) {
         var move = function (delta) {
           var c = materialize(), j = idx + delta;
@@ -298,6 +386,8 @@
       }));
 
       fill(box,
+        h('h3', null, t('Prazo')),
+        deadlineBox(),
         h('h3', null, t('Entregáveis') + ' ', h('span', { class: 'muted' }, '(' + inputs.length + ')')),
         inputs.length ? list : h('p', { class: 'muted small' }, t('Sem entregáveis.')),
         !ro && h('button', { onclick: function () {
@@ -338,7 +428,7 @@
           warnings.push({ element: nid, message: n.name ? t('As saídas do gateway «{name}» devem ter nome, para a decisão nas instâncias.', { name: n.name }) : t('As saídas do gateway {name} devem ter nome, para a decisão nas instâncias.', { name: nid }) });
         }
       });
-      model.validateWorkflow({ activities: acts }, byAct).forEach(function (w) { warnings.push({ element: w.activity, message: w.message }); });
+      model.validateWorkflow({ activities: acts, timers: wf.timers }, byAct, graph).forEach(function (w) { warnings.push({ element: w.activity, message: w.message }); });
 
       fill(warnEl, warnings.length > 0 && [
         h('h3', null, t('Avisos ({n})', { n: warnings.length })),
@@ -386,7 +476,7 @@
       var xml = (await modeler.saveXML({ format: true })).xml;
       var graph = WF.bpmnGraph.fromXml(xml);
       var nodes = Object.keys(graph.nodes).map(function (k) { return graph.nodes[k]; }).filter(function (n) { return n.kind === 'activity'; });
-      var out = Object.assign({}, wf, { activities: model.rebuildActivities(wf.activities, nodes) });
+      var out = Object.assign({}, wf, { activities: model.rebuildActivities(wf.activities, nodes), timers: model.rebuildTimers(wf.timers, graph) });
 
       // Resumo de impacto: que instâncias mudam de estado com esta gravação?
       if (saved.graph && !loaded.missingDiagram) {
