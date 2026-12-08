@@ -2,11 +2,20 @@
 	"folders": [
 		{
 			"path": "."
+		},
+		{
+			"path": "../../Work/WorkflowsMNE"
 		}
 	],
 	"settings": {
 		"files.readonlyInclude": {
-			"**/*.csv": true
-		}
+			"**/*.csv": true,
+			"/Users/abs/Work/WorkflowsMNE/**": true
+		},
+		"readonlyPaths.patterns": [
+			"**/*.csv",
+			"/Users/abs/Work/WorkflowsMNE/**"
+		],
+		"files.readonlyExclude": {}
 	}
 }
