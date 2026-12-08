@@ -36,6 +36,36 @@
     return (date || new Date()).toISOString().replace(/\.\d{3}Z$/, 'Z');
   }
 
+  // Data local 'AAAA-MM-DD' de um instante ISO ('' se inválido)
+  function localDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function ymdMs(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd));
+    if (!m) return NaN;
+    var ms = Date.UTC(+m[1], m[2] - 1, +m[3]);
+    return new Date(ms).toISOString().slice(0, 10) === ymd ? ms : NaN;
+  }
+  // 'AAAA-MM-DD' + n dias/semanas/meses (n pode ser negativo). Meses de calendário, com ajuste ao fim do mês
+  // (31 jan + 1 mês = 28/29 fev). '' se a data ou a unidade forem inválidas.
+  function addPeriod(ymd, n, unit) {
+    var ms = ymdMs(ymd);
+    if (isNaN(ms) || !isFinite(n)) return '';
+    var d = new Date(ms);
+    if (unit === 'days' || unit === 'weeks') d = new Date(ms + n * (unit === 'weeks' ? 7 : 1) * 86400000);
+    else if (unit === 'months') {
+      var day = d.getUTCDate(), total = d.getUTCFullYear() * 12 + d.getUTCMonth() + n;
+      var y = Math.floor(total / 12), mo = total - y * 12;
+      d = new Date(Date.UTC(y, mo, Math.min(day, new Date(Date.UTC(y, mo + 1, 0)).getUTCDate())));
+    } else return '';
+    if (isNaN(d) || d.getUTCFullYear() < 1 || d.getUTCFullYear() > 9999) return '';
+    return d.toISOString().slice(0, 10);
+  }
+  // Dias de a até b (positivo se b é depois de a); NaN se alguma data for inválida
+  function diffDays(a, b) { return Math.round((ymdMs(b) - ymdMs(a)) / 86400000); }
+
   // Helper mínimo de DOM: h('div', {class:'x', onclick: fn}, 'texto', outroNo)
   function h(tag, attrs) {
     var el = document.createElement(tag);
@@ -156,6 +186,6 @@
     }).map(function (x) { return x.r; });
   }
 
-  return { slug: slug, randomId: randomId, nowIso: nowIso, h: h, fill: fill,
+  return { slug: slug, randomId: randomId, nowIso: nowIso, localDate: localDate, addPeriod: addPeriod, diffDays: diffDays, h: h, fill: fill,
     parseFolder: parseFolder, safeUri: safeUri, localPath: localPath, docsPath: docsPath, docsType: docsType, folderLabel: folderLabel, compareValues: compareValues, multiSort: multiSort };
 });

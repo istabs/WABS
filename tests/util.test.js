@@ -72,3 +72,26 @@ test('docsPath: docs:caminho relativo, sem "..", e docsType nunca devolve HTML/S
   for (const f of ['a.html', 'a.svg', 'a.xml', 'a.js']) assert.equal(docsType(f), 'text/plain', f);
   assert.equal(docsType('a.docx'), 'application/octet-stream');
 });
+
+test('addPeriod: dias, semanas e meses (fim do mês, anos bissextos, negativos)', () => {
+  assert.equal(u.addPeriod('2026-12-30', 3, 'days'), '2027-01-02');
+  assert.equal(u.addPeriod('2026-12-01', 2, 'weeks'), '2026-12-15');
+  assert.equal(u.addPeriod('2026-01-31', 1, 'months'), '2026-02-28');
+  assert.equal(u.addPeriod('2028-01-31', 1, 'months'), '2028-02-29');
+  assert.equal(u.addPeriod('2026-11-15', 3, 'months'), '2027-02-15');
+  assert.equal(u.addPeriod('2026-01-15', -2, 'months'), '2025-11-15');
+  assert.equal(u.addPeriod('2026-03-10', -10, 'days'), '2026-02-28');
+  assert.equal(u.addPeriod('2026-12-01', 0, 'days'), '2026-12-01');
+  assert.equal(u.addPeriod('2026-02-30', 1, 'days'), '');
+  assert.equal(u.addPeriod('2026-12-01', 1, 'anos'), '');
+});
+
+test('diffDays e localDate', () => {
+  assert.equal(u.diffDays('2026-12-01', '2026-12-04'), 3);
+  assert.equal(u.diffDays('2026-12-04', '2026-12-01'), -3);
+  assert.equal(u.diffDays('2026-02-27', '2026-03-01'), 2);
+  assert.ok(Number.isNaN(u.diffDays('x', '2026-12-01')));
+  const d = new Date(2026, 11, 8, 12, 0, 0);
+  assert.equal(u.localDate(u.nowIso(d)), '2026-12-08');
+  assert.equal(u.localDate('lixo'), '');
+});

@@ -164,3 +164,26 @@ test('ids com separadores de caminho ou ponto inicial são rejeitados', () => {
   assert.throws(() => io.parseInstance('schema = 1\nid = "ok"\nworkflow = "../w"\n'), /inválido|Invalid/i);
   assert.throws(() => io.parseWorkflow('schema = 1\nid = "../w"\n'), /inválido|Invalid/i);
 });
+
+test('prazos e timers fazem round-trip e a forma é canónica', () => {
+  const io = require('../app/js/toml-io.js');
+  const wf = { schema: 1, id: 'x', name: 'X', description: '', updated: '2026-01-02T03:04:05Z', notes: '', activities: {
+    A: { name: 'A', inputs: [] },
+    B: { name: 'B', inputs: [], deadline: { amount: 10, unit: 'days', after: '', basis: 'planned', warn: 0, warnUnit: 'days' } },
+    C: { name: 'C', inputs: [], deadline: { amount: 2, unit: 'months', after: 'B', basis: 'actual', warn: 1, warnUnit: 'weeks' } } },
+    timers: { T1: { amount: 5, unit: 'days' }, T2: { fraction: '2/3' } } };
+  const text = io.serializeWorkflow(wf);
+  assert.match(text, /deadline = \{ amount = 10, unit = "days" \}/);
+  assert.match(text, /deadline = \{ amount = 2, unit = "months", after = "B", basis = "actual", warn = 1, warn_unit = "weeks" \}/);
+  assert.deepEqual(io.parseWorkflow(text), wf);
+  assert.equal(io.serializeWorkflow(io.parseWorkflow(text)), text);
+});
+
+test('prazos e timers inválidos são ignorados; workflow sem eles não ganha campos', () => {
+  const io = require('../app/js/toml-io.js');
+  const w = io.parseWorkflow('schema = 1\nid = "x"\n[activities.A]\ndeadline = { amount = -1 }\n[activities.B]\ndeadline = { amount = 3, unit = "anos", basis = "xx" }\n' +
+    '[timers.T1]\nfraction = "4/3"\n[timers.T2]\namount = "a"\n');
+  assert.equal(w.activities.A.deadline, undefined);
+  assert.deepEqual(w.activities.B.deadline, { amount: 3, unit: 'days', after: '', basis: 'planned', warn: 0, warnUnit: 'days' });
+  assert.equal(w.timers, undefined);
+});

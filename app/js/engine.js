@@ -26,8 +26,7 @@
    * por isso as fórmulas podem encadear-se. Ciclos e variáveis em falta dão "sem valor calculado".
    */
   function computeCalc(graph, wfActs, facts, created) {
-    var today = '';
-    if (created) { var cd = new Date(created); if (!isNaN(cd)) today = cd.getFullYear() + '-' + String(cd.getMonth() + 1).padStart(2, '0') + '-' + String(cd.getDate()).padStart(2, '0'); }
+    var today = created ? util.localDate(created) : '';
     var entries = [], byVar = {};
     Object.keys(graph.nodes).forEach(function (aid) {
       var n = graph.nodes[aid];
