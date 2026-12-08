@@ -4,5 +4,5 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.WF = root.WF || {}).version = api;
 })(typeof self !== 'undefined' ? self : globalThis, function () {
-  return '2.0.0';
+  return '3.0.0';
 });
