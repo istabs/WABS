@@ -46,7 +46,11 @@
 
   var UNITS = ['days', 'weeks', 'months'];
   function unitOf(v, def) { v = str(v); return UNITS.indexOf(v) >= 0 ? v : def; }
-  function count(v) { return typeof v === 'number' && isFinite(v) && v >= 0 && Math.floor(v) === v ? v : null; }
+  // Quantidade: número ≥ 0 ou texto numérico ('5'); frações arredondadas à unidade, para não se perder ao regravar
+  function count(v) {
+    if (typeof v === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(v)) v = Number(v);
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v) : null;
+  }
 
   // Prazo de uma atividade; null se for inválido (sem quantidade)
   function parseDeadline(v) {

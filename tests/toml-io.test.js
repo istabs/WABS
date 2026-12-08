@@ -187,3 +187,11 @@ test('prazos e timers inválidos são ignorados; workflow sem eles não ganha ca
   assert.deepEqual(w.activities.B.deadline, { amount: 3, unit: 'days', after: '', basis: 'planned', warn: 0, warnUnit: 'days' });
   assert.equal(w.timers, undefined);
 });
+
+test('prazo com quantidade em texto ou fracionária é lido (arredondado) e não se perde ao regravar', () => {
+  const io = require('../app/js/toml-io.js');
+  const w = io.parseWorkflow('schema = 1\nid = "x"\n[activities.A]\ndeadline = { amount = "5", unit = "weeks" }\n[activities.B]\ndeadline = { amount = 1.4, unit = "days" }\n');
+  assert.equal(w.activities.A.deadline.amount, 5);
+  assert.equal(w.activities.B.deadline.amount, 1);
+  assert.match(io.serializeWorkflow(w), /deadline = \{ amount = 5, unit = "weeks" \}/);
+});

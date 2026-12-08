@@ -115,7 +115,9 @@
       var p = String(cfg.fraction).split('/'), num = +p[0], den = +p[1];
       if (!deadline || !(num > 0) || !(den > 0)) return '';
       var span = util.diffDays(start, deadline.due);
-      return isNaN(span) ? '' : util.addPeriod(start, Math.round(span * num / den), 'days');
+      if (isNaN(span)) return '';
+      // início depois do prazo: a fração conta a partir do início (não há intervalo negativo)
+      return util.addPeriod(start, Math.round(Math.max(0, span) * num / den), 'days');
     }
     return util.addPeriod(start, cfg.amount, cfg.unit || 'days');
   }
@@ -239,15 +241,20 @@
       if (s.kind === 'end' && s.status === 'done') endFired = true;
     });
 
-    // Alcançáveis: o que ainda pode vir a ser executado a partir dos nós ativos/à espera (e dos eventos armados).
-    // Num gateway exclusivo com decisão gravada válida segue-se só o fluxo escolhido.
+    // Alcançáveis: o que vai ser executado a partir das atividades ativas/à espera. Só se alarma o que é certo:
+    // um gateway exclusivo ainda por decidir não se atravessa (os ramos não são prováveis até à decisão), e um
+    // evento de fronteira armado só conta se já disparou. Com decisão gravada segue-se só o fluxo escolhido.
     var reach = {}, stack = [];
     Object.keys(st).forEach(function (id) {
-      if (st[id].status === 'active' || st[id].status === 'waiting' || (st[id].kind === 'boundary' && st[id].armed)) { reach[id] = true; stack.push(id); }
+      if (st[id].status === 'active' || st[id].status === 'waiting') { reach[id] = true; stack.push(id); }
     });
     while (stack.length) {
       var cur = stack.pop(), gn = graph.nodes[cur], outs = gn.outgoing;
-      if (gn.kind === 'xor' && st[cur].decision && outs.indexOf(st[cur].decision) >= 0) outs = [st[cur].decision];
+      if (gn.kind === 'xor') {
+        if (!(st[cur].decision && outs.indexOf(st[cur].decision) >= 0)) outs = [];
+        else outs = [st[cur].decision];
+      }
+      if (gn.kind === 'boundary' && !st[cur].firedAt) outs = [];
       var nexts = outs.map(function (fid) { return graph.flows[fid].target; });
       if (gn.kind === 'activity') nexts = nexts.concat(boundariesOf(cur));
       nexts.forEach(function (nid) { if (!reach[nid]) { reach[nid] = true; stack.push(nid); } });
@@ -326,7 +333,7 @@
         if (s.done) {
           if (!s.deadline.estimated) {
             var by = util.diffDays(s.deadline.due, util.localDate(s.done));
-            if (by > 0) out.lateBy[id] = by;
+            if (by > 0 && !s.skipped) out.lateBy[id] = by;
           }
         } else if (s.status === 'active' || s.reachable) {
           if (!out.next || s.deadline.due < out.next) out.next = s.deadline.due;

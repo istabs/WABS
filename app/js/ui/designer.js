@@ -71,9 +71,12 @@
     return h('select', { class: 'unit', disabled: disabled, onchange: function (e) { onchange(e.target.value); } },
       UNIT_CODES.map(function (u) { return h('option', { value: u, selected: u === value }, unitName(u)); }));
   }
+  // Campo numérico: campo vazio ou inválido não altera o valor guardado; ao sair do campo repõe-se o último válido
   function intInput(value, disabled, oninput) {
-    return h('input', { type: 'number', min: 0, step: 1, class: 'amount', value: value, disabled: disabled,
-      oninput: function (e) { var n = parseInt(e.target.value, 10); oninput(isFinite(n) && n >= 0 ? n : 0); } });
+    var inp = h('input', { type: 'number', min: 0, step: 1, class: 'amount', value: value, disabled: disabled,
+      oninput: function (e) { var n = parseInt(e.target.value, 10); if (isFinite(n) && n >= 0) oninput(n); },
+      onchange: function (e) { if (!(isFinite(parseInt(e.target.value, 10)) && parseInt(e.target.value, 10) >= 0)) e.target.value = value; } });
+    return inp;
   }
   function isTimerEvent(bo) {
     return bo.$instanceOf('bpmn:BoundaryEvent') && (bo.eventDefinitions || []).some(function (d) { return d.$instanceOf('bpmn:TimerEventDefinition'); });
@@ -247,10 +250,16 @@
         unitSelect(cur.unit, ro, function (u) { cur.unit = u; set(cur); }), h('span', { class: 'small muted' }, t('após o início da atividade'))));
       if (mode === 'fraction') {
         var fr = cur.fraction.split('/');
-        var upd = function () { var n = parseInt(num.value, 10), d = parseInt(den.value, 10); if (n > 0 && d > 0 && n <= d) set({ fraction: n + '/' + d }); else set({ fraction: (n || 0) + '/' + (d || 0) }); };
+        // Só se guarda uma fração válida (1 ≤ n ≤ d); enquanto for inválida, mantém-se a última válida e avisa-se
+        var err = h('small', { class: 'calc-err' });
+        var upd = function () {
+          var n = parseInt(num.value, 10), d = parseInt(den.value, 10);
+          if (n > 0 && d > 0 && n <= d) { err.textContent = ''; set({ fraction: n + '/' + d }); }
+          else err.textContent = t('Fração inválida: use n/d com 1 ≤ n ≤ d; mantém-se o último valor válido.');
+        };
         var num = h('input', { type: 'number', min: 1, step: 1, class: 'amount', value: fr[0], disabled: ro, oninput: upd });
         var den = h('input', { type: 'number', min: 1, step: 1, class: 'amount', value: fr[1], disabled: ro, oninput: upd });
-        body.push(h('div', { class: 'deadline-row' }, num, ' / ', den, h('span', { class: 'small muted' }, t('do prazo da atividade'))));
+        body.push(h('div', { class: 'deadline-row' }, num, ' / ', den, h('span', { class: 'small muted' }, t('do prazo da atividade'))), err);
       }
       fill(box,
         h('h3', null, t('Vencimento')),
@@ -260,7 +269,7 @@
             set(m === 'after' ? { amount: 5, unit: 'days' } : m === 'fraction' ? { fraction: '1/3' } : null);
             renderTimerConfig(element);
           } },
-          h('option', { value: 'none', selected: mode === 'none' }, fromDiagram ? t('Valor do diagrama ({value})', { value: fromDiagram }) : t('Sem vencimento')),
+          h('option', { value: 'none', selected: mode === 'none' }, fromDiagram ? (/^P\d+[DWM]$/.test(fromDiagram) ? t('Valor do diagrama ({value})', { value: fromDiagram }) : t('Valor do diagrama não suportado ({value})', { value: fromDiagram })) : t('Sem vencimento')),
           h('option', { value: 'after', selected: mode === 'after' }, t('Após o início da atividade')),
           h('option', { value: 'fraction', selected: mode === 'fraction' }, t('Fração do prazo da atividade')))),
         body,

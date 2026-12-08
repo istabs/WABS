@@ -690,7 +690,8 @@ test('alerts: pendentes num ramo afastado por uma decisão não contam', () => {
   const g = gr('S:s X:x A:a B:a C:a E:e', 'S>X X>A=sim X>B=não A>C B>C C>E');
   const w = wf({ A: withDl({ amount: 1 }), B: withDl({ amount: 1 }), C: withDl({ amount: 2 }) });
   let d = E.derive(g, w, instN());
-  assert.deepEqual(E.alerts(d, '2026-12-10').byId, { A: 'late', B: 'late', C: 'late' }, 'antes da decisão ambos os ramos são possíveis');
+  assert.deepEqual(E.alerts(d, '2026-12-10').byId, {}, 'antes da decisão nenhum ramo é alarmado');
+  assert.equal(d.nodes.A.reachable, false);
   d = E.derive(g, w, instN({}, { X: 'X_A' }));
   assert.equal(d.nodes.B.reachable, false);
   assert.deepEqual(E.alerts(d, '2026-12-10').byId, { A: 'late', C: 'late' });
@@ -745,4 +746,19 @@ test('timers de fronteira: vencimento por duração ou fração do prazo; risco 
   g = mk(false, { amount: 5, unit: 'days' }); w = wf({ A: act('none', []) });
   let i = run(g, w, start(g, w), 'fireBoundary', { event: 'T' });
   assert.deepEqual(E.alerts(E.derive(g, w, i), '2026-12-20').timersDue, {});
+});
+
+test('alerts: atividade dispensada não fica com atraso; fração de timer com início depois do prazo', () => {
+  const g = gr('S:s A:a E:e', 'S>A A>E');
+  const w = wf({ A: withDl({ amount: 3 }) });
+  const d = E.derive(g, w, instN({ A: { done: at('2026-12-06'), skipped: true, forced: true } }));
+  assert.deepEqual(E.alerts(d, '2026-12-10').lateBy, {});
+  const d2 = E.derive(g, w, instN({ A: { done: at('2026-12-06') } }));
+  assert.deepEqual(E.alerts(d2, '2026-12-10').lateBy, { A: 2 });
+  const g3 = gr('S:s B:a E:e', 'S>B B>E');
+  g3.nodes.T = { id: 'T', kind: 'boundary', type: 'boundaryEvent', name: 't', incoming: [], outgoing: [], dataInputs: [], attachedTo: 'B', interrupting: false, trigger: 'timer' };
+  const w3 = Object.assign(wf({ B: withDl({ amount: 5 }) }), { timers: { T: { fraction: '1/3' } } });
+  const i3 = E.stamp(g3, w3, instN({}, {}, {}), at('2026-12-10'));
+  const d3 = E.derive(g3, w3, i3);
+  assert.equal(d3.nodes.T.timerDue, '2026-12-10', 'início depois do prazo: vence no próprio início, não antes');
 });

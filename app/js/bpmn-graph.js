@@ -133,6 +133,7 @@
                 var td = bl === 'timerEventDefinition' ? childrenByName(el.children[b], 'timeDuration')[0] : null;
                 var dm = td && /^P(\d+)([DWM])$/.exec((td.textContent || '').trim());
                 if (dm) node.duration = { amount: +dm[1], unit: { D: 'days', W: 'weeks', M: 'months' }[dm[2]] };
+                else if (td) warnings.push({ element: id, message: t('Duração {value} do evento de fronteira {label} não é suportada (use P5D, P2W ou P1M).', { value: (td.textContent || '').trim(), label: label(node) }) });
                 break;
               }
             }

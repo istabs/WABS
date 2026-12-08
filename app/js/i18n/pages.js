@@ -119,6 +119,8 @@
     'do prazo da atividade': { en: 'of the activity deadline', fr: 'du délai de l\'activité', de: 'der Aktivitätsfrist' },
     'Vencimento': { en: 'Due', fr: 'Échéance', de: 'Fälligkeit' },
     'Quando vence': { en: 'Due when', fr: 'Échéance', de: 'Fällig wann' },
+    'Valor do diagrama não suportado ({value})': { en: 'Diagram value not supported ({value})', fr: 'Valeur du diagramme non prise en charge ({value})', de: 'Wert aus dem Diagramm nicht unterstützt ({value})' },
+    'Fração inválida: use n/d com 1 ≤ n ≤ d; mantém-se o último valor válido.': { en: 'Invalid fraction: use n/d with 1 ≤ n ≤ d; the last valid value is kept.', fr: 'Fraction invalide : utilisez n/d avec 1 ≤ n ≤ d ; la dernière valeur valide est conservée.', de: 'Ungültiger Bruch: n/d mit 1 ≤ n ≤ d verwenden; der letzte gültige Wert bleibt erhalten.' },
     'Valor do diagrama ({value})': { en: 'Diagram value ({value})', fr: 'Valeur du diagramme ({value})', de: 'Wert aus dem Diagramm ({value})' },
     'Sem vencimento': { en: 'No due date', fr: 'Sans échéance', de: 'Ohne Fälligkeit' },
     'Após o início da atividade': { en: 'After the activity starts', fr: 'Après le début de l\'activité', de: 'Nach Beginn der Aktivität' },
