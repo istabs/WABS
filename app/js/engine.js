@@ -26,8 +26,7 @@
    * por isso as fórmulas podem encadear-se. Ciclos e variáveis em falta dão "sem valor calculado".
    */
   function computeCalc(graph, wfActs, facts, created) {
-    var today = '';
-    if (created) { var cd = new Date(created); if (!isNaN(cd)) today = cd.getFullYear() + '-' + String(cd.getMonth() + 1).padStart(2, '0') + '-' + String(cd.getDate()).padStart(2, '0'); }
+    var today = created ? util.localDate(created) : '';
     var entries = [], byVar = {};
     Object.keys(graph.nodes).forEach(function (aid) {
       var n = graph.nodes[aid];
@@ -68,6 +67,61 @@
     return out;
   }
 
+  /* ------------------------------ prazos ------------------------------ */
+
+  /*
+   * Prazo de cada atividade com `deadline` configurado: {aid: {due:'AAAA-MM-DD', estimated, warnFrom}}.
+   * Base: início da instância (sem `after`); data real de conclusão da referência (basis 'actual' e concluída);
+   * senão o prazo calculado da referência (estimado se basis 'actual' ou se o da referência for estimado).
+   * Sem base (referência inexistente, sem prazo ou ciclo) → a atividade fica sem prazo.
+   */
+  function computeDeadlines(graph, wfActs, instance) {
+    var facts = instance.activities || {}, memo = {}, state = {};
+    function isAct(id) { return graph.nodes[id] && graph.nodes[id].kind === 'activity'; }
+    function resolve(aid) {
+      if (state[aid] === 2) return memo[aid];
+      if (state[aid] === 1) return null; // ciclo
+      state[aid] = 1;
+      var r = null, d = wfActs[aid] && wfActs[aid].deadline;
+      if (d && isAct(aid)) {
+        var base = '', est = false;
+        if (!d.after) base = instance.created ? util.localDate(instance.created) : '';
+        else if (isAct(d.after)) {
+          var refDone = facts[d.after] && facts[d.after].done;
+          if (d.basis === 'actual' && refDone) base = util.localDate(refDone);
+          else {
+            var ref = resolve(d.after);
+            if (ref) { base = ref.due; est = d.basis === 'actual' || ref.estimated; }
+          }
+        }
+        var due = base ? util.addPeriod(base, d.amount, d.unit) : '';
+        if (due) r = { due: due, estimated: est, warnFrom: d.warn > 0 ? util.addPeriod(due, -d.warn, d.warnUnit) : '' };
+      }
+      memo[aid] = r;
+      state[aid] = 2;
+      return r;
+    }
+    var out = {};
+    Object.keys(wfActs || {}).forEach(function (aid) { var r = resolve(aid); if (r) out[aid] = r; });
+    return out;
+  }
+
+  // Vencimento de um timer de fronteira: início real da atividade + duração, ou + fração do prazo ('' se desconhecido)
+  function timerDueOf(cfg, startIso, deadline) {
+    if (!cfg || !startIso) return '';
+    var start = util.localDate(startIso);
+    if (!start) return '';
+    if (cfg.fraction) {
+      var p = String(cfg.fraction).split('/'), num = +p[0], den = +p[1];
+      if (!deadline || !(num > 0) || !(den > 0)) return '';
+      var span = util.diffDays(start, deadline.due);
+      if (isNaN(span)) return '';
+      // início depois do prazo: a fração conta a partir do início (não há intervalo negativo)
+      return util.addPeriod(start, Math.round(Math.max(0, span) * num / den), 'days');
+    }
+    return util.addPeriod(start, cfg.amount, cfg.unit || 'days');
+  }
+
   function blankActivity() { return { done: '', forced: false, skipped: false, checks: {} }; }
 
   /* ------------------------------ derivação ------------------------------ */
@@ -79,6 +133,7 @@
     var fires = instance.boundaries || {};
     var st = {};
     var calcAll = computeCalc(graph, wfActs, facts, instance.created);
+    var deadlines = computeDeadlines(graph, wfActs, instance);
 
     Object.keys(graph.nodes).forEach(function (id) {
       var n = graph.nodes[id];
@@ -106,10 +161,12 @@
         s.skipped = !!(f.done && f.skipped);
         s.ahead = false;
         s.stale = !!f.done && !s.ruleOk && !s.forced;
+        s.deadline = deadlines[id] || null;
+        s.reachable = false;
       }
       if (n.kind === 'boundary') {
         s.attachedTo = n.attachedTo; s.interrupting = n.interrupting; s.trigger = n.trigger;
-        s.firedAt = fires[id] || ''; s.armed = false;
+        s.firedAt = fires[id] || ''; s.armed = false; s.timerDue = '';
       }
       if (n.kind === 'xor') { s.decision = decisions[id] || ''; s.awaitingDecision = false; }
       st[id] = s;
@@ -184,6 +241,35 @@
       if (s.kind === 'end' && s.status === 'done') endFired = true;
     });
 
+    // Alcançáveis: o que vai ser executado a partir das atividades ativas/à espera. Só se alarma o que é certo:
+    // um gateway exclusivo ainda por decidir não se atravessa (os ramos não são prováveis até à decisão), e um
+    // evento de fronteira armado só conta se já disparou. Com decisão gravada segue-se só o fluxo escolhido.
+    var reach = {}, stack = [];
+    Object.keys(st).forEach(function (id) {
+      if (st[id].status === 'active' || st[id].status === 'waiting') { reach[id] = true; stack.push(id); }
+    });
+    while (stack.length) {
+      var cur = stack.pop(), gn = graph.nodes[cur], outs = gn.outgoing;
+      if (gn.kind === 'xor') {
+        if (!(st[cur].decision && outs.indexOf(st[cur].decision) >= 0)) outs = [];
+        else outs = [st[cur].decision];
+      }
+      if (gn.kind === 'boundary' && !st[cur].firedAt) outs = [];
+      var nexts = outs.map(function (fid) { return graph.flows[fid].target; });
+      if (gn.kind === 'activity') nexts = nexts.concat(boundariesOf(cur));
+      nexts.forEach(function (nid) { if (!reach[nid]) { reach[nid] = true; stack.push(nid); } });
+    }
+    var wfTimers = (workflow && workflow.timers) || {};
+    Object.keys(st).forEach(function (id) {
+      var s = st[id];
+      if (s.kind === 'activity') s.reachable = !!reach[id];
+      if (s.kind === 'boundary' && s.trigger === 'timer' && st[s.attachedTo]) {
+        var owner = st[s.attachedTo];
+        if (owner.status === 'active' || owner.done)
+          s.timerDue = timerDueOf(wfTimers[id] || graph.nodes[id].duration, startOf(instance, s.attachedTo), owner.deadline);
+      }
+    });
+
     var status;
     if (instance.cancelled) status = 'cancelled';
     else if (hasActive) status = 'active';
@@ -227,6 +313,40 @@
       var n = graph.nodes[bid];
       if (!n || n.kind !== 'boundary') out.push({ kind: 'boundary', id: bid });
     });
+    return out;
+  }
+
+  /*
+   * Riscos e atrasos de uma instância derivada, numa data `today` ('AAAA-MM-DD', local).
+   * Só contam atividades por concluir que estão ativas ou ainda alcançáveis. Atraso: today > prazo;
+   * risco: today >= prazo − antecedência. Timer armado vencido: não interrompente → risco, interrompente → atraso.
+   * -> { byId: {id: 'late'|'risk'}, late: [ids], risk: [ids], timersDue: {id: true}, lateBy: {id: dias}, next: 'AAAA-MM-DD' }
+   * lateBy: atividades concluídas depois de um prazo firme (dias de atraso na conclusão).
+   */
+  function alerts(d, today) {
+    var out = { byId: {}, late: [], risk: [], timersDue: {}, lateBy: {}, next: '' };
+    if (d.status === 'cancelled') return out;
+    function flag(id, level) { if (out.byId[id] !== 'late') out.byId[id] = level; }
+    Object.keys(d.nodes).forEach(function (id) {
+      var s = d.nodes[id];
+      if (s.kind === 'activity' && s.deadline) {
+        if (s.done) {
+          if (!s.deadline.estimated) {
+            var by = util.diffDays(s.deadline.due, util.localDate(s.done));
+            if (by > 0 && !s.skipped) out.lateBy[id] = by;
+          }
+        } else if (s.status === 'active' || s.reachable) {
+          if (!out.next || s.deadline.due < out.next) out.next = s.deadline.due;
+          if (today > s.deadline.due) flag(id, 'late');
+          else if (s.deadline.warnFrom && today >= s.deadline.warnFrom) flag(id, 'risk');
+        }
+      }
+      if (s.kind === 'boundary' && s.armed && s.timerDue && today >= s.timerDue) {
+        out.timersDue[id] = true;
+        flag(s.attachedTo, s.interrupting ? 'late' : 'risk');
+      }
+    });
+    Object.keys(out.byId).forEach(function (id) { out[out.byId[id]].push(id); });
     return out;
   }
 
@@ -662,6 +782,8 @@
     ruleOk: ruleOk,
     ruleText: ruleText,
     derive: derive,
+    computeDeadlines: computeDeadlines,
+    alerts: alerts,
     impact: impact,
     actions: actions
   };

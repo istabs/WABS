@@ -622,3 +622,143 @@ test('tipo "today": pré-preenche com a data de criação da instância, editáv
   n = E.derive(g, w, i).nodes;
   assert.equal(n.B.calc.f, '2030-05-15');
 });
+
+/* ------------------------------ prazos ------------------------------ */
+
+const dl = (o) => Object.assign({ amount: 10, unit: 'days', after: '', basis: 'planned', warn: 0, warnUnit: 'days' }, o);
+const withDl = (o) => Object.assign(act('none', []), { deadline: dl(o) });
+// meio-dia local do dia indicado, em ISO UTC: a data local é sempre essa, em qualquer fuso
+const at = (ymd) => { const [y, m, dd] = ymd.split('-').map(Number); return require('../app/js/util.js').nowIso(new Date(y, m - 1, dd, 12)); };
+const NOON = at('2026-12-01');
+const instN = (acts, gws, extra) => inst(acts, gws, Object.assign({ created: NOON }, extra));
+
+test('prazos: cadeia prevista a partir do início da instância (dias, semanas, meses)', () => {
+  const g = gr('S:s A:a B:a C:a E:e', 'S>A A>B B>C C>E');
+  const w = wf({ A: withDl({ amount: 10 }), B: withDl({ amount: 2, unit: 'weeks', after: 'A' }), C: withDl({ amount: 1, unit: 'months', after: 'B' }) });
+  const d = E.derive(g, w, instN());
+  assert.deepEqual(d.nodes.A.deadline, { due: '2026-12-11', estimated: false, warnFrom: '' });
+  assert.deepEqual(d.nodes.B.deadline, { due: '2026-12-25', estimated: false, warnFrom: '' });
+  assert.equal(d.nodes.C.deadline.due, '2027-01-25');
+  assert.deepEqual(E.computeDeadlines(g, w.activities, instN()), { A: d.nodes.A.deadline, B: d.nodes.B.deadline, C: d.nodes.C.deadline });
+});
+
+test('prazos: base real — estimada enquanto a referência não termina, firme depois', () => {
+  const g = gr('S:s A:a B:a C:a E:e', 'S>A A>B B>C C>E');
+  const w = wf({ A: withDl({ amount: 10 }), B: withDl({ amount: 5, after: 'A', basis: 'actual' }), C: withDl({ amount: 1, after: 'B' }) });
+  let d = E.derive(g, w, instN());
+  assert.deepEqual(d.nodes.B.deadline, { due: '2026-12-16', estimated: true, warnFrom: '' });
+  assert.equal(d.nodes.C.deadline.estimated, true, 'a estimativa propaga-se pela base prevista');
+  d = E.derive(g, w, instN({ A: { done: at('2026-12-03') } }));
+  assert.deepEqual(d.nodes.B.deadline, { due: '2026-12-08', estimated: false, warnFrom: '' });
+  assert.deepEqual(d.nodes.C.deadline, { due: '2026-12-09', estimated: false, warnFrom: '' });
+  // real com referência sem prazo: só existe depois de a referência terminar
+  const w2 = wf({ A: act('none', []), B: withDl({ amount: 5, after: 'A', basis: 'actual' }) });
+  assert.equal(E.derive(g, w2, instN()).nodes.B.deadline, null);
+  assert.equal(E.derive(g, w2, instN({ A: { done: at('2026-12-02') } })).nodes.B.deadline.due, '2026-12-07');
+});
+
+test('prazos: ciclo, referência inexistente e referência sem prazo ficam sem prazo', () => {
+  const g = gr('S:s A:a B:a C:a D:a E:e', 'S>A A>B B>C C>D D>E');
+  const w = wf({ A: withDl({ after: 'B' }), B: withDl({ after: 'A' }), C: withDl({ after: 'NOPE' }), D: withDl({ after: 'E' }) });
+  const d = E.derive(g, w, instN());
+  assert.deepEqual(['A', 'B', 'C', 'D'].map(id => d.nodes[id].deadline), [null, null, null, null]);
+  assert.equal(E.derive(g, wf({ A: withDl({ after: 'X' }) }), instN()).nodes.A.deadline, null);
+});
+
+test('alerts: risco e atraso nos limites do dia; concluídas não ficam coloridas', () => {
+  const g = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const w = wf({ A: withDl({ amount: 10, warn: 3 }), B: withDl({ amount: 20 }) });
+  const d = E.derive(g, w, instN());
+  assert.equal(d.nodes.A.deadline.warnFrom, '2026-12-08');
+  assert.deepEqual(E.alerts(d, '2026-12-07').byId, {});
+  assert.deepEqual(E.alerts(d, '2026-12-08').byId, { A: 'risk' });
+  assert.deepEqual(E.alerts(d, '2026-12-11').byId, { A: 'risk' }, 'o próprio dia do prazo ainda está dentro');
+  const a = E.alerts(d, '2026-12-12');
+  assert.deepEqual(a.byId, { A: 'late' });
+  assert.deepEqual(a.late, ['A']); assert.deepEqual(a.risk, []);
+  assert.equal(a.next, '2026-12-11');
+  assert.deepEqual(E.alerts(d, '2026-12-22').byId, { A: 'late', B: 'late' }, 'pendente alcançável também conta');
+  // concluída depois do prazo: sem cor, com dias de atraso
+  const d2 = E.derive(g, w, instN({ A: { done: at('2026-12-14') } }));
+  const a2 = E.alerts(d2, '2026-12-15');
+  assert.equal(a2.byId.A, undefined);
+  assert.deepEqual(a2.lateBy, { A: 3 });
+  assert.equal(a2.next, '2026-12-21');
+});
+
+test('alerts: pendentes num ramo afastado por uma decisão não contam', () => {
+  const g = gr('S:s X:x A:a B:a C:a E:e', 'S>X X>A=sim X>B=não A>C B>C C>E');
+  const w = wf({ A: withDl({ amount: 1 }), B: withDl({ amount: 1 }), C: withDl({ amount: 2 }) });
+  let d = E.derive(g, w, instN());
+  assert.deepEqual(E.alerts(d, '2026-12-10').byId, {}, 'antes da decisão nenhum ramo é alarmado');
+  assert.equal(d.nodes.A.reachable, false);
+  d = E.derive(g, w, instN({}, { X: 'X_A' }));
+  assert.equal(d.nodes.B.reachable, false);
+  assert.deepEqual(E.alerts(d, '2026-12-10').byId, { A: 'late', C: 'late' });
+  // instância concluída ou cancelada: nada
+  d = E.derive(g, w, instN({ A: D, C: D }, { X: 'X_A' }));
+  assert.equal(d.status, 'done');
+  assert.deepEqual(E.alerts(d, '2026-12-10').byId, {});
+  d = E.derive(g, w, instN({}, {}, { cancelled: true }));
+  assert.deepEqual(E.alerts(d, '2026-12-10'), { byId: {}, late: [], risk: [], timersDue: {}, lateBy: {}, next: '' });
+});
+
+test('alerts: reabrir volta a colorir a atividade', () => {
+  const g = gr('S:s A:a E:e', 'S>A A>E');
+  const w = wf({ A: withDl({ amount: 1 }) });
+  let i = instN({ A: { done: at('2026-12-01') } });
+  assert.deepEqual(E.alerts(E.derive(g, w, i), '2026-12-05').byId, {});
+  i = run(g, w, i, 'reopen', { activity: 'A' });
+  assert.deepEqual(E.alerts(E.derive(g, w, i), '2026-12-05').byId, { A: 'late' });
+});
+
+test('timers de fronteira: vencimento por duração ou fração do prazo; risco ou atraso', () => {
+  const mk = (interrupting, duration) => {
+    const g = gr('S:s A:a C:a E:e', 'S>A A>E C>E');
+    g.nodes.T = { id: 'T', kind: 'boundary', type: 'boundaryEvent', name: 't', incoming: [], outgoing: ['T_C'], dataInputs: [], attachedTo: 'A', interrupting, trigger: 'timer' };
+    if (duration) g.nodes.T.duration = duration;
+    g.flows.T_C = { id: 'T_C', source: 'T', target: 'C', name: '' };
+    g.nodes.C.incoming.push('T_C');
+    return g;
+  };
+  const start = (g, w) => E.stamp(g, w, instN(), at('2026-12-02'));
+  // duração vinda do diagrama
+  let g = mk(false, { amount: 5, unit: 'days' }), w = wf({ A: withDl({ amount: 30 }) });
+  let d = E.derive(g, w, start(g, w));
+  assert.equal(d.nodes.T.timerDue, '2026-12-07');
+  assert.deepEqual(E.alerts(d, '2026-12-06').byId, {});
+  let a = E.alerts(d, '2026-12-07');
+  assert.deepEqual(a.byId, { A: 'risk' }); assert.deepEqual(a.timersDue, { T: true });
+  // o .toml prevalece sobre o diagrama; interrompente vencido → atraso
+  g = mk(true, { amount: 5, unit: 'days' }); w = Object.assign(wf({ A: withDl({ amount: 30 }) }), { timers: { T: { amount: 1, unit: 'weeks' } } });
+  d = E.derive(g, w, start(g, w));
+  assert.equal(d.nodes.T.timerDue, '2026-12-09');
+  assert.deepEqual(E.alerts(d, '2026-12-09').byId, { A: 'late' });
+  // fração do prazo: início 2026-12-02, prazo 2026-12-31 (29 dias) → 1/3 ≈ 10 dias
+  g = mk(false); w = Object.assign(wf({ A: withDl({ amount: 30 }) }), { timers: { T: { fraction: '1/3' } } });
+  d = E.derive(g, w, start(g, w));
+  assert.equal(d.nodes.T.timerDue, '2026-12-12');
+  // fração sem prazo, ou atividade ainda sem início: sem vencimento
+  w = Object.assign(wf({ A: act('none', []) }), { timers: { T: { fraction: '1/3' } } });
+  assert.equal(E.derive(g, w, start(g, w)).nodes.T.timerDue, '');
+  assert.equal(E.derive(mk(false, { amount: 5, unit: 'days' }), wf(), instN()).nodes.T.timerDue, '');
+  // disparado: deixa de contar
+  g = mk(false, { amount: 5, unit: 'days' }); w = wf({ A: act('none', []) });
+  let i = run(g, w, start(g, w), 'fireBoundary', { event: 'T' });
+  assert.deepEqual(E.alerts(E.derive(g, w, i), '2026-12-20').timersDue, {});
+});
+
+test('alerts: atividade dispensada não fica com atraso; fração de timer com início depois do prazo', () => {
+  const g = gr('S:s A:a E:e', 'S>A A>E');
+  const w = wf({ A: withDl({ amount: 3 }) });
+  const d = E.derive(g, w, instN({ A: { done: at('2026-12-06'), skipped: true, forced: true } }));
+  assert.deepEqual(E.alerts(d, '2026-12-10').lateBy, {});
+  const d2 = E.derive(g, w, instN({ A: { done: at('2026-12-06') } }));
+  assert.deepEqual(E.alerts(d2, '2026-12-10').lateBy, { A: 2 });
+  const g3 = gr('S:s B:a E:e', 'S>B B>E');
+  g3.nodes.T = { id: 'T', kind: 'boundary', type: 'boundaryEvent', name: 't', incoming: [], outgoing: [], dataInputs: [], attachedTo: 'B', interrupting: false, trigger: 'timer' };
+  const w3 = Object.assign(wf({ B: withDl({ amount: 5 }) }), { timers: { T: { fraction: '1/3' } } });
+  const i3 = E.stamp(g3, w3, instN({}, {}, {}), at('2026-12-10'));
+  const d3 = E.derive(g3, w3, i3);
+  assert.equal(d3.nodes.T.timerDue, '2026-12-10', 'início depois do prazo: vence no próprio início, não antes');
+});

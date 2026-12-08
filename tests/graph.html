@@ -120,6 +120,15 @@
     assertEq(x.warnings.map(function (w) { return w.element; }), ['I', 'EB', 'BE']);
   });
 
+  t('evento de fronteira com timer: duração ISO P5D/P2W/P1M', function () {
+    function be(d) { return G.fromXml(wrap('<bpmn:task id="T"/><bpmn:boundaryEvent id="B" attachedToRef="T"><bpmn:timerEventDefinition><bpmn:timeDuration xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' + d + '</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:boundaryEvent>')).nodes.B; }
+    assertEq(be('P5D').duration, { amount: 5, unit: 'days' });
+    assertEq(be('P2W').duration, { amount: 2, unit: 'weeks' });
+    assertEq(be('P1M').duration, { amount: 1, unit: 'months' });
+    assertEq(be('PT1H').duration, undefined);
+    assertEq(be('P5D').trigger, 'timer');
+  });
+
   t('sem evento de início e fluxo para elemento inexistente', function () {
     var x = G.fromXml(wrap('<bpmn:task id="T"/><bpmn:sequenceFlow id="f" sourceRef="T" targetRef="Nada"/>'));
     assertEq(Object.keys(x.flows), []);

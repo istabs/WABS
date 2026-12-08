@@ -44,6 +44,34 @@
       throw new Error(t('Valor inválido em «{key}»: não pode conter / \\ nem começar por ponto.', { key: key }));
   }
 
+  var UNITS = ['days', 'weeks', 'months'];
+  function unitOf(v, def) { v = str(v); return UNITS.indexOf(v) >= 0 ? v : def; }
+  // Quantidade: número ≥ 0 ou texto numérico ('5'); frações arredondadas à unidade, para não se perder ao regravar
+  function count(v) {
+    if (typeof v === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(v)) v = Number(v);
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v) : null;
+  }
+
+  // Prazo de uma atividade; null se for inválido (sem quantidade)
+  function parseDeadline(v) {
+    v = obj(v);
+    var amount = count(v.amount);
+    if (amount === null) return null;
+    var warn = count(v.warn);
+    return { amount: amount, unit: unitOf(v.unit, 'days'), after: str(v.after), basis: str(v.basis) === 'actual' ? 'actual' : 'planned',
+      warn: warn || 0, warnUnit: unitOf(v.warn_unit, 'days') };
+  }
+  // Vencimento de um timer de fronteira: {fraction:'n/d'} ou {amount, unit}; null se inválido
+  function parseTimer(v) {
+    v = obj(v);
+    if (v.fraction !== undefined) {
+      var m = /^(\d+)\/(\d+)$/.exec(str(v.fraction).trim());
+      return m && +m[1] > 0 && +m[1] <= +m[2] ? { fraction: +m[1] + '/' + +m[2] } : null;
+    }
+    var amount = count(v.amount);
+    return amount === null ? null : { amount: amount, unit: unitOf(v.unit, 'days') };
+  }
+
   function parseWorkflow(text) {
     var raw = T.parse(text);
     checkSchema(raw, 'workflow');
@@ -82,7 +110,14 @@
         }
         if (last.type === 'list' || last.type === 'checklist') last.options = (Array.isArray(i.options) ? i.options : []).map(str).filter(Boolean);
       });
+      var dl = a.deadline === undefined ? null : parseDeadline(a.deadline);
+      if (dl) act.deadline = dl;
       wf.activities[aid] = act;
+    });
+    var tms = obj(raw.timers), tk = Object.keys(tms);
+    tk.forEach(function (id) {
+      var tm = parseTimer(tms[id]);
+      if (tm) (wf.timers = wf.timers || {})[id] = tm;
     });
     return wf;
   }
@@ -181,6 +216,14 @@
     return '  { ' + p.join(', ') + ' },';
   }
 
+  function deadlineLine(d) {
+    var p = [kv('amount', String(d.amount)), kv('unit', q(d.unit || 'days'))];
+    if (d.after) p.push(kv('after', q(d.after)));
+    if (d.basis === 'actual') p.push(kv('basis', q('actual')));
+    if (d.warn > 0) { p.push(kv('warn', String(d.warn))); if (d.warnUnit && d.warnUnit !== 'days') p.push(kv('warn_unit', q(d.warnUnit))); }
+    return 'deadline = { ' + p.join(', ') + ' }';
+  }
+
   function serializeWorkflow(wf) {
     var head = ['schema = 1', kv('id', q(wf.id)), kv('name', q(wf.name || ''))];
     if (wf.description) head.push(kv('description', q(wf.description)));
@@ -191,12 +234,18 @@
       var a = wf.activities[aid];
       var l = ['[activities.' + key(aid) + ']'];
       if (a.name) l.push(kv('name', q(a.name)));
+      if (a.deadline) l.push(deadlineLine(a.deadline));
       if (a.inputs && a.inputs.length) {
         l.push('inputs = [');
         a.inputs.forEach(function (i) { l.push(inputLine(i)); });
         l.push(']');
       }
       blocks.push(l.join('\n'));
+    });
+    Object.keys(wf.timers || {}).forEach(function (id) {
+      var tm = wf.timers[id];
+      blocks.push(['[timers.' + key(id) + ']'].concat(tm.fraction ? [kv('fraction', q(tm.fraction))]
+        : [kv('amount', String(tm.amount)), kv('unit', q(tm.unit || 'days'))]).join('\n'));
     });
     return blocks.join('\n\n') + '\n';
   }

@@ -148,8 +148,9 @@
   /*
    * Avisos de validação do workflow (não bloqueiam a gravação).
    * dataInputsByActivity — {activityId: [{id, name}]}; opcional.
+   * graph — grafo BPMN (bpmn-graph), opcional: permite verificar referências de prazos e timers.
    */
-  function validateWorkflow(wf, dataInputsByActivity) {
+  function validateWorkflow(wf, dataInputsByActivity, graph) {
     var warnings = [];
     Object.keys(wf.activities || {}).forEach(function (aid) {
       var a = wf.activities[aid];
@@ -170,6 +171,7 @@
       });
     });
     variableWarnings(wf, warnings);
+    deadlineWarnings(wf, graph, warnings);
     return warnings;
   }
 
@@ -225,10 +227,67 @@
       var cfg = (acts || {})[n.id];
       if (!cfg && !(n.dataInputs || []).length) return;
       var a = { name: n.name || '' };
+      if (cfg && cfg.deadline) a.deadline = Object.assign({}, cfg.deadline);
       a.inputs = storedInputs(cfg, n.dataInputs);
       out[n.id] = a;
     });
     return out;
+  }
+
+  // Mantém só os vencimentos de timers de fronteira que ainda existem no grafo (ordem do diagrama)
+  function rebuildTimers(timers, graph) {
+    var out = {};
+    Object.keys((graph && graph.nodes) || {}).forEach(function (id) {
+      var n = graph.nodes[id];
+      if (n.kind === 'boundary' && n.trigger === 'timer' && timers && timers[id]) out[id] = Object.assign({}, timers[id]);
+    });
+    return out;
+  }
+
+  /* ---- prazos ---- */
+  var DAYS = { days: 1, weeks: 7, months: 30 };   // meses aproximados, só para comparar durações em avisos
+  function approxDays(n, unit) { return n * (DAYS[unit] || 1); }
+
+  // Avisos dos prazos e dos vencimentos de timers. graph (opcional): grafo BPMN, para verificar referências.
+  function deadlineWarnings(wf, graph, warnings) {
+    var acts = wf.activities || {}, nodes = graph && graph.nodes;
+    function nm(aid) { return (acts[aid] && acts[aid].name) || (nodes && nodes[aid] && nodes[aid].name) || aid; }
+    var deps = {};
+    Object.keys(acts).forEach(function (aid) {
+      var d = acts[aid].deadline;
+      if (!d) return;
+      if (d.after) {
+        if (nodes && (!nodes[d.after] || nodes[d.after].kind !== 'activity'))
+          warnings.push({ activity: aid, message: t('O prazo da atividade «{label}» refere uma atividade que não existe.', { label: nm(aid) }) });
+        else {
+          deps[aid] = d.after;
+          if (d.basis !== 'actual' && !(acts[d.after] && acts[d.after].deadline))
+            warnings.push({ activity: aid, message: t('O prazo da atividade «{label}» conta a partir da data prevista de «{ref}», que não tem prazo.', { label: nm(aid), ref: nm(d.after) }) });
+        }
+      }
+      if (d.warn > 0 && approxDays(d.warn, d.warnUnit) > approxDays(d.amount, d.unit))
+        warnings.push({ activity: aid, message: t('A antecedência de aviso da atividade «{label}» é maior que o prazo.', { label: nm(aid) }) });
+    });
+    var state = {};
+    function visit(n, path) {
+      if (state[n] === 2) return;
+      if (state[n] === 1) { warnings.push({ activity: n, message: t('Ciclo entre prazos: {path}', { path: path.concat(n).map(nm).join(' → ') }) }); return; }
+      state[n] = 1;
+      if (deps[n] && acts[deps[n]] && acts[deps[n]].deadline) visit(deps[n], path.concat(n));
+      state[n] = 2;
+    }
+    Object.keys(deps).forEach(function (n) { visit(n, []); });
+    Object.keys(wf.timers || {}).forEach(function (id) {
+      var tm = wf.timers[id], b = nodes && nodes[id];
+      if (nodes && !b) return;
+      var owner = b && b.attachedTo, label = (b && b.name) || id;
+      if (tm.fraction) {
+        if (!/^\d+\/\d+$/.test(tm.fraction) || +tm.fraction.split('/')[0] < 1 || +tm.fraction.split('/')[0] > +tm.fraction.split('/')[1])
+          warnings.push({ activity: owner || id, message: t('A fração do evento «{label}» é inválida (use n/d, ex.: 1/3).', { label: label }) });
+        else if (owner && !(acts[owner] && acts[owner].deadline))
+          warnings.push({ activity: owner, message: t('O evento «{label}» usa uma fração do prazo, mas a atividade «{activity}» não tem prazo.', { label: label, activity: nm(owner) }) });
+      }
+    });
   }
 
   // id = base, base-2, base-3… até não existir em `existing`
@@ -305,6 +364,7 @@
     effectiveInputs: effectiveInputs,
     storedInputs: storedInputs,
     rebuildActivities: rebuildActivities,
+    rebuildTimers: rebuildTimers,
     validateWorkflow: validateWorkflow,
     uniqueId: uniqueId,
     newWorkflow: newWorkflow,

@@ -196,3 +196,16 @@ dialog.dlg.preview[open] { display: flex; flex-direction: column; gap: 8px; }
 #src-link { text-align: center; font-size: 11px; color: var(--muted); padding: 16px 8px 12px; }
 #src-link a { color: inherit; text-decoration: none; } #src-link a:hover { text-decoration: underline; color: var(--accent); }
 body:has(.designer) #src-link { display: none; }
+
+.deadline-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; } .deadline-row input.amount { width: 64px; }
+
+/* prazos: amarelo = em risco, vermelho = em atraso */
+.card.al-risk, .act-row.al-risk { background: #fff8e6; border-color: #e7c873; } .card.al-late, .act-row.al-late { background: #ffebe9; border-color: #f0b3b8; }
+.note-line.deadline.al-risk, .note-line.timer.al-risk { color: var(--warn); font-weight: 600; } .note-line.deadline.al-late, .note-line.timer.al-late { color: var(--bad); font-weight: 600; }
+.card-actions button.due.al-risk { background: #fff8e6; border-color: #e7c873; color: var(--warn); font-weight: 600; } .card-actions button.due.al-late { background: #ffebe9; border-color: #f0b3b8; color: var(--bad); font-weight: 600; }
+.act-tag { padding: 0 6px; border-radius: 8px; border: 1px solid transparent; white-space: nowrap; }
+.act-tag.al-risk, .dl-cell.al-risk { background: #fff8e6; border-color: #e7c873; color: var(--warn); } .act-tag.al-late, .dl-cell.al-late { background: #ffebe9; border-color: #f0b3b8; color: var(--bad); }
+.dl-cell { padding: 0 6px; border-radius: 8px; border: 1px solid transparent; white-space: nowrap; }
+.wf-risk .djs-visual > :first-child { stroke: #9a6700 !important; stroke-width: 3px !important; fill: #fff3c4 !important; }
+.wf-late .djs-visual > :first-child { stroke: #cf222e !important; stroke-width: 3px !important; fill: #ffd8d3 !important; }
+.wf-timer-due .djs-visual > :first-child { stroke: #cf222e !important; stroke-width: 3px !important; fill: #ffd8d3 !important; }

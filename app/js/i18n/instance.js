@@ -3,6 +3,16 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Prazo: {date}': { en: 'Deadline: {date}', fr: 'Délai : {date}', de: 'Frist: {date}' },
+    '(estimado)': { en: '(estimated)', fr: '(estimé)', de: '(geschätzt)' },
+    'faltam {n} dia(s)': { en: '{n} day(s) left', fr: 'il reste {n} jour(s)', de: 'noch {n} Tag(e)' },
+    'vence hoje': { en: 'due today', fr: 'échéance aujourd\'hui', de: 'heute fällig' },
+    '{n} dia(s) de atraso': { en: '{n} day(s) late', fr: '{n} jour(s) de retard', de: '{n} Tag(e) Verzug' },
+    'Concluída com {n} dia(s) de atraso': { en: 'Completed {n} day(s) late', fr: 'Terminée avec {n} jour(s) de retard', de: 'Mit {n} Tag(en) Verzug abgeschlossen' },
+    'O evento «{name}» vence em {date}.': { en: 'Event "{name}" is due on {date}.', fr: 'L\'événement «{name}» échoit le {date}.', de: 'Das Ereignis „{name}“ ist am {date} fällig.' },
+    'O evento «{name}» venceu em {date}.': { en: 'Event "{name}" was due on {date}.', fr: 'L\'événement «{name}» a échu le {date}.', de: 'Das Ereignis „{name}“ war am {date} fällig.' },
+    '{n} em atraso': { en: '{n} late', fr: '{n} en retard', de: '{n} verspätet' },
+    '{n} em risco': { en: '{n} at risk', fr: '{n} à risque', de: '{n} gefährdet' },
     'Pendente': { en: 'Pending', fr: 'En attente', de: 'Ausstehend' },
     'Valor calculado pela fórmula: {f}': { en: 'Value computed by the formula: {f}', fr: 'Valeur calculée par la formule : {f}', de: 'Durch die Formel berechneter Wert: {f}' },
     'Valor alterado à mão; o calculado seria {v}': { en: 'Value changed by hand; the computed one would be {v}', fr: 'Valeur modifiée à la main ; la valeur calculée serait {v}', de: 'Von Hand geändert; berechnet wäre {v}' },

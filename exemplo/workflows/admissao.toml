@@ -9,6 +9,7 @@ Exemplo com gateway exclusivo (com retrabalho), ramo paralelo e um Data Object.
 
 [activities.Activity_Docs]
 name = "Recolher documentos"
+deadline = { amount = 5, unit = "days", warn = 2 }
 inputs = [
   { id = "in_cc0001", label = "Cartão de cidadão", link = true, uri = "https://exemplo.pt/modelos/cc.pdf" },
   { id = "in_iban01", label = "IBAN válido", type = "bool" },
@@ -17,12 +18,14 @@ inputs = [
 
 [activities.Activity_Conta]
 name = "Criar conta de utilizador"
+deadline = { amount = 3, unit = "days", after = "Activity_Docs", basis = "actual", warn = 1 }
 inputs = [
   { id = "in_pedido", label = "Data do pedido", type = "date" },
 ]
 
 [activities.Activity_Equip]
 name = "Preparar equipamento"
+deadline = { amount = 1, unit = "weeks", after = "Activity_Docs", basis = "actual", warn = 2 }
 inputs = [
   { id = "in_termo1", label = "Valor do equipamento", type = "money", required = false },
   { id = "in_guia01", label = "Guia de entrega", required = false, link = true, uri = "https://exemplo.pt/modelos/guia.pdf" },
@@ -30,3 +33,4 @@ inputs = [
 
 [activities.Activity_Acolh]
 name = "Acolhimento"
+deadline = { amount = 2, unit = "weeks", after = "Activity_Equip", warn = 3 }

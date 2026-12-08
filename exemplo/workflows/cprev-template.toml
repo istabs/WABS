@@ -6,8 +6,34 @@ updated = 2026-12-02T19:08:34Z
 
 [activities.Activity_0wi6qz0]
 name = "Publicitação"
+deadline = { amount = 30, unit = "days", warn = 5 }
 inputs = [
   { id = "in_qs2naa", label = "Falar com o responsável", type = "bool" },
   { id = "in_6on50r", label = "Escolher opts", type = "checklist", options = ["a", "b", "c"] },
   { id = "in_tyarh2", label = "" },
 ]
+
+[activities.Activity_0r4m9cd]
+name = "Pedidos de esclarecimento"
+deadline = { amount = 15, unit = "days", after = "Activity_0wi6qz0", basis = "actual", warn = 3 }
+
+[activities.Activity_0whl27o]
+name = "Divulgação de esclarecimento"
+deadline = { amount = 10, unit = "days", after = "Activity_0r4m9cd" }
+
+[activities.Activity_0dc3goq]
+name = "Receção de propostas"
+deadline = { amount = 2, unit = "weeks", after = "Activity_0whl27o", warn = 3 }
+
+[timers.Event_0v3ood7]
+amount = 5
+unit = "days"
+
+[timers.Event_0veut7x]
+fraction = "2/3"
+
+[timers.Event_0kfrn4e]
+fraction = "3/3"
+
+[timers.Event_0fon1kl]
+fraction = "1/3"

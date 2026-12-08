@@ -146,3 +146,38 @@ test('validateWorkflow: variáveis e fórmulas', () => {
   assert.match(msgs, /Ciclo entre fórmulas/);
   assert.match(msgs, /«zz», que não existe/);
 });
+
+const dl = (o) => Object.assign({ amount: 5, unit: 'days', after: '', basis: 'planned', warn: 0, warnUnit: 'days' }, o);
+const nodesOf = (...ids) => ({ nodes: Object.fromEntries(ids.map(id => [id, { id, kind: 'activity', name: id }])) });
+
+test('rebuildActivities preserva o prazo (mesmo sem entregáveis) e rebuildTimers só mantém timers existentes', () => {
+  const r = m.rebuildActivities({ A: { name: '', inputs: [], deadline: dl() } }, [{ id: 'A', name: 'Alfa', dataInputs: [] }]);
+  assert.deepEqual(r.A, { name: 'Alfa', deadline: dl(), inputs: [] });
+  const g = { nodes: { A: { kind: 'activity' }, T1: { kind: 'boundary', trigger: 'timer' }, M1: { kind: 'boundary', trigger: 'message' } } };
+  const timers = m.rebuildTimers({ T1: { amount: 1, unit: 'days' }, M1: { amount: 1, unit: 'days' }, GONE: { fraction: '1/3' } }, g);
+  assert.deepEqual(timers, { T1: { amount: 1, unit: 'days' } });
+});
+
+test('validateWorkflow: prazos (referência, base prevista, ciclo, antecedência) e timers', () => {
+  const wf = { activities: {
+    A: { name: 'A', inputs: [], deadline: dl({ after: 'B' }) },
+    B: { name: 'B', inputs: [], deadline: dl({ after: 'A' }) },
+    C: { name: 'C', inputs: [], deadline: dl({ after: 'NOPE' }) },
+    D: { name: 'D', inputs: [], deadline: dl({ after: 'E' }) },
+    E: { name: 'E', inputs: [] },
+    F: { name: 'F', inputs: [], deadline: dl({ amount: 1, warn: 2 }) },
+    G: { name: 'G', inputs: [], deadline: dl({ after: 'E', basis: 'actual' }) } },
+    timers: { T1: { fraction: '1/3' }, T2: { fraction: '5/3' } } };
+  const g = nodesOf('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H');
+  g.nodes.T1 = { id: 'T1', kind: 'boundary', trigger: 'timer', attachedTo: 'H', name: 'um terço' };
+  g.nodes.T2 = { id: 'T2', kind: 'boundary', trigger: 'timer', attachedTo: 'A', name: '' };
+  const msgs = m.validateWorkflow(wf, {}, g).map(w => w.message);
+  assert.equal(msgs.filter(x => /Ciclo entre prazos/.test(x)).length, 1);
+  assert.ok(msgs.some(x => /«C» refere uma atividade que não existe/.test(x)));
+  assert.ok(msgs.some(x => /«D» conta a partir da data prevista de «E», que não tem prazo/.test(x)));
+  assert.ok(!msgs.some(x => /«G»/.test(x)), 'base real sem prazo da referência é válida');
+  assert.ok(msgs.some(x => /antecedência de aviso da atividade «F»/.test(x)));
+  assert.ok(msgs.some(x => /«um terço» usa uma fração do prazo, mas a atividade «H» não tem prazo/.test(x)));
+  assert.ok(msgs.some(x => /fração do evento «T2» é inválida/.test(x)));
+  assert.deepEqual(m.validateWorkflow({ activities: { A: { name: 'A', inputs: [], deadline: dl({ after: 'X' }) }, X: { name: 'X', inputs: [], deadline: dl() } } }, {}), [], 'sem grafo não verifica referências');
+});

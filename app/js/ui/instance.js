@@ -49,7 +49,7 @@
     if (k === 'restart') return t('Reiniciada');
     return k;
   }
-  var MARKERS = ['wf-done', 'wf-active', 'wf-waiting', 'wf-pending', 'wf-forced', 'wf-ahead', 'wf-taken', 'wf-checked', 'wf-selected'];
+  var MARKERS = ['wf-done', 'wf-active', 'wf-waiting', 'wf-pending', 'wf-forced', 'wf-ahead', 'wf-taken', 'wf-checked', 'wf-selected', 'wf-risk', 'wf-late', 'wf-timer-due'];
 
   // Só cria ligações para URIs seguros (http, https, mailto ou relativos)
   function safeHref(uri) { return WF.util.safeUri(uri); }
@@ -87,6 +87,7 @@
     var inst = await repo.loadInstance(params.wf, params.inst);
     var folder = await repo.instanceFolder(params.wf, params.inst);
     var d = E.derive(graph, wf, inst);
+    var al = E.alerts(d, ui.today());   // riscos e atrasos (recalculado em cada pintura)
     var selected = null;
     var marked = [];   // [{id, cls}] marcadores aplicados no diagrama
 
@@ -139,6 +140,8 @@
         if (n.kind === 'activity' && n.status === 'pending' && n.ahead) cls = 'wf-ahead';
         if (n.kind === 'boundary' && n.armed) cls = 'wf-active';
         mark(id, cls);
+        if (al.byId[id] && n.kind === 'activity') mark(id, 'wf-' + (al.byId[id] === 'late' ? 'late' : 'risk'));
+        if (al.timersDue[id]) mark(id, 'wf-timer-due');
         if (n.kind === 'activity') {
           if (n.forced) mark(id, 'wf-forced');
           if (n.total) {
@@ -276,6 +279,16 @@
       return WF.util.nowIso(d);
     }
 
+    // Texto do prazo de uma atividade: «Prazo: 11/12/26 (estimado) — faltam 3 dias» / «… — 2 dias de atraso»
+    function deadlineText(n) {
+      var dl = n.deadline;
+      if (!dl) return '';
+      var txt = t('Prazo: {date}', { date: ui.fmtDay(dl.due) }) + (dl.estimated ? ' ' + t('(estimado)') : '');
+      if (n.done) return txt;
+      var left = WF.util.diffDays(ui.today(), dl.due);
+      return txt + ' — ' + (left > 0 ? t('faltam {n} dia(s)', { n: left }) : left === 0 ? t('vence hoje') : t('{n} dia(s) de atraso', { n: -left }));
+    }
+
     function card(n) {
       var editable = can() && !n.done;
       var meta = [];
@@ -285,6 +298,13 @@
       if (n.stale) meta.push(h('div', { class: 'note-line warn' }, t('⚠ Concluída, mas a condição atual do workflow já não está cumprida ({rule}).', { rule: n.ruleText })));
       if (n.ahead) meta.push(h('div', { class: 'note-line' }, t('Concluída antecipadamente; ainda não foi alcançada pelo fluxo.')));
       var evs = Object.keys(d.nodes).map(function (k) { return d.nodes[k]; }).filter(function (b) { return b.kind === 'boundary' && b.attachedTo === n.id; });
+      if (n.deadline) meta.push(h('div', { class: 'note-line deadline' + (al.byId[n.id] ? ' al-' + al.byId[n.id] : '') }, deadlineText(n)));
+      if (al.lateBy[n.id]) meta.push(h('div', { class: 'note-line warn' }, t('Concluída com {n} dia(s) de atraso', { n: al.lateBy[n.id] })));
+      evs.filter(function (b) { return b.armed && b.timerDue; }).forEach(function (b) {
+        meta.push(h('div', { class: 'note-line timer' + (al.timersDue[b.id] ? ' al-' + (b.interrupting ? 'late' : 'risk') : '') },
+          al.timersDue[b.id] ? t('O evento «{name}» venceu em {date}.', { name: b.name || b.id, date: ui.fmtDay(b.timerDue) })
+                             : t('O evento «{name}» vence em {date}.', { name: b.name || b.id, date: ui.fmtDay(b.timerDue) })));
+      });
       evs.filter(function (b) { return b.firedAt; }).forEach(function (b) {
         meta.push(h('div', { class: 'note-line' }, b.interrupting
           ? t('Evento «{name}» disparado em {date} (a atividade foi interrompida).', { name: b.name || b.id, date: ui.fmtDate(b.firedAt) })
@@ -303,7 +323,7 @@
       }
       if (can()) {
         evs.filter(function (b) { return b.armed; }).forEach(function (b) {
-          buttons.push(h('button', { 'data-act': 'boundary', 'data-event': b.id,
+          buttons.push(h('button', { 'data-act': 'boundary', 'data-event': b.id, class: al.timersDue[b.id] ? 'due ' + (b.interrupting ? 'al-late' : 'al-risk') : null,
             title: b.interrupting ? t('Interrompe a atividade e segue o fluxo do evento') : t('Segue o fluxo do evento sem interromper a atividade'),
             onclick: async function () {
               var note = await ui.prompt({ title: t('Disparar «{name}»', { name: b.name || b.id }), ok: t('Disparar'), allowEmpty: true,
@@ -335,7 +355,7 @@
           buttons.push(h('button', { 'data-act': 'reopen', onclick: function () { act('reopen', { activity: n.id }); } }, t('Reabrir')));
         }
       }
-      return h('section', { class: 'card st-' + n.status + (selected === n.id ? ' selected' : ''), 'data-activity': n.id },
+      return h('section', { class: 'card st-' + n.status + (al.byId[n.id] ? ' al-' + al.byId[n.id] : '') + (selected === n.id ? ' selected' : ''), 'data-activity': n.id },
         h('div', { class: 'card-head' }, h('h3', null, n.name || n.id), stateBadge(n)),
         startAt && h('div', { class: 'note-line' }, t('Iniciada em {date}', { date: ui.fmtDate(startAt) })),
         n.done && h('div', { class: 'note-line' }, t('Concluída em {date}', { date: ui.fmtDate(n.done) })),
@@ -381,10 +401,11 @@
       return h('details', { class: 'activities', open: actsOpen, ontoggle: function (e) { actsOpen = e.target.open; } }, h('summary', null, t('Atividades') + ' (' + acts.length + ')'),
         h('ul', { class: 'act-list' }, acts.map(function (id) {
           var n = d.nodes[id], dec = n.kind === 'xor';
-          return h('li', { class: 'act-row st-' + n.status + (dec ? ' decision' : '') + (selected === id ? ' selected' : ''), 'data-row': id,
+          return h('li', { class: 'act-row st-' + n.status + (dec ? ' decision' : '') + (al.byId[id] ? ' al-' + al.byId[id] : '') + (selected === id ? ' selected' : ''), 'data-row': id,
             onclick: function () { selected = selected === id ? null : id; repaint(); } },
             h('span', { class: 'act-name' }, (dec ? '◇ ' : '') + (n.name || (dec ? t('Decisão') : id))),
             dec && n.decision && graph.flows[n.decision] && h('span', { class: 'muted small' }, '→ ' + flowName(n.decision)),
+            !dec && n.deadline && !n.done && h('span', { class: 'muted small', title: deadlineText(n) }, ui.fmtDay(n.deadline.due) + (n.deadline.estimated ? '*' : '')),
             !dec && n.total > 0 && h('span', { class: 'muted small' }, n.checked + '/' + n.total),
             n.stale && h('span', { class: 'warn', title: t('A condição atual já não está cumprida') }, '⚠'),
             dec ? decisionBadge(n) : stateBadge(n));
@@ -548,7 +569,7 @@
       panelEl.parentNode.scrollTop = top;
     }
 
-    function repaint() { paintBar(); paintPanel(); paintDiagram(); }
+    function repaint() { al = E.alerts(d, ui.today()); paintBar(); paintPanel(); paintDiagram(); }
     repaint();
   };
 })();

@@ -30,6 +30,29 @@
     return isNaN(d) ? iso : d.toLocaleString(WF.i18n.locale(), { dateStyle: 'short', timeStyle: 'short' });
   }
   ui.fmtDate = fmt;
+  // Dia 'AAAA-MM-DD' (sem hora) na língua atual
+  ui.fmtDay = function (ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || '');
+    return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString(WF.i18n.locale(), { dateStyle: 'short' }) : '';
+  };
+  ui.today = function () { return WF.util.localDate(WF.util.nowIso()); };
+  // Atividades ativas como etiquetas coloridas pelo alerta (atraso/risco); ids = [id], names = {id: nome}
+  ui.activeTags = function (h, ids, names, al) {
+    var out = [];
+    ids.forEach(function (id, i) {
+      if (i) out.push(', ');
+      out.push(h('span', { class: 'act-tag' + (al && al.byId[id] ? ' al-' + al.byId[id] : '') }, names[id] || id));
+    });
+    return out;
+  };
+  // Célula «Prazo»: próximo prazo por cumprir e contagem de atrasos/riscos
+  ui.deadlineCell = function (h, al) {
+    if (!al || (!al.next && !al.late.length && !al.risk.length)) return '';
+    var worst = al.late.length ? 'late' : al.risk.length ? 'risk' : '';
+    return h('span', { class: worst ? 'al-' + worst + ' dl-cell' : 'dl-cell' }, al.next ? ui.fmtDay(al.next) : '',
+      al.late.length > 0 && h('span', { class: 'small' }, ' · ' + t('{n} em atraso', { n: al.late.length })),
+      al.risk.length > 0 && h('span', { class: 'small' }, ' · ' + t('{n} em risco', { n: al.risk.length })));
+  };
 
   ui.workflow = async function (el, ctx, params) {
     var repo = ctx.repo, id = params.wf;
@@ -37,19 +60,23 @@
     var wf = loaded.wf, graph = loaded.graph;
     var insts = await repo.listInstances(id);
 
+    var today = ui.today();
     var rows = insts.map(function (r) {
       if (r.error) return { id: r.id, folder: r.folder || [], error: r.error };
       var d = WF.engine.derive(graph, wf, r.inst);
       return {
-        id: r.id, folder: r.folder || [], inst: r.inst, status: d.status, d: d,
+        id: r.id, folder: r.folder || [], inst: r.inst, status: d.status, d: d, al: WF.engine.alerts(d, today),
         active: d.summary.active.map(function (a) { return d.nodes[a].name || a; })
       };
     });
+    var names = {};
+    Object.keys(graph.nodes).forEach(function (k) { names[k] = graph.nodes[k].name; });
     var columns = {
       title: { label: function () { return t('Título'); }, value: function (r) { return r.inst ? (r.inst.title || r.id) : r.id; } },
       folder: { label: function () { return t('Pasta'); }, value: function (r) { return r.folder; } },
       status: { label: function () { return t('Estado'); }, value: function (r) { return r.status; } },
       active: { label: function () { return t('Atividades ativas'); }, value: function (r) { return r.active && r.active.join(', '); } },
+      deadline: { label: function () { return t('Prazo'); }, value: function (r) { return r.al && r.al.next; } },
       done: { label: function () { return t('Concluídas'); }, value: function (r) { return r.d && r.d.summary.done; } },
       updated: { label: function () { return t('Atualizada'); }, value: function (r) { return r.inst && r.inst.updated; } },
       created: { label: function () { return t('Criada'); }, value: function (r) { return r.inst && r.inst.created; } }
@@ -79,20 +106,21 @@
       shown = WF.util.multiSort(shown, state.sort, columns);
       if (sortBar) sortBar.refresh();
       count.textContent = t('{shown} de {total}', { shown: shown.length, total: rows.length });
-      var keys = ['title', 'folder', 'status', 'active', 'done', 'updated'];
+      var keys = ['title', 'folder', 'status', 'active', 'deadline', 'done', 'updated'];
       thead.replaceChildren.apply(thead, [h('tr', null, keys.map(function (k) { return ui.sortHeader(columns, k, state.sort, paint, k === 'done' ? 'num' : ''); }).concat(h('th')))]);
-      tbody.replaceChildren.apply(tbody, shown.length ? ui.groupedRows(shown, 7, state.group, function (r, depth) {
+      tbody.replaceChildren.apply(tbody, shown.length ? ui.groupedRows(shown, 8, state.group, function (r, depth) {
         var href = ui.router.href('instance', { wf: id, inst: r.id });
-        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 5 }, t('Ficheiro inválido: {error}', { error: r.error })));
+        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
         return h('tr', { class: 'click', onclick: function () { location.hash = href; } },
           h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id)),
           h('td', { class: 'folder' }, ui.folderText(r.folder)),
           h('td', null, h('span', { class: 'badge ' + r.status }, STATUS[r.status])),
-          h('td', null, r.active.join(', ')),
+          h('td', null, ui.activeTags(h, r.d.summary.active, names, r.al)),
+          h('td', null, ui.deadlineCell(h, r.al)),
           h('td', { class: 'num' }, r.d.summary.done + '/' + r.d.summary.activities),
           h('td', null, fmt(r.inst.updated)),
           h('td', { class: 'num' }, r.d.orphans.length ? h('span', { class: 'warn', title: t('Registos órfãos') }, '⚠ ' + r.d.orphans.length) : ''));
-      }) : [h('tr', null, h('td', { colspan: 7, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
+      }) : [h('tr', null, h('td', { colspan: 8, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
     }
 
     var sortBar = ui.sortBar(columns, state.sort, paint);

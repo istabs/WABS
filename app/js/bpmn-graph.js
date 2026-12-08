@@ -4,7 +4,7 @@
  *     flows: { [id]: { id, source, target, name } },
  *     warnings: [ { element, message } ] }
  * kind: activity | start | end | xor | and | pass | boundary
- * boundary: { attachedTo, interrupting, trigger } — nunca é alcançado pelo fluxo; é disparado manualmente na instância
+ * boundary: { attachedTo, interrupting, trigger, duration? } — duration {amount, unit} vem de <timeDuration>P5D</timeDuration> (D/W/M) — nunca é alcançado pelo fluxo; é disparado manualmente na instância
  *
  * fromXml usa DOMParser (browser). assemble() é puro e serve também os testes em Node.
  */
@@ -55,7 +55,7 @@
         id: n.id, kind: n.kind, type: n.type || n.kind, name: n.name || '',
         incoming: [], outgoing: [], dataInputs: n.dataInputs || []
       };
-      if (n.kind === 'boundary') { nodes[n.id].attachedTo = n.attachedTo || ''; nodes[n.id].interrupting = n.interrupting !== false; nodes[n.id].trigger = n.trigger || ''; }
+      if (n.kind === 'boundary') { nodes[n.id].attachedTo = n.attachedTo || ''; nodes[n.id].interrupting = n.interrupting !== false; nodes[n.id].trigger = n.trigger || ''; if (n.duration) nodes[n.id].duration = n.duration; }
     });
     flowList.forEach(function (f) {
       if (!nodes[f.source] || !nodes[f.target]) {
@@ -128,7 +128,14 @@
             node.interrupting = el.getAttribute('cancelActivity') !== 'false';
             for (var b = 0; b < el.children.length; b++) {
               var bl = el.children[b].localName;
-              if (/EventDefinition$/.test(bl)) { node.trigger = bl.replace(/EventDefinition$/, ''); break; }
+              if (/EventDefinition$/.test(bl)) {
+                node.trigger = bl.replace(/EventDefinition$/, '');
+                var td = bl === 'timerEventDefinition' ? childrenByName(el.children[b], 'timeDuration')[0] : null;
+                var dm = td && /^P(\d+)([DWM])$/.exec((td.textContent || '').trim());
+                if (dm) node.duration = { amount: +dm[1], unit: { D: 'days', W: 'weeks', M: 'months' }[dm[2]] };
+                else if (td) warnings.push({ element: id, message: t('Duração {value} do evento de fronteira {label} não é suportada (use P5D, P2W ou P1M).', { value: (td.textContent || '').trim(), label: label(node) }) });
+                break;
+              }
             }
           }
         } else {
