@@ -57,6 +57,13 @@ Updating on another machine: `git pull` (or, in the installed app, just reopen i
      the field in the instance (in italics); if you change it by hand, your value prevails and a "↺ calculated" button appears to restore it.
      Formulas can be chained; if a variable is missing, there is no calculated value. In the `.toml`: `var = "…"`, `formula = "…"`.
      (Old files with `rule`: `all` → all required; `none`/`any`/`min` → none.)
+   - a **Deadline**: *N* days, weeks or months after the instance starts or after another activity, counted from that
+     activity's **planned** completion (its own deadline) or its **actual** completion (estimated with the planned date until it is
+     completed), plus an optional **risk warning** lead time. In the `.toml`:
+     `deadline = { amount = 10, unit = "days", after = "Activity_A", basis = "actual", warn = 3, warn_unit = "days" }`
+     (`unit`: `days`/`weeks`/`months`; no `after` = instance start; `basis`: `planned` by default). Select a **boundary timer event** to set when it is due:
+     *N* units after the activity starts (`[timers.<id>]` with `amount`/`unit`) or a fraction of the activity's deadline (`fraction = "1/3"`);
+     a `<timeDuration>` such as `P5D`, `P2W` or `P1M` in the diagram is used when nothing is set.
    A **Data Object** linked to an activity (arrow from the Data Object to the activity) is added
    automatically to that activity's list of deliverables. Save with the button or Ctrl/Cmd+S.
    When saving, the app tells you which instances change state and asks for confirmation.
@@ -66,7 +73,11 @@ Updating on another machine: `git pull` (or, in the installed app, just reopen i
      condition, with a mandatory justification that is kept in the history;
    - at exclusive gateways, choose the outgoing flow; choosing a flow that goes back reopens
      the activities in the loop (rework); **Change decision** erases a decision already made;
-   - **Reopen** reopens a completed activity (the ticks are kept).
+   - **Reopen** reopens a completed activity (the ticks are kept);
+   - **deadlines**: an unfinished activity (active, or pending and still reachable) is shown with a **yellow** background when it is
+     at risk (today is within the warning lead time) and **red** when it is late (today is after its deadline); the day of the deadline itself is still on time.
+     A boundary timer that is due but not fired turns its activity yellow (red if the event interrupts it). Estimated deadlines are marked "(estimated)".
+     The lists of instances show the next deadline and the number of late/at-risk activities. Nothing is stored in the instance: it is all calculated.
 
 ## Files
 
@@ -188,7 +199,8 @@ Tasks of any type, sub-processes (counted as a single activity), start/end and
 intermediate events, exclusive gateways (manual decision) and parallel gateways (fork and join), Data Objects as
 deliverables. Pools and lanes are visual only. **Not supported** (the app warns you): inclusive and event-based
 gateways (treated as exclusive), execution of the inside of sub-processes, automatic timers
-and data outputs. Boundary events (e.g. "1/3 deadline") do not fire on their own: trigger them by hand on the activity card.
+and data outputs. Boundary timer events (e.g. "1/3 deadline") have a due date and highlight the activity once it passes,
+but they do not fire on their own: trigger them by hand on the activity card.
 
 ## Limitations
 
