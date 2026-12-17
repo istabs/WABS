@@ -28,7 +28,6 @@ test('listWorkflows e listInstances', async () => {
   assert.ok(wfs.length >= 7, 'workflows de exemplo');
   assert.equal(wfs[0].wf.name, 'Admissão de colaborador');
   assert.equal(wfs[0].instanceCount, 8);
-  assert.equal(wfs[1].instanceCount, 0);
   wfs.forEach(w => assert.equal(w.instanceCount, exInstances(w.id), w.id));
   const insts = await r.listInstances('admissao');
   assert.deepEqual(insts.map(i => i.id), ['2026-12-01-joao-silva', '2026-12-02-maria-costa', '2026-12-04-eva-santos', '2026-12-05-david-rocha', '2026-12-08-carla-dias', '2026-12-12-filipe-gomes', '2026-12-13-bruno-alves', '2026-12-16-ana-ferreira']);
