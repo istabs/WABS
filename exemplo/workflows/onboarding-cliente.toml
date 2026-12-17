@@ -1,0 +1,65 @@
+schema = 1
+id = "onboarding-cliente"
+name = "Onboarding de cliente (B2B)"
+description = "Do contrato assinado ao go-live: KYC, configuração técnica e formação em paralelo"
+updated = 2026-12-10T09:00:00Z
+notes = """
+Três ramos paralelos, junção, decisão com retrabalho e timers de fronteira. As instâncias estão agrupadas por setor.
+"""
+
+[activities.Activity_Arranque]
+name = "Reunião de arranque"
+deadline = { amount = 3, unit = "days", warn = 1 }
+inputs = [
+  { id = "in_ata_da_reuniao", label = "Ata da reunião", type = "bool", link = true },
+  { id = "in_contactos_do_cliente", label = "Contactos do cliente", type = "bool" },
+  { id = "in_data_de_go_live_acordada", label = "Data de go-live acordada", type = "date", var = "go-live" },
+  { id = "DataObjectReference_Contrato", dataObject = true, required = false },
+]
+
+[activities.Activity_KYC]
+name = "Verificação KYC"
+deadline = { amount = 7, unit = "days", after = "Activity_Arranque", basis = "actual", warn = 2 }
+inputs = [
+  { id = "in_documentos_da_empresa", label = "Documentos da empresa", type = "bool" },
+  { id = "in_beneficiarios_efetivos", label = "Beneficiários efetivos", type = "bool" },
+  { id = "in_pesquisa_de_sancoes", label = "Pesquisa de sanções", type = "bool" },
+  { id = "DataObjectReference_Checklist", dataObject = true, required = false },
+]
+
+[activities.Activity_Config]
+name = "Configuração técnica"
+deadline = { amount = 10, unit = "days", after = "Activity_Arranque", basis = "actual", warn = 3 }
+inputs = [
+  { id = "in_ambiente_criado", label = "Ambiente criado", type = "bool" },
+  { id = "in_utilizadores_criados", label = "Utilizadores criados", type = "bool" },
+  { id = "in_integracao_testada", label = "Integração testada", type = "bool" },
+  { id = "in_data_limite_de_configura", label = "Data limite de configuração", type = "date", var = "limite-config", formula = "$go-live - 7", required = false },
+]
+
+[activities.Activity_Formacao]
+name = "Formação dos utilizadores"
+deadline = { amount = 14, unit = "days", after = "Activity_Arranque", basis = "actual", warn = 3 }
+inputs = [
+  { id = "in_sessao_realizada", label = "Sessão realizada", type = "bool" },
+  { id = "in_materiais_entregues", label = "Materiais entregues", type = "bool" },
+  { id = "in_presencas", label = "Presenças", type = "checklist", options = ["Gestor", "Operador", "Administrador"], required = false },
+]
+
+[activities.Activity_Validacao]
+name = "Validação final com o cliente"
+deadline = { amount = 5, unit = "days", after = "Activity_Config", warn = 2 }
+inputs = [
+  { id = "in_aceitacao_assinada", label = "Aceitação assinada", type = "bool", link = true },
+]
+
+[activities.Activity_GoLive]
+name = "Go-live"
+deadline = { amount = 2, unit = "days", after = "Activity_Validacao", basis = "actual", warn = 1 }
+inputs = [
+  { id = "in_producao_ativada", label = "Produção ativada", type = "bool" },
+  { id = "in_cliente_notificado", label = "Cliente notificado", type = "bool" },
+]
+
+[timers.Event_Alerta]
+fraction = "2/3"

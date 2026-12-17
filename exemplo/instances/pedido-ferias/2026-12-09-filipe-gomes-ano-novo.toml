@@ -1,0 +1,105 @@
+schema = 1
+id = "2026-12-09-filipe-gomes-ano-novo"
+workflow = "pedido-ferias"
+title = "Filipe Gomes — Ano Novo"
+created = 2026-12-09T09:00:00Z
+updated = 2026-12-10T09:05:00Z
+cancelled = false
+
+[gateways]
+Gateway_Aprovado = "Flow_Aprovado_RH"
+
+[activities.Activity_Submeter]
+done = 2026-12-09T10:00:00Z
+
+[activities.Activity_Submeter.checks.in_data_de_inicio]
+checked = true
+at = 2026-12-09T10:00:00Z
+value = "2026-12-28"
+
+[activities.Activity_Submeter.checks.in_data_de_fim]
+checked = true
+at = 2026-12-09T10:00:00Z
+value = "2027-01-06"
+
+[activities.Activity_Validar]
+done = 2026-12-10T09:00:00Z
+
+[activities.Activity_Validar.checks.in_calendario_da_equipa_con]
+checked = true
+at = 2026-12-10T09:00:00Z
+
+[activities.Activity_Validar.checks.in_sem_conflitos_com_outros]
+checked = true
+at = 2026-12-10T09:00:00Z
+
+[[log]]
+at = 2026-12-09T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-09T09:00:00Z
+event = "start"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_data_de_inicio: 2026-12-28"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_data_de_inicio"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_data_de_fim: 2027-01-06"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_data_de_fim"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "complete"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "start"
+element = "Activity_Validar"
+
+[[log]]
+at = 2026-12-10T09:00:00Z
+event = "check"
+element = "Activity_Validar"
+note = "in_calendario_da_equipa_con"
+
+[[log]]
+at = 2026-12-10T09:00:00Z
+event = "check"
+element = "Activity_Validar"
+note = "in_sem_conflitos_com_outros"
+
+[[log]]
+at = 2026-12-10T09:00:00Z
+event = "complete"
+element = "Activity_Validar"
+
+[[log]]
+at = 2026-12-10T09:05:00Z
+event = "decide"
+element = "Gateway_Aprovado"
+note = "Flow_Aprovado_RH"
+
+[[log]]
+at = 2026-12-10T09:05:00Z
+event = "start"
+element = "Activity_RH"

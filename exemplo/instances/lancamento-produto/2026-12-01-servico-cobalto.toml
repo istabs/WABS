@@ -1,0 +1,344 @@
+schema = 1
+id = "2026-12-01-servico-cobalto"
+workflow = "lancamento-produto"
+title = "Serviço Cobalto"
+created = 2026-12-01T09:00:00Z
+updated = 2026-12-16T10:00:00Z
+cancelled = false
+
+[gateways]
+Gateway_Qualidade = "Flow_Qualidade_Join"
+
+[activities.Activity_Requisitos]
+done = 2026-12-02T10:00:00Z
+
+[activities.Activity_Requisitos.checks.in_documento_de_requisitos]
+checked = true
+at = 2026-12-02T10:00:00Z
+
+[activities.Activity_Requisitos.checks.in_equipa_nomeada]
+checked = true
+at = 2026-12-02T10:00:00Z
+
+[activities.Activity_Requisitos.checks.in_data_alvo_de_lancamento]
+checked = true
+at = 2026-12-02T10:00:00Z
+value = "2026-12-30"
+
+[activities.Activity_Requisitos.checks.in_orcamento_aprovado]
+checked = true
+at = 2026-12-02T10:00:00Z
+value = "60000.00"
+
+[activities.Activity_Plano]
+done = 2026-12-03T10:00:00Z
+
+[activities.Activity_Plano.checks.in_publico_alvo_definido]
+checked = true
+at = 2026-12-03T10:00:00Z
+
+[activities.Activity_Plano.checks.in_canais_selecionados]
+checked = true
+at = 2026-12-03T10:00:00Z
+
+[activities.Activity_Design]
+done = 2026-12-04T10:00:00Z
+
+[activities.Activity_Design.checks.in_prototipo_aprovado]
+checked = true
+at = 2026-12-04T10:00:00Z
+
+[activities.Activity_Design.checks.in_revisao_de_ux]
+checked = true
+at = 2026-12-04T10:00:00Z
+
+[activities.Activity_Legal]
+done = 2026-12-05T10:00:00Z
+
+[activities.Activity_Legal.checks.in_parecer_juridico]
+checked = true
+at = 2026-12-05T10:00:00Z
+
+[activities.Activity_Legal.checks.in_conformidade_rgpd]
+checked = true
+at = 2026-12-05T10:00:00Z
+
+[activities.Activity_Materiais]
+done = 2026-12-06T10:00:00Z
+
+[activities.Activity_Materiais.checks.in_materiais_produzidos]
+checked = true
+at = 2026-12-06T10:00:00Z
+
+[activities.Activity_Dev]
+done = 2026-12-07T10:00:00Z
+
+[activities.Activity_Dev.checks.in_funcionalidades_implemen]
+checked = true
+at = 2026-12-07T10:00:00Z
+
+[activities.Activity_Dev.checks.in_documentacao_tecnica]
+checked = true
+at = 2026-12-07T10:00:00Z
+
+[activities.Activity_Comercial]
+done = 2026-12-08T10:00:00Z
+
+[activities.Activity_Comercial.checks.in_sessao_de_formacao_reali]
+checked = true
+at = 2026-12-08T10:00:00Z
+
+[activities.Activity_Marca]
+done = 2026-12-08T15:00:00Z
+
+[activities.Activity_Marca.checks.in_marca_registada]
+checked = true
+at = 2026-12-08T15:00:00Z
+
+[activities.Activity_QA]
+done = 2026-12-09T10:00:00Z
+
+[activities.Activity_QA.checks.in_testes_executados]
+checked = true
+at = 2026-12-09T10:00:00Z
+
+[activities.Activity_QA.checks.in_defeitos_criticos_corrig]
+checked = true
+at = 2026-12-09T10:00:00Z
+
+[activities.Activity_GoNoGo]
+done = 2026-12-16T10:00:00Z
+
+[activities.Activity_GoNoGo.checks.in_ata_da_decisao]
+checked = true
+at = 2026-12-16T10:00:00Z
+
+[[log]]
+at = 2026-12-01T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-01T09:00:00Z
+event = "start"
+element = "Activity_Requisitos"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "check"
+element = "Activity_Requisitos"
+note = "in_documento_de_requisitos"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "check"
+element = "Activity_Requisitos"
+note = "in_equipa_nomeada"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "value"
+element = "Activity_Requisitos"
+note = "in_data_alvo_de_lancamento: 2026-12-30"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "check"
+element = "Activity_Requisitos"
+note = "in_data_alvo_de_lancamento"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "value"
+element = "Activity_Requisitos"
+note = "in_orcamento_aprovado: 60000.00"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "check"
+element = "Activity_Requisitos"
+note = "in_orcamento_aprovado"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "complete"
+element = "Activity_Requisitos"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "start"
+element = "Activity_Design"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "start"
+element = "Activity_Plano"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "start"
+element = "Activity_Legal"
+
+[[log]]
+at = 2026-12-03T10:00:00Z
+event = "check"
+element = "Activity_Plano"
+note = "in_publico_alvo_definido"
+
+[[log]]
+at = 2026-12-03T10:00:00Z
+event = "check"
+element = "Activity_Plano"
+note = "in_canais_selecionados"
+
+[[log]]
+at = 2026-12-03T10:00:00Z
+event = "complete"
+element = "Activity_Plano"
+
+[[log]]
+at = 2026-12-03T10:00:00Z
+event = "start"
+element = "Activity_Materiais"
+
+[[log]]
+at = 2026-12-04T10:00:00Z
+event = "check"
+element = "Activity_Design"
+note = "in_prototipo_aprovado"
+
+[[log]]
+at = 2026-12-04T10:00:00Z
+event = "check"
+element = "Activity_Design"
+note = "in_revisao_de_ux"
+
+[[log]]
+at = 2026-12-04T10:00:00Z
+event = "complete"
+element = "Activity_Design"
+
+[[log]]
+at = 2026-12-04T10:00:00Z
+event = "start"
+element = "Activity_Dev"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "check"
+element = "Activity_Legal"
+note = "in_parecer_juridico"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "check"
+element = "Activity_Legal"
+note = "in_conformidade_rgpd"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "complete"
+element = "Activity_Legal"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "start"
+element = "Activity_Marca"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "check"
+element = "Activity_Materiais"
+note = "in_materiais_produzidos"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "complete"
+element = "Activity_Materiais"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "start"
+element = "Activity_Comercial"
+
+[[log]]
+at = 2026-12-07T10:00:00Z
+event = "check"
+element = "Activity_Dev"
+note = "in_funcionalidades_implemen"
+
+[[log]]
+at = 2026-12-07T10:00:00Z
+event = "check"
+element = "Activity_Dev"
+note = "in_documentacao_tecnica"
+
+[[log]]
+at = 2026-12-07T10:00:00Z
+event = "complete"
+element = "Activity_Dev"
+
+[[log]]
+at = 2026-12-07T10:00:00Z
+event = "start"
+element = "Activity_QA"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Comercial"
+note = "in_sessao_de_formacao_reali"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "complete"
+element = "Activity_Comercial"
+
+[[log]]
+at = 2026-12-08T15:00:00Z
+event = "check"
+element = "Activity_Marca"
+note = "in_marca_registada"
+
+[[log]]
+at = 2026-12-08T15:00:00Z
+event = "complete"
+element = "Activity_Marca"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "check"
+element = "Activity_QA"
+note = "in_testes_executados"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "check"
+element = "Activity_QA"
+note = "in_defeitos_criticos_corrig"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "complete"
+element = "Activity_QA"
+
+[[log]]
+at = 2026-12-09T10:05:00Z
+event = "decide"
+element = "Gateway_Qualidade"
+note = "Flow_Qualidade_Join"
+
+[[log]]
+at = 2026-12-09T10:05:00Z
+event = "start"
+element = "Activity_GoNoGo"
+
+[[log]]
+at = 2026-12-16T10:00:00Z
+event = "check"
+element = "Activity_GoNoGo"
+note = "in_ata_da_decisao"
+
+[[log]]
+at = 2026-12-16T10:00:00Z
+event = "complete"
+element = "Activity_GoNoGo"

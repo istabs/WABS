@@ -1,0 +1,49 @@
+schema = 1
+id = "reembolso-despesas"
+name = "Reembolso de despesas"
+description = "Despesas pagas pelo colaborador: verificação, aprovação acima de 500 € e pagamento"
+updated = 2026-12-10T09:00:00Z
+notes = """
+Mostra dinheiro com limites, uma decisão por valor, um evento de fronteira (lembrete) e um Data Object.
+"""
+
+[activities.Activity_Submeter]
+name = "Submeter despesa"
+inputs = [
+  { id = "in_descricao_da_despesa", label = "Descrição da despesa" },
+  { id = "in_data_da_despesa", label = "Data da despesa", type = "date" },
+  { id = "in_valor_da_despesa", label = "Valor da despesa", type = "money", min = 0.01, max = 5000, var = "valor" },
+  { id = "in_comprovativo", label = "Comprovativo", type = "bool", link = true },
+  { id = "DataObjectReference_Folha", dataObject = true, required = false },
+]
+
+[activities.Activity_Verificar]
+name = "Verificar comprovativo"
+deadline = { amount = 2, unit = "days", after = "Activity_Submeter", basis = "actual", warn = 1 }
+inputs = [
+  { id = "in_comprovativo_legivel", label = "Comprovativo legível", type = "bool" },
+  { id = "in_iva_e_nif_corretos", label = "IVA e NIF corretos", type = "bool" },
+]
+
+[activities.Activity_Direcao]
+name = "Aprovação da direção"
+deadline = { amount = 5, unit = "days", after = "Activity_Verificar", basis = "actual", warn = 2 }
+inputs = [
+  { id = "in_parecer_da_direcao", label = "Parecer da direção", type = "list", options = ["Aprovado", "Aprovado com reservas", "Recusado"] },
+]
+
+[activities.Activity_Pagar]
+name = "Processar pagamento"
+deadline = { amount = 3, unit = "days", after = "Activity_Verificar", basis = "actual", warn = 1 }
+inputs = [
+  { id = "in_pagamento_ordenado", label = "Pagamento ordenado", type = "bool" },
+  { id = "in_valor_pago", label = "Valor pago", type = "money", min = 0 },
+  { id = "in_data_do_pagamento", label = "Data do pagamento", type = "date" },
+]
+
+[activities.Activity_Notificar]
+name = "Notificar o colaborador"
+deadline = { amount = 1, unit = "days", after = "Activity_Pagar", basis = "actual" }
+inputs = [
+  { id = "in_e_mail_enviado", label = "E-mail enviado", type = "bool" },
+]

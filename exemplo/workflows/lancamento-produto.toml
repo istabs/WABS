@@ -1,0 +1,107 @@
+schema = 1
+id = "lancamento-produto"
+name = "Lançamento de produto"
+description = "Três ramos em paralelo (produto, marketing, jurídico), controlo de qualidade com retrabalho, decisão go/no-go e acompanhamento pós-lançamento"
+updated = 2026-12-10T09:00:00Z
+notes = """
+Exemplo complexo: 12 atividades, dois gateways paralelos, duas decisões (uma com retrabalho), fim alternativo, Data Object, timers de fronteira e fórmulas que partem da data-alvo e do orçamento definidos nos requisitos.
+"""
+
+[activities.Activity_Requisitos]
+name = "Definir requisitos e âmbito"
+deadline = { amount = 5, unit = "days", warn = 2 }
+inputs = [
+  { id = "in_documento_de_requisitos", label = "Documento de requisitos", type = "bool", link = true },
+  { id = "in_equipa_nomeada", label = "Equipa nomeada", type = "bool" },
+  { id = "in_data_alvo_de_lancamento", label = "Data-alvo de lançamento", type = "date", var = "lancamento" },
+  { id = "in_orcamento_aprovado", label = "Orçamento aprovado", type = "money", min = 1000, var = "orcamento" },
+]
+
+[activities.Activity_Design]
+name = "Design e protótipo"
+deadline = { amount = 10, unit = "days", after = "Activity_Requisitos", basis = "actual", warn = 3 }
+inputs = [
+  { id = "in_prototipo_aprovado", label = "Protótipo aprovado", type = "bool" },
+  { id = "in_revisao_de_ux", label = "Revisão de UX", type = "bool" },
+  { id = "DataObjectReference_Brief", dataObject = true, required = false },
+]
+
+[activities.Activity_Dev]
+name = "Desenvolvimento"
+deadline = { amount = 20, unit = "days", after = "Activity_Design", basis = "actual", warn = 5 }
+inputs = [
+  { id = "in_funcionalidades_implemen", label = "Funcionalidades implementadas", type = "bool" },
+  { id = "in_documentacao_tecnica", label = "Documentação técnica", type = "bool" },
+]
+
+[activities.Activity_QA]
+name = "Testes e QA"
+deadline = { amount = 7, unit = "days", after = "Activity_Dev", basis = "actual", warn = 2 }
+inputs = [
+  { id = "in_testes_executados", label = "Testes executados", type = "bool" },
+  { id = "in_defeitos_criticos_corrig", label = "Defeitos críticos corrigidos", type = "bool" },
+]
+
+[activities.Activity_Plano]
+name = "Plano de marketing"
+deadline = { amount = 7, unit = "days", after = "Activity_Requisitos", basis = "actual", warn = 2 }
+inputs = [
+  { id = "in_publico_alvo_definido", label = "Público-alvo definido", type = "bool" },
+  { id = "in_canais_selecionados", label = "Canais selecionados", type = "bool" },
+]
+
+[activities.Activity_Materiais]
+name = "Materiais de campanha"
+deadline = { amount = 14, unit = "days", after = "Activity_Plano", basis = "actual", warn = 3 }
+inputs = [
+  { id = "in_materiais_produzidos", label = "Materiais produzidos", type = "bool" },
+  { id = "in_data_limite_de_entrega", label = "Data limite de entrega", type = "date", var = "entrega-materiais", formula = "$lancamento - 14", required = false },
+  { id = "in_orcamento_de_campanha", label = "Orçamento de campanha", type = "money", formula = "$orcamento * 0.3", required = false },
+]
+
+[activities.Activity_Comercial]
+name = "Formação da equipa comercial"
+deadline = { amount = 7, unit = "days", after = "Activity_Materiais", basis = "actual", warn = 2 }
+inputs = [
+  { id = "in_sessao_de_formacao_reali", label = "Sessão de formação realizada", type = "bool" },
+]
+
+[activities.Activity_Legal]
+name = "Revisão legal e conformidade"
+deadline = { amount = 21, unit = "days", after = "Activity_Requisitos", basis = "actual", warn = 5 }
+inputs = [
+  { id = "in_parecer_juridico", label = "Parecer jurídico", type = "bool", link = true },
+  { id = "in_conformidade_rgpd", label = "Conformidade RGPD", type = "bool" },
+]
+
+[activities.Activity_Marca]
+name = "Registo de marca"
+deadline = { amount = 14, unit = "days", after = "Activity_Legal", basis = "actual", warn = 3 }
+inputs = [
+  { id = "in_marca_registada", label = "Marca registada", type = "bool" },
+]
+
+[activities.Activity_GoNoGo]
+name = "Reunião go/no-go"
+deadline = { amount = 3, unit = "days", after = "Activity_QA", warn = 1 }
+inputs = [
+  { id = "in_ata_da_decisao", label = "Ata da decisão", type = "bool", link = true },
+]
+
+[activities.Activity_Lancamento]
+name = "Lançamento"
+deadline = { amount = 14, unit = "days", after = "Activity_GoNoGo", basis = "actual", warn = 3 }
+inputs = [
+  { id = "in_produto_publicado", label = "Produto publicado", type = "bool" },
+  { id = "in_data_de_lancamento", label = "Data de lançamento", type = "date", formula = "$lancamento" },
+]
+
+[activities.Activity_Pos]
+name = "Acompanhamento pós-lançamento"
+deadline = { amount = 30, unit = "days", after = "Activity_Lancamento", basis = "actual", warn = 5 }
+inputs = [
+  { id = "in_relatorio_de_resultados", label = "Relatório de resultados", type = "bool", link = true },
+]
+
+[timers.Event_Legal23]
+fraction = "2/3"

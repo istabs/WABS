@@ -12,6 +12,9 @@ const seed = () => {
   const self = {}; new Function('self', src)(self);
   return self.WF.exemplo;
 };
+const exFiles = () => Object.keys(seed());
+const exWorkflows = () => exFiles().filter(k => /^workflows\/[^/]+\.toml$/.test(k)).map(k => k.slice(10, -5)).sort();
+const exInstances = wf => exFiles().filter(k => k.startsWith('instances/' + wf + '/')).length;
 const mk = () => { const s = new MemoryStorage(seed()); return { s, r: new Repo(s, { graphFn: null }) }; };
 
 test('app/js/exemplo.js está em sincronia com exemplo/', () => {
@@ -21,10 +24,12 @@ test('app/js/exemplo.js está em sincronia com exemplo/', () => {
 test('listWorkflows e listInstances', async () => {
   const { r } = mk();
   const wfs = await r.listWorkflows();
-  assert.deepEqual(wfs.map(w => w.id), ['admissao', 'cprev-template']);
+  assert.deepEqual(wfs.map(w => w.id), exWorkflows());
+  assert.ok(wfs.length >= 7, 'workflows de exemplo');
   assert.equal(wfs[0].wf.name, 'Admissão de colaborador');
   assert.equal(wfs[0].instanceCount, 8);
   assert.equal(wfs[1].instanceCount, 0);
+  wfs.forEach(w => assert.equal(w.instanceCount, exInstances(w.id), w.id));
   const insts = await r.listInstances('admissao');
   assert.deepEqual(insts.map(i => i.id), ['2026-12-01-joao-silva', '2026-12-02-maria-costa', '2026-12-04-eva-santos', '2026-12-05-david-rocha', '2026-12-08-carla-dias', '2026-12-12-filipe-gomes', '2026-12-13-bruno-alves', '2026-12-16-ana-ferreira']);
   assert.equal(insts[0].inst.title, 'João Silva');
@@ -108,7 +113,7 @@ test('deleteWorkflow remove .toml, .bpmn e instâncias', async () => {
   const { s, r } = mk();
   await r.listWorkflows(); await r.listInstances('admissao');
   await r.deleteWorkflow('admissao');
-  assert.deepEqual(Object.keys(s.files), ['workflows/cprev-template.bpmn', 'workflows/cprev-template.toml']);
+  assert.deepEqual(Object.keys(s.files).sort(), exFiles().filter(k => !/^(workflows\/admissao\.|instances\/admissao\/)/.test(k)).sort());
   assert.equal(await r.changedOnDisk(), false);
 });
 
@@ -125,13 +130,15 @@ test('modo só de leitura recusa gravações', async () => {
 test('MemoryStorage.list distingue ficheiros e pastas', async () => {
   const { s } = mk();
   assert.deepEqual(await s.list(''), [{ name: 'instances', kind: 'dir' }, { name: 'workflows', kind: 'dir' }]);
-  assert.deepEqual((await s.list('workflows')).map(e => e.name), ['admissao.bpmn', 'admissao.toml', 'cprev-template.bpmn', 'cprev-template.toml']);
+  assert.deepEqual((await s.list('workflows')).map(e => e.name).sort(), exFiles().filter(k => k.startsWith('workflows/')).map(k => k.slice(10)).sort());
   assert.deepEqual(await s.list('nada'), []);
 });
 
 test('listAllInstances junta as instâncias de todos os workflows', async () => {
   const { r } = mk();
-  const all = await r.listAllInstances();
+  const everything = await r.listAllInstances();
+  assert.equal(everything.length, exFiles().filter(k => k.startsWith('instances/')).length);
+  const all = everything.filter(x => x.wfId === 'admissao');
   assert.deepEqual(all.map(x => x.wfId + '/' + x.id), ['2026-12-01-joao-silva', '2026-12-02-maria-costa', '2026-12-04-eva-santos', '2026-12-05-david-rocha', '2026-12-08-carla-dias', '2026-12-12-filipe-gomes', '2026-12-13-bruno-alves', '2026-12-16-ana-ferreira'].map(id => 'admissao/' + id));
   assert.equal(all[0].wf.name, 'Admissão de colaborador');
   assert.ok(all[0].inst); // o grafo só existe no browser (DOMParser)
@@ -171,7 +178,7 @@ test('instâncias em hierarquia de pastas de profundidade arbitrária', async ()
   assert.ok(s.files[`instances/admissao/Arquivo/2026/${a.id}.toml`].text.includes('notes'));
   await r2.deleteInstance('admissao', a.id);
   assert.ok(!s.files[`instances/admissao/Arquivo/2026/${a.id}.toml`]);
-  assert.equal((await r2.listAllInstances()).length, 9);
+  assert.equal((await r2.listAllInstances()).length, exFiles().filter(k => k.startsWith('instances/')).length + 1);
 });
 
 test('id duplicado em pastas diferentes: o primeiro prevalece e o outro aparece como erro', async () => {

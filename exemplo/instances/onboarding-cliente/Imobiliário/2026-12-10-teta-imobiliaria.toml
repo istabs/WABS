@@ -1,0 +1,81 @@
+schema = 1
+id = "2026-12-10-teta-imobiliaria"
+workflow = "onboarding-cliente"
+title = "Teta Imobiliária"
+created = 2026-12-10T09:00:00Z
+updated = 2026-12-14T09:00:00Z
+cancelled = true
+
+[activities.Activity_Arranque]
+done = 2026-12-11T10:00:00Z
+
+[activities.Activity_Arranque.checks.in_ata_da_reuniao]
+checked = true
+at = 2026-12-11T10:00:00Z
+
+[activities.Activity_Arranque.checks.in_contactos_do_cliente]
+checked = true
+at = 2026-12-11T10:00:00Z
+
+[activities.Activity_Arranque.checks.in_data_de_go_live_acordada]
+checked = true
+at = 2026-12-11T10:00:00Z
+value = "2027-01-29"
+
+[[log]]
+at = 2026-12-10T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-10T09:00:00Z
+event = "start"
+element = "Activity_Arranque"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "check"
+element = "Activity_Arranque"
+note = "in_ata_da_reuniao"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "check"
+element = "Activity_Arranque"
+note = "in_contactos_do_cliente"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "value"
+element = "Activity_Arranque"
+note = "in_data_de_go_live_acordada: 2027-01-29"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "check"
+element = "Activity_Arranque"
+note = "in_data_de_go_live_acordada"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "complete"
+element = "Activity_Arranque"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "start"
+element = "Activity_KYC"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "start"
+element = "Activity_Config"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "start"
+element = "Activity_Formacao"
+
+[[log]]
+at = 2026-12-14T09:00:00Z
+event = "cancel"
+note = "Cliente desistiu do contrato"

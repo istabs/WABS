@@ -1,0 +1,16 @@
+schema = 1
+id = "2026-12-17-taxi-para-o-aeroporto"
+workflow = "reembolso-despesas"
+title = "Táxi para o aeroporto"
+created = 2026-12-17T08:30:00Z
+updated = 2026-12-17T08:30:00Z
+cancelled = false
+
+[[log]]
+at = 2026-12-17T08:30:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-17T08:30:00Z
+event = "start"
+element = "Activity_Submeter"

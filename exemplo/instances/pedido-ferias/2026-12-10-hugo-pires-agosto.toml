@@ -1,0 +1,68 @@
+schema = 1
+id = "2026-12-10-hugo-pires-agosto"
+workflow = "pedido-ferias"
+title = "Hugo Pires — Agosto"
+created = 2026-12-10T09:00:00Z
+updated = 2026-12-11T09:00:00Z
+cancelled = true
+
+[activities.Activity_Submeter]
+done = 2026-12-10T09:30:00Z
+
+[activities.Activity_Submeter.checks.in_data_de_inicio]
+checked = true
+at = 2026-12-10T09:30:00Z
+value = "2027-08-02"
+
+[activities.Activity_Submeter.checks.in_data_de_fim]
+checked = true
+at = 2026-12-10T09:30:00Z
+value = "2027-08-20"
+
+[[log]]
+at = 2026-12-10T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-10T09:00:00Z
+event = "start"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_data_de_inicio: 2027-08-02"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_data_de_inicio"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_data_de_fim: 2027-08-20"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_data_de_fim"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "complete"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "start"
+element = "Activity_Validar"
+
+[[log]]
+at = 2026-12-11T09:00:00Z
+event = "cancel"
+note = "Retirado pelo colaborador"

@@ -1,0 +1,131 @@
+schema = 1
+id = "2026-12-05-projeto-vega"
+workflow = "lancamento-produto"
+title = "Projeto Vega"
+created = 2026-12-05T09:00:00Z
+updated = 2026-12-12T09:00:00Z
+cancelled = true
+
+[activities.Activity_Requisitos]
+done = 2026-12-06T10:00:00Z
+
+[activities.Activity_Requisitos.checks.in_documento_de_requisitos]
+checked = true
+at = 2026-12-06T10:00:00Z
+
+[activities.Activity_Requisitos.checks.in_equipa_nomeada]
+checked = true
+at = 2026-12-06T10:00:00Z
+
+[activities.Activity_Requisitos.checks.in_data_alvo_de_lancamento]
+checked = true
+at = 2026-12-06T10:00:00Z
+value = "2027-03-01"
+
+[activities.Activity_Requisitos.checks.in_orcamento_aprovado]
+checked = true
+at = 2026-12-06T10:00:00Z
+value = "15000.00"
+
+[activities.Activity_Plano]
+done = 2026-12-08T10:00:00Z
+
+[activities.Activity_Plano.checks.in_publico_alvo_definido]
+checked = true
+at = 2026-12-08T10:00:00Z
+
+[activities.Activity_Plano.checks.in_canais_selecionados]
+checked = true
+at = 2026-12-08T10:00:00Z
+
+[[log]]
+at = 2026-12-05T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-05T09:00:00Z
+event = "start"
+element = "Activity_Requisitos"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "check"
+element = "Activity_Requisitos"
+note = "in_documento_de_requisitos"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "check"
+element = "Activity_Requisitos"
+note = "in_equipa_nomeada"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "value"
+element = "Activity_Requisitos"
+note = "in_data_alvo_de_lancamento: 2027-03-01"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "check"
+element = "Activity_Requisitos"
+note = "in_data_alvo_de_lancamento"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "value"
+element = "Activity_Requisitos"
+note = "in_orcamento_aprovado: 15000.00"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "check"
+element = "Activity_Requisitos"
+note = "in_orcamento_aprovado"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "complete"
+element = "Activity_Requisitos"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "start"
+element = "Activity_Design"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "start"
+element = "Activity_Plano"
+
+[[log]]
+at = 2026-12-06T10:00:00Z
+event = "start"
+element = "Activity_Legal"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Plano"
+note = "in_publico_alvo_definido"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Plano"
+note = "in_canais_selecionados"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "complete"
+element = "Activity_Plano"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "start"
+element = "Activity_Materiais"
+
+[[log]]
+at = 2026-12-12T09:00:00Z
+event = "cancel"
+note = "Projeto suspenso pela direção"
