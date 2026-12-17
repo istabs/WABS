@@ -1,0 +1,114 @@
+schema = 1
+id = "2026-12-01-servicos-de-limpeza"
+workflow = "cprev-template"
+title = "Serviços de limpeza"
+created = 2026-12-01T09:00:00Z
+updated = 2026-12-05T10:00:00Z
+cancelled = false
+
+[gateways]
+Gateway_031bpnx = "Flow_0b02b23"
+Gateway_03c7pxb = "Flow_03l7z8l"
+
+[activities.Activity_1ubgbsy]
+done = 2026-12-01T10:00:00Z
+
+[activities.Activity_075jb38]
+done = 2026-12-01T15:00:00Z
+
+[activities.Activity_1ljc7gm]
+done = 2026-12-02T12:00:00Z
+
+[activities.Activity_0wi6qz0]
+done = 2026-12-05T10:00:00Z
+
+[activities.Activity_0wi6qz0.checks.in_qs2naa]
+checked = true
+at = 2026-12-05T10:00:00Z
+
+[activities.Activity_0wi6qz0.checks.in_6on50r]
+checked = true
+at = 2026-12-05T10:00:00Z
+
+[activities.Activity_0wi6qz0.checks.in_tyarh2]
+checked = true
+at = 2026-12-05T10:00:00Z
+
+[[log]]
+at = 2026-12-01T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-01T09:00:00Z
+event = "start"
+element = "Activity_1ubgbsy"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "complete"
+element = "Activity_1ubgbsy"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "start"
+element = "Activity_075jb38"
+
+[[log]]
+at = 2026-12-01T15:00:00Z
+event = "complete"
+element = "Activity_075jb38"
+
+[[log]]
+at = 2026-12-02T09:00:00Z
+event = "decide"
+element = "Gateway_031bpnx"
+note = "Flow_0b02b23"
+
+[[log]]
+at = 2026-12-02T09:00:00Z
+event = "start"
+element = "Activity_1ljc7gm"
+
+[[log]]
+at = 2026-12-02T12:00:00Z
+event = "complete"
+element = "Activity_1ljc7gm"
+
+[[log]]
+at = 2026-12-02T12:05:00Z
+event = "decide"
+element = "Gateway_03c7pxb"
+note = "Flow_03l7z8l"
+
+[[log]]
+at = 2026-12-02T12:05:00Z
+event = "start"
+element = "Activity_0wi6qz0"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "check"
+element = "Activity_0wi6qz0"
+note = "in_qs2naa"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "check"
+element = "Activity_0wi6qz0"
+note = "in_6on50r"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "check"
+element = "Activity_0wi6qz0"
+note = "in_tyarh2"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "complete"
+element = "Activity_0wi6qz0"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "start"
+element = "Activity_0r4m9cd"

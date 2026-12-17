@@ -1,0 +1,71 @@
+schema = 1
+id = "2026-12-14-fornecimento-de-mobiliario"
+workflow = "cprev-template"
+title = "Fornecimento de mobiliário"
+created = 2026-12-14T09:00:00Z
+updated = 2026-12-15T12:05:00Z
+cancelled = false
+
+[gateways]
+Gateway_031bpnx = "Flow_0b02b23"
+Gateway_03c7pxb = "Flow_03l7z8l"
+
+[activities.Activity_1ubgbsy]
+done = 2026-12-14T09:30:00Z
+
+[activities.Activity_075jb38]
+done = 2026-12-14T15:00:00Z
+
+[activities.Activity_1ljc7gm]
+done = 2026-12-15T12:00:00Z
+
+[[log]]
+at = 2026-12-14T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-14T09:00:00Z
+event = "start"
+element = "Activity_1ubgbsy"
+
+[[log]]
+at = 2026-12-14T09:30:00Z
+event = "complete"
+element = "Activity_1ubgbsy"
+
+[[log]]
+at = 2026-12-14T09:30:00Z
+event = "start"
+element = "Activity_075jb38"
+
+[[log]]
+at = 2026-12-14T15:00:00Z
+event = "complete"
+element = "Activity_075jb38"
+
+[[log]]
+at = 2026-12-15T09:00:00Z
+event = "decide"
+element = "Gateway_031bpnx"
+note = "Flow_0b02b23"
+
+[[log]]
+at = 2026-12-15T09:00:00Z
+event = "start"
+element = "Activity_1ljc7gm"
+
+[[log]]
+at = 2026-12-15T12:00:00Z
+event = "complete"
+element = "Activity_1ljc7gm"
+
+[[log]]
+at = 2026-12-15T12:05:00Z
+event = "decide"
+element = "Gateway_03c7pxb"
+note = "Flow_03l7z8l"
+
+[[log]]
+at = 2026-12-15T12:05:00Z
+event = "start"
+element = "Activity_0wi6qz0"
