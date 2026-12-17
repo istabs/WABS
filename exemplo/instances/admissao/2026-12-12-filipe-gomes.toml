@@ -1,0 +1,63 @@
+schema = 1
+id = "2026-12-12-filipe-gomes"
+workflow = "admissao"
+title = "Filipe Gomes"
+created = 2026-12-12T09:00:00Z
+updated = 2026-12-14T09:15:00Z
+cancelled = false
+
+[gateways]
+Gateway_Valid = "Flow_Sim"
+
+[activities.Activity_Docs]
+done = 2026-12-14T09:10:00Z
+
+[activities.Activity_Docs.checks.in_cc0001]
+checked = true
+at = 2026-12-14T09:00:00Z
+
+[activities.Activity_Docs.checks.in_iban01]
+checked = true
+at = 2026-12-14T09:01:00Z
+
+[[log]]
+at = 2026-12-12T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-12T09:00:00Z
+event = "start"
+element = "Activity_Docs"
+
+[[log]]
+at = 2026-12-14T09:00:00Z
+event = "check"
+element = "Activity_Docs"
+note = "in_cc0001"
+
+[[log]]
+at = 2026-12-14T09:01:00Z
+event = "check"
+element = "Activity_Docs"
+note = "in_iban01"
+
+[[log]]
+at = 2026-12-14T09:10:00Z
+event = "complete"
+element = "Activity_Docs"
+
+[[log]]
+at = 2026-12-14T09:15:00Z
+event = "decide"
+element = "Gateway_Valid"
+note = "Flow_Sim"
+
+[[log]]
+at = 2026-12-14T09:15:00Z
+event = "start"
+element = "Activity_Conta"
+
+[[log]]
+at = 2026-12-14T09:15:00Z
+event = "start"
+element = "Activity_Equip"

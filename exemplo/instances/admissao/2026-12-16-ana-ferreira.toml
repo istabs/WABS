@@ -1,0 +1,26 @@
+schema = 1
+id = "2026-12-16-ana-ferreira"
+workflow = "admissao"
+title = "Ana Ferreira"
+created = 2026-12-16T09:00:00Z
+updated = 2026-12-16T09:30:00Z
+cancelled = false
+
+[activities.Activity_Docs.checks.in_iban01]
+checked = true
+at = 2026-12-16T09:30:00Z
+
+[[log]]
+at = 2026-12-16T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-16T09:00:00Z
+event = "start"
+element = "Activity_Docs"
+
+[[log]]
+at = 2026-12-16T09:30:00Z
+event = "check"
+element = "Activity_Docs"
+note = "in_iban01"
