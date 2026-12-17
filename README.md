@@ -1,8 +1,146 @@
 # BPMN Workflows
 
-A browser application to **design workflows in BPMN** and **track instances** of those workflows.
-It has no server and no database: everything is stored as text files (`.toml` and `.bpmn`) in a folder on
-your computer. If you change a workflow, all of its instances change accordingly.
+**Draw a process once. Track every case that follows it. Keep all of it in plain text files that you own.**
+
+BPMN Workflows is a browser application to **design workflows in BPMN** and **follow each case (instance)**
+step by step: what has been delivered, who decided what, what is due next and what is already late.
+It has no server, no database and no account. Everything is stored as readable text files (`.toml` and `.bpmn`)
+in a folder on your computer, so you can back it up, sync it or put it under git like any other folder.
+
+```
+git clone https://github.com/istabs/WABS.git WABS && cd WABS
+npm start                # opens http://localhost:8000 — then add ?demo to explore the sample data
+```
+
+## Why you might like it
+
+- **Nothing to install or administer.** It is a static page: double-click `index.html`, or serve the folder. No back end, no sign-up, no telemetry.
+- **Your data stay yours.** Workflows and cases are text files in a folder you choose. Read them, edit them by hand, diff them, version them.
+- **Change the process without breaking the cases.** An instance stores only facts (done, ticked, decided). Its state is recalculated from the
+  current diagram, so editing a workflow updates every instance immediately, with no migrations. Before you save, the app tells you which instances will change.
+- **Deadlines you can see.** Give each activity a deadline relative to another activity; cases turn yellow when a deadline is at risk and red when it is missed.
+- **Standard BPMN 2.0.** The diagram is an ordinary `.bpmn` file that also opens in Camunda Modeler or bpmn.io.
+- **Works offline**, installs as an app (Chrome, Edge), and speaks English, Portuguese, French and German.
+
+## What you can do
+
+| | |
+|---|---|
+| **Design** | Draw the process with a full BPMN editor: tasks, sub-processes, exclusive and parallel gateways, events, Data Objects, pools and lanes. Import and download `.bpmn`. |
+| **Describe each activity** | List its **deliverables** (documents, dates, amounts, choices), mark which are required, add reference links, limits and formulas, and set a **deadline**. |
+| **Run cases** | Create an instance per case, tick deliverables, attach the link to each real document, decide at gateways, complete, force, skip or reopen activities. |
+| **Watch the clock** | See at a glance which activities and cases are at risk or late, in the diagram, on the activity cards and in the lists. Boundary timers show when they are due. |
+| **Keep a record** | Every action is written to the instance history. A timeline (Gantt) shows how long each activity took, and a summary lists everything delivered. |
+| **Stay organised** | Arrange instances in folders of any depth, group and filter the lists, and sort by several columns at once. |
+
+## Try it in two minutes
+
+1. Get the code and start it (Node ≥ 18; or `python3 -m http.server 8000` if you prefer):
+   ```
+   git clone https://github.com/istabs/WABS.git WABS && cd WABS
+   npm start
+   ```
+2. Open `http://localhost:8000/?demo`. The demo loads two sample workflows (*employee onboarding* and a *procurement procedure* with boundary timers)
+   into the browser's private storage, without touching any folder. `?demo=reset` restores it.
+3. Open an instance. Tick a deliverable, complete an activity, take a decision at a gateway and watch the diagram follow.
+4. Click **Design** on a workflow, select an activity and look at its **Deadline** and **Deliverables**.
+5. When you are ready for real data, leave the demo and choose a **data folder** (new and empty is fine).
+
+To read and write a folder you need **Chrome or Edge** (File System Access API). See [How to open](#how-to-open) for the other modes.
+
+## A short tour
+
+### 1. Design the workflow
+
+**New workflow** creates a diagram with a start event and opens the editor. Draw the process, then select an activity to describe what it needs.
+Save with the button or Ctrl/Cmd+S. When saving, the app lists the instances whose state would change and asks for confirmation.
+
+**Deliverables.** Each activity has a list of deliverables. Each one has a type, an optional reference link (e.g. a template) and a **Required** checkbox:
+the activity can only be completed when all required deliverables are ticked.
+
+| Type | In the instance |
+|---|---|
+| Text | a tick box and a free-text field |
+| Date, Date (today) | a date; *Date (today)* is pre-filled with the instance's creation date |
+| Integer, Real number, Money | a number, with optional **Minimum** and **Maximum** (`min`/`max`); values outside the limits are rejected |
+| List, Checklist | one option, or several, from a list you define |
+| Label | just the tick box |
+
+A **Data Object** linked to an activity in the diagram (arrow from the Data Object to the activity) is added automatically to that activity's deliverables.
+
+**Variables and formulas** (Date, Integer, Real number and Money). Give a deliverable a variable name (e.g. `proposal-deadline`) and, in another deliverable,
+write a formula that refers to it with `$`, such as `$start-date + ($proposal-deadline - $start-date) / 3`. Operators `+ - * /` and parentheses are supported;
+a hyphen between letters is part of the name, so **subtract with spaces** (`$a - $b`). Dates count in days: date − date = days, date + days = date.
+The calculated value pre-fills the field in the instance; if you change it by hand, your value prevails and a "↺ calculated" button restores it.
+Formulas can be chained; if a variable is missing, there is no calculated value. In the `.toml`: `var = "…"`, `formula = "…"`.
+
+### 2. Run a case
+
+**New instance** (on the workflow page) creates a case to track. The instance page shows the diagram on the left, coloured by state,
+and the work to do on the right:
+
+- tick the deliverables, record the link to the actual document, fill in values and add notes;
+- **Complete** is enabled only when the required deliverables are ticked; **Force…** and **Skip…** bypass the condition, with a mandatory
+  justification that is kept in the history;
+- at exclusive gateways, choose the outgoing flow; choosing a flow that goes back reopens the activities in the loop (rework), and
+  **Change decision** erases a decision already made;
+- **Reopen** reopens a completed activity (the ticks are kept); **Edit start** and **Edit date** correct when an activity started or ended;
+- boundary events (e.g. a timer) are triggered by hand on the activity card;
+- **Cancel instance** stops a case without deleting it, and it can be reactivated later.
+
+Below the cards you find the list of all activities, the **Completed deliverables**, the **Timeline**, free **Notes** and the full **History**.
+
+### 3. Keep an eye on deadlines
+
+Deadlines are set in the workflow and shown in the instances.
+
+**In the workflow.** Select an activity and set its **Deadline**: *N* days, weeks or months counted from
+
+- the **instance start**, or
+- another activity's **planned completion** (that activity's own deadline), or
+- another activity's **actual completion** (until it is completed, its planned date is used and the deadline is marked *estimated*).
+
+Add a **Risk warning** lead time (e.g. 3 days) to be alerted before the deadline. The editor warns about deadlines that cannot be calculated
+(a reference to a deleted activity, a planned date of an activity without a deadline, or a cycle).
+
+**In the instance.** An unfinished activity is shown with a coloured background in the diagram, on its card and in the lists:
+
+| Colour | Meaning |
+|---|---|
+| **Yellow — at risk** | today is within the warning lead time before the deadline, or a non-interrupting boundary timer is due |
+| **Red — late** | today is after the deadline (the day of the deadline itself is still on time), or an interrupting boundary timer is due |
+
+The card says how many days are left or overdue, and a completed activity shows "Completed *N* day(s) late" when it missed a firm deadline.
+Only work that is certain to happen is flagged: the active activities and those that follow them. Activities behind an exclusive gateway
+that is still undecided, or on a branch that a decision ruled out, are not flagged. Cancelled instances raise no alerts.
+The instance lists have a sortable **Deadline** column with the next deadline and the number of late and at-risk activities.
+
+**Boundary timers.** Select a boundary timer event in the diagram to say when it is **due**: *N* days, weeks or months after its activity starts,
+or a fraction of the activity's deadline (`1/3`, `2/3`…). A `<timeDuration>` of `P5D`, `P2W` or `P1M` in the diagram is used when nothing is set.
+Once due, the timer is highlighted and its **Trigger** button stands out. Timers never fire on their own: you trigger them.
+
+Nothing about deadlines is stored in the instance. It is all calculated from the workflow, the instance's facts and today's date,
+so changing a deadline in the workflow updates every case at once. Deadlines have day granularity (local date); months are calendar months
+(31 January + 1 month = 28 or 29 February).
+
+## How instances follow the workflow
+
+An instance **stores neither a copy of the workflow nor the "current position"**: it stores only facts (activity completed,
+input ticked, decision at a gateway), linked to diagram ids. The state shown (active, pending,
+completed…) is always **calculated** from the current workflow and those facts. That is why there are no migrations:
+
+| Change to the workflow | Effect on instances |
+|---|---|
+| New activity before the current point | It becomes active; the following ones already completed become "completed ahead of time" |
+| Activity removed | Its facts become **orphans**; the flow follows the new path |
+| Deliverable added | It appears unticked; activities already completed stay completed, with a warning that the condition is not met |
+| Deliverable removed / condition changed | Re-evaluated; ticks without a deliverable become orphans |
+| Deadline added or changed | Recalculated in every instance; colours follow at once |
+| Rename, move, change the task type | No effect (the ids are kept) |
+| Delete and recreate an element | New id: the old one's state becomes orphaned |
+
+Orphans are **never deleted automatically**: if you undo the change to the workflow, the state comes back.
+The instance page lists them and lets you clear them.
 
 ## How to open
 
@@ -10,7 +148,7 @@ You need **Chrome or Edge** to read and write to a folder (File System Access AP
 
 - **Double-clicking `index.html`** works.
 - Alternatively, serve the project folder with any static server and open it in the browser:
-  `python3 -m http.server 8000` and `http://localhost:8000/`. (Your data still stays in your folder.)
+  `node serve.js` (or `npm start`), or `python3 -m http.server 8000` and `http://localhost:8000/`. Your data still stay in your folder.
 
 The first time, choose the **data folder** (it can be new and empty, or inside OneDrive, Dropbox or git).
 On later visits, the "Reopen folder" button asks for permission again with one click.
@@ -23,67 +161,20 @@ Other modes:
 - **Read-only**: in Safari or Firefox (no folder access), the app opens the folder through file
   selection, in read-only mode. All editing actions are disabled.
 
-## Installing from GitHub
-
-The app is static and ships all its dependencies in the `vendor/` folder, so it behaves the same on macOS, Windows and Linux.
-
-**Clone and run** (needs only Node ≥ 18, or Python):
-
-```
-git clone https://github.com/istabs/WABS.git WABS && cd WABS
-node serve.js            # or: npm start   — serves at http://localhost:8000 and opens the browser
-# without Node:  python3 -m http.server 8000
-```
-
 **Install as an app** (Chrome/Edge: "Install" icon in the address bar): works from
-`http://localhost:8000` or from the published site. To publish it, enable *Settings → Pages → Source: GitHub Actions*
+`http://localhost:8000` or from a published site. To publish it, enable *Settings → Pages → Source: GitHub Actions*
 in the repository; the `.github/workflows/pages.yml` workflow runs the tests and publishes on every push to `main`.
 The site lives at `https://<user>.github.io/<repository>/`. After the first visit it works offline
-(`sw.js`), and the data stays in the folder you choose, never on the server.
+(`sw.js`), and the data stay in the folder you choose, never on the server.
 
+The app is static and ships all its dependencies in the `vendor/` folder, so it behaves the same on macOS, Windows and Linux.
 Updating on another machine: `git pull` (or, in the installed app, just reopen it while online).
-
-## How to use
-
-1. **New workflow** (home page) creates a diagram with a start event and opens the editor.
-2. **Design** — edit the BPMN diagram. Select an activity to define:
-   - the list of **deliverables** (e.g. documents), each with an optional reference link and a
-     **Required** checkbox: the activity can only be completed when all required ones are ticked.
-     The **Integer** (`number`), **Real number** (`real`, any number of decimal places) and **Money** types accept a **Minimum** and/or **Maximum** (`min`/`max` in the `.toml`); values outside the limits are rejected in the instance.
-     **Variables and formulas** (types Date, Integer, Real number and Money): give a deliverable a name (e.g. `proposal-deadline`) and,
-     in another deliverable, a formula that refers to it with `$`, such as `$start-date + ($proposal-deadline - $start-date) / 3`. Operators
-     `+ - * /` and parentheses; a hyphen between letters is part of the name, so **subtract with spaces** (`$a - $b`).
-     Dates count in days: date − date = days, date + days = date (rounded to the day). The calculated value pre-fills
-     the field in the instance (in italics); if you change it by hand, your value prevails and a "↺ calculated" button appears to restore it.
-     Formulas can be chained; if a variable is missing, there is no calculated value. In the `.toml`: `var = "…"`, `formula = "…"`.
-     (Old files with `rule`: `all` → all required; `none`/`any`/`min` → none.)
-   - a **Deadline**: *N* days, weeks or months after the instance starts or after another activity, counted from that
-     activity's **planned** completion (its own deadline) or its **actual** completion (estimated with the planned date until it is
-     completed), plus an optional **risk warning** lead time. In the `.toml`:
-     `deadline = { amount = 10, unit = "days", after = "Activity_A", basis = "actual", warn = 3, warn_unit = "days" }`
-     (`unit`: `days`/`weeks`/`months`; no `after` = instance start; `basis`: `planned` by default). Select a **boundary timer event** to set when it is due:
-     *N* units after the activity starts (`[timers.<id>]` with `amount`/`unit`) or a fraction of the activity's deadline (`fraction = "1/3"`);
-     a `<timeDuration>` such as `P5D`, `P2W` or `P1M` in the diagram is used when nothing is set.
-   A **Data Object** linked to an activity (arrow from the Data Object to the activity) is added
-   automatically to that activity's list of deliverables. Save with the button or Ctrl/Cmd+S.
-   When saving, the app tells you which instances change state and asks for confirmation.
-3. **New instance** (workflow page) creates a case to track. In the instance:
-   - tick the deliverables, record the link to the actual document, and add notes;
-   - **Complete** is only enabled when the condition is met; **Force…** and **Skip…** bypass the
-     condition, with a mandatory justification that is kept in the history;
-   - at exclusive gateways, choose the outgoing flow; choosing a flow that goes back reopens
-     the activities in the loop (rework); **Change decision** erases a decision already made;
-   - **Reopen** reopens a completed activity (the ticks are kept);
-   - **deadlines**: an unfinished activity (active, or pending and still reachable) is shown with a **yellow** background when it is
-     at risk (today is within the warning lead time) and **red** when it is late (today is after its deadline); the day of the deadline itself is still on time.
-     A boundary timer that is due but not fired turns its activity yellow (red if the event interrupts it). Estimated deadlines are marked "(estimated)".
-     The lists of instances show the next deadline and the number of late/at-risk activities. Nothing is stored in the instance: it is all calculated.
 
 ## Files
 
 ```
 <data folder>/
-  workflows/<id>.toml        condition and deliverables of each activity, name, notes
+  workflows/<id>.toml        deliverables and deadline of each activity, timers, name, notes
   workflows/<id>.bpmn        the diagram (plain BPMN 2.0; opens in Camunda Modeler, bpmn.io…)
   instances/<id>/<folders…>/<instance>.toml   what happened in each instance (folders optional, any depth)
 ```
@@ -101,11 +192,27 @@ updated = 2026-12-01T16:00:00Z
 
 [activities.Activity_Docs]          # id of the element in the diagram
 name = "Collect documents"          # informational (comes from the diagram)
+deadline = { amount = 5, unit = "days", warn = 2 }   # 5 days after the instance starts; at risk 2 days before
 inputs = [
   { id = "in_cc0001", label = "ID card", required = false, uri = "https://example.com/templates/id.pdf" },
   { id = "DataObjectReference_Form", dataObject = true },   # comes from a Data Object in the diagram
 ]
+
+[activities.Activity_Account]
+name = "Create user account"
+# 3 days after Activity_Docs is actually completed
+deadline = { amount = 3, unit = "days", after = "Activity_Docs", basis = "actual", warn = 1 }
+
+[timers.Event_Reminder]             # id of a boundary timer event in the diagram
+amount = 5
+unit = "days"                       # due 5 days after its activity starts
+[timers.Event_TwoThirds]
+fraction = "2/3"                    # due at two thirds of its activity's deadline
 ```
+
+`deadline` keys: `amount` (whole number), `unit` and `warn_unit` (`days`, `weeks` or `months`; `days` by default), `after` (an activity id;
+omitted = instance start), `basis` (`planned` by default, or `actual`) and `warn` (lead time; omitted = no warning).
+(Old files with a `rule` per activity are still read: `all` → all deliverables required; `none`/`any`/`min` → none.)
 
 **Instance** (`instances/admissao/2026-12-01-joao-silva.toml`):
 
@@ -133,7 +240,10 @@ element = "Activity_Docs"
 
 ## Links to documents
 
-A document link accepts `http(s)://` addresses, `mailto:` and relative paths. For a file on your own computer, enter a
+A document link accepts `http(s)://` addresses, `mailto:` and relative paths. Clicking a link opens a **preview** inside the app
+(images, PDF, video, audio, Markdown, CSV, JSON and text, plus Google Docs/Drive and YouTube embeds), with a button to open it in a new tab.
+
+For a file on your own computer, enter a
 `file:///` address, for example `file:///home/user/Documents/Project/report.pdf` (on Windows, `file:///C:/Documents/report.pdf`;
 spaces may be written as `%20` or left as they are). Browsers do not open `file:` links from a web page, so the app shows the
 path as text with a **Copy path** button, to paste into your file manager or a viewer. Paths are specific to each computer: for
@@ -158,6 +268,32 @@ third time to remove it), or use the "Sort by" bar to add, reverse and remove cr
 
 Two files with the same id in different folders cannot coexist: the first one found is used and the other is listed as an error until you rename or delete it.
 
+## Supported BPMN
+
+Tasks of any type, sub-processes (counted as a single activity), start/end and
+intermediate events, exclusive gateways (manual decision) and parallel gateways (fork and join), Data Objects as
+deliverables. Pools and lanes are visual only. **Not supported** (the app warns you): inclusive and event-based
+gateways (treated as exclusive), execution of the inside of sub-processes, automatic timers
+and data outputs. Boundary timer events (e.g. "1/3 deadline") have a due date and highlight the activity once it passes,
+but they do not fire on their own: trigger them by hand on the activity card. Timer durations other than whole days, weeks or months
+(e.g. `PT48H`) are reported as unsupported.
+
+## Limitations
+
+- Comments written by hand in the `.toml` files do not survive a rewrite by the app.
+- A `notes` value written as a plain string loses a trailing line break when rewritten.
+- Dates are normalised to UTC without milliseconds.
+- If a file was changed outside the app, saving asks you to choose between reloading and overwriting.
+- Deliverables belonging only to one instance (outside the workflow) and several simultaneous users are not supported.
+- Deadlines count calendar days: there are no working-day calendars or holidays, and no notifications. Colours update when a page is drawn.
+- A deadline or timer value that cannot be read from a hand-edited `.toml` (e.g. a negative amount) is ignored, and disappears when the workflow is next saved.
+
+## Security notes
+
+The page has a Content-Security-Policy (no inline scripts, no `eval`). Document links accept only `http(s)`, `mailto` and relative
+URIs. Previewing a document from another server asks for confirmation first (it reveals your IP to that server), loads it in a
+sandboxed frame, and can remember the server in this browser.
+
 ## Versioning
 
 The app follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`):
@@ -167,48 +303,7 @@ The app follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`)
 - **PATCH**: bug fixes, security fixes and documentation.
 
 The version is shown in the header, next to the icon. It lives in `app/js/version.js` and must equal `version` in `package.json`
-(a test enforces this). To release: bump both, run `npm test`, commit, and tag it (`git tag vX.Y.Z && git push --tags`).
-
-## Security notes
-
-The page has a Content-Security-Policy (no inline scripts, no `eval`). Document links accept only `http(s)`, `mailto` and relative
-URIs. Previewing a document from another server asks for confirmation first (it reveals your IP to that server), loads it in a
-sandboxed frame, and can remember the server in this browser.
-
-## How instances follow the workflow
-
-An instance **stores neither a copy of the workflow nor the "current position"**: it stores only facts (activity completed,
-input ticked, decision at a gateway), linked to diagram ids. The state shown (active, pending,
-completed…) is always **calculated** from the current workflow and those facts. That is why there are no migrations:
-
-| Change to the workflow | Effect on instances |
-|---|---|
-| New activity before the current point | It becomes active; the following ones already completed become "completed ahead of time" |
-| Activity removed | Its facts become **orphans**; the flow follows the new path |
-| Deliverable added | It appears unticked; activities already completed stay completed, with a warning that the condition is not met |
-| Deliverable removed / condition changed | Re-evaluated; ticks without a deliverable become orphans |
-| Rename, move, change the task type | No effect (the ids are kept) |
-| Delete and recreate an element | New id: the old one's state becomes orphaned |
-
-Orphans are **never deleted automatically**: if you undo the change to the workflow, the state comes back.
-The instance page lists them and lets you clear them.
-
-## Supported BPMN
-
-Tasks of any type, sub-processes (counted as a single activity), start/end and
-intermediate events, exclusive gateways (manual decision) and parallel gateways (fork and join), Data Objects as
-deliverables. Pools and lanes are visual only. **Not supported** (the app warns you): inclusive and event-based
-gateways (treated as exclusive), execution of the inside of sub-processes, automatic timers
-and data outputs. Boundary timer events (e.g. "1/3 deadline") have a due date and highlight the activity once it passes,
-but they do not fire on their own: trigger them by hand on the activity card.
-
-## Limitations
-
-- Comments written by hand in the `.toml` files do not survive a rewrite by the app.
-- A `notes` value written as a plain string loses a trailing line break when rewritten.
-- Dates are normalised to UTC without milliseconds.
-- If a file was changed outside the app, saving asks you to choose between reloading and overwriting.
-- Deliverables belonging only to one instance (outside the workflow) and several simultaneous users are not supported.
+(a test enforces this). To release: bump both (`npm run bump -- patch|minor|major`), run `npm test`, commit, and tag it (`git tag vX.Y.Z && git push --tags`).
 
 ## Development
 
@@ -216,22 +311,25 @@ No build: HTML, CSS and JavaScript in classic scripts (works on `file://`). The 
 graph, engine) lives in pure modules that run in the browser and in Node.
 
 ```
-app/js/      util, toml-io, model, bpmn-graph, engine, storage, repo, main, ui/*
+app/js/      util, toml-io, formula, model, bpmn-graph, engine, storage, repo, main, i18n, ui/*
 app/css/     app.css
 vendor/      bpmn-js 18.33.1 and smol-toml 1.9.1 (pinned versions, copied into the project)
 exemplo/     sample data; app/js/exemplo.js is generated from it
 tests/       tests
-tools/       gen-exemplo.js
+tools/       gen-exemplo.js, bump.js
 ```
 
 **Tests**
 
 ```
-node --test                      # formats, model, engine and repository (no dependencies)
+npm test                         # formats, model, engine, repository and translations (no dependencies)
 ```
 
 and open `http://localhost:8000/tests/graph.html` (static server) for the BPMN reading test,
 which needs `DOMParser`.
+
+**Translations.** The source language is Portuguese: each text is written as `t('…')` and translated to English, French and German in
+`app/js/i18n/*.js`. A test fails if a text has no translation or a translation is no longer used.
 
 **Regenerate `app/js/exemplo.js`** after changing `exemplo/`: `node tools/gen-exemplo.js` (a test fails
 if they get out of sync).
@@ -250,6 +348,13 @@ npx esbuild node_modules/smol-toml/dist/index.js --bundle --minify --format=iife
 **bpmn-js**: copy from `https://unpkg.com/bpmn-js@18.33.1/dist/` the files
 `bpmn-modeler.production.min.js`, `bpmn-navigated-viewer.production.min.js`, `assets/diagram-js.css`,
 `assets/bpmn-js.css` and `assets/bpmn-font/css/bpmn-embedded.css` into `vendor/bpmn-js/`.
+
+**Contributing.** Issues and pull requests are welcome. Please run `npm test` before submitting, and report suspected
+vulnerabilities privately (see *NIS2 → Vulnerability disclosure*).
+
+---
+
+The remaining sections describe how the software relates to EU regulation (AI Act, GDPR, NIS2, Cyber Resilience Act) and which licences apply.
 
 ## EU AI Act (Regulation (EU) 2024/1689)
 
