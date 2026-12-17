@@ -69,6 +69,9 @@ dialog.dlg label { display: grid; gap: 4px; } dialog.dlg input[type=text] { widt
 
 /* ---------- editor (M4) ---------- */
 main:has(.designer) { max-width: none; padding: 0; }
+/* listagens (instâncias, workflows): usam toda a largura do browser */
+main:has(table.list) { max-width: none; padding: 16px clamp(16px, 2.5vw, 48px); }
+table.list td .act-tag { white-space: normal; }
 .designer { display: flex; flex-direction: column; height: calc(100vh - 45px); }
 .designer-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .designer-bar .spacer { flex: 1; }
