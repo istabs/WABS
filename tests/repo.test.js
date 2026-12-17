@@ -23,10 +23,10 @@ test('listWorkflows e listInstances', async () => {
   const wfs = await r.listWorkflows();
   assert.deepEqual(wfs.map(w => w.id), ['admissao', 'cprev-template']);
   assert.equal(wfs[0].wf.name, 'Admissão de colaborador');
-  assert.equal(wfs[0].instanceCount, 2);
+  assert.equal(wfs[0].instanceCount, 8);
   assert.equal(wfs[1].instanceCount, 0);
   const insts = await r.listInstances('admissao');
-  assert.deepEqual(insts.map(i => i.id), ['2026-12-01-joao-silva', '2026-12-02-maria-costa']);
+  assert.deepEqual(insts.map(i => i.id), ['2026-12-01-joao-silva', '2026-12-02-maria-costa', '2026-12-04-eva-santos', '2026-12-05-david-rocha', '2026-12-08-carla-dias', '2026-12-12-filipe-gomes', '2026-12-13-bruno-alves', '2026-12-16-ana-ferreira']);
   assert.equal(insts[0].inst.title, 'João Silva');
 });
 
@@ -132,7 +132,7 @@ test('MemoryStorage.list distingue ficheiros e pastas', async () => {
 test('listAllInstances junta as instâncias de todos os workflows', async () => {
   const { r } = mk();
   const all = await r.listAllInstances();
-  assert.deepEqual(all.map(x => x.wfId + '/' + x.id), ['admissao/2026-12-01-joao-silva', 'admissao/2026-12-02-maria-costa']);
+  assert.deepEqual(all.map(x => x.wfId + '/' + x.id), ['2026-12-01-joao-silva', '2026-12-02-maria-costa', '2026-12-04-eva-santos', '2026-12-05-david-rocha', '2026-12-08-carla-dias', '2026-12-12-filipe-gomes', '2026-12-13-bruno-alves', '2026-12-16-ana-ferreira'].map(id => 'admissao/' + id));
   assert.equal(all[0].wf.name, 'Admissão de colaborador');
   assert.ok(all[0].inst); // o grafo só existe no browser (DOMParser)
 });
@@ -147,7 +147,7 @@ test('cloneWorkflow copia diagrama e entregáveis, sem instâncias', async () =>
   assert.deepEqual(l.wf.activities, o.wf.activities);
   assert.equal(l.xml, o.xml);
   assert.deepEqual(await r.instanceIds(w.id), []);
-  assert.equal((await r.instanceIds('admissao')).length, 2);
+  assert.equal((await r.instanceIds('admissao')).length, 8);
 });
 
 test('instâncias em hierarquia de pastas de profundidade arbitrária', async () => {
@@ -171,7 +171,7 @@ test('instâncias em hierarquia de pastas de profundidade arbitrária', async ()
   assert.ok(s.files[`instances/admissao/Arquivo/2026/${a.id}.toml`].text.includes('notes'));
   await r2.deleteInstance('admissao', a.id);
   assert.ok(!s.files[`instances/admissao/Arquivo/2026/${a.id}.toml`]);
-  assert.equal((await r2.listAllInstances()).length, 3);
+  assert.equal((await r2.listAllInstances()).length, 9);
 });
 
 test('id duplicado em pastas diferentes: o primeiro prevalece e o outro aparece como erro', async () => {
