@@ -676,7 +676,9 @@ test('alerts: risco e atraso nos limites do dia; concluídas não ficam colorida
   const a = E.alerts(d, '2026-12-12');
   assert.deepEqual(a.byId, { A: 'late' });
   assert.deepEqual(a.late, ['A']); assert.deepEqual(a.risk, []);
-  assert.equal(a.next, '2026-12-11');
+  assert.equal(a.next, '2026-12-11'); assert.equal(a.nextId, 'A');
+  assert.deepEqual(a.left, { A: -1, B: 9 }, 'dias até ao prazo; negativo = atraso');
+  assert.deepEqual(E.alerts(d, '2026-12-11').left, { A: 0, B: 10 });
   assert.deepEqual(E.alerts(d, '2026-12-22').byId, { A: 'late', B: 'late' }, 'pendente alcançável também conta');
   // concluída depois do prazo: sem cor, com dias de atraso
   const d2 = E.derive(g, w, instN({ A: { done: at('2026-12-14') } }));
@@ -700,7 +702,7 @@ test('alerts: pendentes num ramo afastado por uma decisão não contam', () => {
   assert.equal(d.status, 'done');
   assert.deepEqual(E.alerts(d, '2026-12-10').byId, {});
   d = E.derive(g, w, instN({}, {}, { cancelled: true }));
-  assert.deepEqual(E.alerts(d, '2026-12-10'), { byId: {}, late: [], risk: [], timersDue: {}, lateBy: {}, next: '' });
+  assert.deepEqual(E.alerts(d, '2026-12-10'), { byId: {}, late: [], risk: [], timersDue: {}, lateBy: {}, left: {}, next: '', nextId: '' });
 });
 
 test('alerts: reabrir volta a colorir a atividade', () => {

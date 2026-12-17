@@ -286,7 +286,7 @@
       var txt = t('Prazo: {date}', { date: ui.fmtDay(dl.due) }) + (dl.estimated ? ' ' + t('(estimado)') : '');
       if (n.done) return txt;
       var left = WF.util.diffDays(ui.today(), dl.due);
-      return txt + ' — ' + (left > 0 ? t('faltam {n} dia(s)', { n: left }) : left === 0 ? t('vence hoje') : t('{n} dia(s) de atraso', { n: -left }));
+      return txt + ' — ' + ui.dueText(left);
     }
 
     function card(n) {

@@ -5,9 +5,11 @@
   i18n.add({
     'Prazo: {date}': { en: 'Deadline: {date}', fr: 'Délai : {date}', de: 'Frist: {date}' },
     '(estimado)': { en: '(estimated)', fr: '(estimé)', de: '(geschätzt)' },
-    'faltam {n} dia(s)': { en: '{n} day(s) left', fr: 'il reste {n} jour(s)', de: 'noch {n} Tag(e)' },
+    'falta 1 dia': { en: '1 day left', fr: 'il reste 1 jour', de: 'noch 1 Tag' },
+    'faltam {n} dias': { en: '{n} days left', fr: 'il reste {n} jours', de: 'noch {n} Tage' },
     'vence hoje': { en: 'due today', fr: 'échéance aujourd\'hui', de: 'heute fällig' },
-    '{n} dia(s) de atraso': { en: '{n} day(s) late', fr: '{n} jour(s) de retard', de: '{n} Tag(e) Verzug' },
+    '1 dia de atraso': { en: '1 day late', fr: '1 jour de retard', de: '1 Tag Verzug' },
+    '{n} dias de atraso': { en: '{n} days late', fr: '{n} jours de retard', de: '{n} Tage Verzug' },
     'Concluída com {n} dia(s) de atraso': { en: 'Completed {n} day(s) late', fr: 'Terminée avec {n} jour(s) de retard', de: 'Mit {n} Tag(en) Verzug abgeschlossen' },
     'O evento «{name}» vence em {date}.': { en: 'Event "{name}" is due on {date}.', fr: 'L\'événement «{name}» échoit le {date}.', de: 'Das Ereignis „{name}“ ist am {date} fällig.' },
     'O evento «{name}» venceu em {date}.': { en: 'Event "{name}" was due on {date}.', fr: 'L\'événement «{name}» a échu le {date}.', de: 'Das Ereignis „{name}“ war am {date} fällig.' },
