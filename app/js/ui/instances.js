@@ -11,7 +11,6 @@
       var d = WF.engine.derive(r.graph, r.wf, r.inst);
       return {
         wfId: r.wfId, wfName: wfName, id: r.id, folder: r.folder || [], inst: r.inst, status: d.status, d: d, al: WF.engine.alerts(d, today),
-        names: Object.keys(r.graph.nodes).reduce(function (m, k) { m[k] = r.graph.nodes[k].name; return m; }, {}),
         active: d.summary.active.map(function (a) { return d.nodes[a].name || a; })
       };
     });
@@ -28,15 +27,15 @@
       updated: { label: function () { return t('Atualizada'); }, value: function (r) { return r.inst && r.inst.updated; } },
       created: { label: function () { return t('Criada'); }, value: function (r) { return r.inst && r.inst.created; } }
     };
-    var state = { status: ui.OPEN, wf: '', text: '', group: false, sort: [{ key: 'updated', dir: 'desc' }] };
+    var state = { status: ui.OPEN, deadline: '', wf: '', text: '', group: false, sort: [{ key: 'updated', dir: 'desc' }] };
     var thead = h('thead'), tbody = h('tbody'), count = h('span', { class: 'muted' });
 
     function paint() {
       var q = state.text.toLowerCase();
       var shown = rows.filter(function (r) {
         if (state.wf && r.wfId !== state.wf) return false;
-        if (r.error) return (!state.status || state.status === ui.OPEN) && !q;
-        return ui.statusMatch(state.status, r.status) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
+        if (r.error) return (!state.status || state.status === ui.OPEN) && !q && !state.deadline;
+        return ui.statusMatch(state.status, r.status) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
       });
       shown = WF.util.multiSort(shown, state.sort, columns);
       if (sortBar) sortBar.refresh();
@@ -47,13 +46,13 @@
         var wfLink = h('a', { href: ui.router.href('workflow', { wf: r.wfId }), onclick: function (e) { e.stopPropagation(); } }, r.wfName);
         if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, wfLink), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
         var href = ui.router.href('instance', { wf: r.wfId, inst: r.id });
-        return h('tr', { class: 'click', onclick: function () { location.hash = href; } },
+        return h('tr', { class: 'click' + (ui.alertLevel(r.al) ? ' al-' + ui.alertLevel(r.al) : ''), onclick: function () { location.hash = href; } },
           h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id)),
           h('td', null, wfLink),
           h('td', { class: 'folder' }, ui.folderText(r.folder)),
           h('td', null, h('span', { class: 'badge ' + r.status }, ui.STATUS[r.status])),
-          h('td', null, ui.activeTags(h, r.d.summary.active, r.names, r.al)),
-          h('td', null, ui.deadlineCell(h, r.al)),
+          h('td', null, ui.activeTags(h, r.d, r.al)),
+          h('td', null, ui.deadlineCell(h, r.d, r.al)),
           h('td', { class: 'num' }, r.d.summary.done + '/' + r.d.summary.activities),
           h('td', null, ui.fmtDate(r.inst.updated)),
           h('td', { class: 'num' }, r.d.orphans.length ? h('span', { class: 'warn', title: t('Registos órfãos') }, '⚠ ' + r.d.orphans.length) : ''));
@@ -69,6 +68,7 @@
           h('option', { value: '' }, t('Todos os workflows')),
           Object.keys(wfs).map(function (k) { return h('option', { value: k }, wfs[k]); })),
         h('select', { onchange: function (e) { state.status = e.target.value; paint(); } }, ui.statusOptions(h, state.status)),
+        h('select', { 'data-filter': 'deadline', onchange: function (e) { state.deadline = e.target.value; paint(); } }, ui.deadlineOptions(h, state.deadline)),
         h('input', { type: 'search', placeholder: t('Filtrar por nome ou pasta…'), oninput: function (e) { state.text = e.target.value; paint(); } }),
         h('label', null, h('input', { type: 'checkbox', checked: state.group, onchange: function (e) { state.group = e.target.checked; paint(); } }), ' ', t('Agrupar por pastas')),
         count),

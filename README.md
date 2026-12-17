@@ -113,7 +113,11 @@ Add a **Risk warning** lead time (e.g. 3 days) to be alerted before the deadline
 The card says how many days are left or overdue, and a completed activity shows "Completed *N* day(s) late" when it missed a firm deadline.
 Only work that is certain to happen is flagged: the active activities and those that follow them. Activities behind an exclusive gateway
 that is still undecided, or on a branch that a decision ruled out, are not flagged. Cancelled instances raise no alerts.
-The instance lists have a sortable **Deadline** column with the next deadline and the number of late and at-risk activities.
+
+**In the lists.** Each row shows the active activities as coloured tags with the days left or overdue ("Review · 3 days left", "Review · 2 days late"):
+red = late, yellow = at risk, green = on track, grey = no deadline; `*` marks an estimated deadline and ⏱ a boundary timer that is due.
+A sortable **Deadline** column gives the instance's next deadline with the same countdown, plus the number of late, at-risk and
+completed-late activities; a coloured stripe marks rows that need attention, and a filter narrows the list to *late*, *at risk* or *on track* instances.
 
 **Boundary timers.** Select a boundary timer event in the diagram to say when it is **due**: *N* days, weeks or months after its activity starts,
 or a fraction of the activity's deadline (`1/3`, `2/3`…). A `<timeDuration>` of `P5D`, `P2W` or `P1M` in the diagram is used when nothing is set.

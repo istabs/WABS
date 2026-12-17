@@ -36,22 +36,58 @@
     return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString(WF.i18n.locale(), { dateStyle: 'short' }) : '';
   };
   ui.today = function () { return WF.util.localDate(WF.util.nowIso()); };
-  // Atividades ativas como etiquetas coloridas pelo alerta (atraso/risco); ids = [id], names = {id: nome}
-  ui.activeTags = function (h, ids, names, al) {
-    var out = [];
-    ids.forEach(function (id, i) {
-      if (i) out.push(', ');
-      out.push(h('span', { class: 'act-tag' + (al && al.byId[id] ? ' al-' + al.byId[id] : '') }, names[id] || id));
-    });
-    return out;
+  // Dias até ao prazo em texto: «faltam 3 dias», «vence hoje», «2 dias de atraso»
+  ui.dueText = function (left) {
+    if (left === 0) return t('vence hoje');
+    if (left > 0) return left === 1 ? t('falta 1 dia') : t('faltam {n} dias', { n: left });
+    return left === -1 ? t('1 dia de atraso') : t('{n} dias de atraso', { n: -left });
   };
-  // Célula «Prazo»: próximo prazo por cumprir e contagem de atrasos/riscos
-  ui.deadlineCell = function (h, al) {
-    if (!al || (!al.next && !al.late.length && !al.risk.length)) return '';
-    var worst = al.late.length ? 'late' : al.risk.length ? 'risk' : '';
-    return h('span', { class: worst ? 'al-' + worst + ' dl-cell' : 'dl-cell' }, al.next ? ui.fmtDay(al.next) : '',
-      al.late.length > 0 && h('span', { class: 'small' }, ' · ' + t('{n} em atraso', { n: al.late.length })),
-      al.risk.length > 0 && h('span', { class: 'small' }, ' · ' + t('{n} em risco', { n: al.risk.length })));
+  // Pior alerta de uma instância: 'late', 'risk' ou ''
+  ui.alertLevel = function (al) { return !al ? '' : al.late.length ? 'late' : al.risk.length ? 'risk' : ''; };
+  // Filtro de prazos das listagens
+  ui.deadlineMatch = function (filter, al) {
+    if (!filter) return true;
+    if (!al) return false;
+    if (filter === 'alert') return al.late.length + al.risk.length > 0;
+    if (filter === 'late') return al.late.length > 0;
+    if (filter === 'risk') return al.risk.length > 0;
+    return !!al.next && !al.late.length && !al.risk.length; // 'ok'
+  };
+  ui.deadlineOptions = function (h, selected) {
+    return [['', t('Todos os prazos')], ['alert', t('Em risco ou em atraso')], ['late', t('Em atraso')], ['risk', t('Em risco')], ['ok', t('Dentro do prazo')]]
+      .map(function (o) { return h('option', { value: o[0], selected: selected === o[0] }, o[1]); });
+  };
+  /*
+   * Atividades ativas de uma instância como etiquetas: nome + dias até ao prazo, com a cor do alerta
+   * (vermelho = em atraso, amarelo = em risco, verde = dentro do prazo, neutro = sem prazo).
+   * «*» marca um prazo estimado; «⏱» um evento de fronteira (timer) vencido por disparar.
+   */
+  ui.activeTags = function (h, d, al) {
+    var timerOwner = {};
+    Object.keys(al.timersDue).forEach(function (b) { timerOwner[d.nodes[b].attachedTo] = true; });
+    return d.summary.active.map(function (id) {
+      var n = d.nodes[id], dl = n.deadline, level = al.byId[id] || (dl ? 'ok' : '');
+      var tip = [];
+      if (dl) tip.push(t('Prazo: {date}', { date: ui.fmtDay(dl.due) }) + (dl.estimated ? ' ' + t('(estimado)') : ''));
+      if (timerOwner[id]) tip.push(t('Evento de fronteira vencido, por disparar'));
+      return h('span', { class: 'act-tag' + (level ? ' al-' + level : ''), title: tip.join('\n') || null },
+        timerOwner[id] && '⏱ ', n.name || id,
+        dl && al.left[id] != null && h('span', { class: 'act-due' }, ' · ' + ui.dueText(al.left[id]) + (dl.estimated ? '*' : '')));
+    });
+  };
+  // Célula «Prazo»: o próximo prazo por cumprir (data, dias que faltam ou de atraso) e as contagens da instância
+  ui.deadlineCell = function (h, d, al) {
+    if (!al) return '';
+    var late = al.late.length, risk = al.risk.length, doneLate = Object.keys(al.lateBy).length;
+    if (!al.next && !late && !risk && !doneLate) return '';
+    var nx = al.nextId && d.nodes[al.nextId];
+    return h('div', { class: 'dl-box' },
+      al.next && h('span', { class: 'dl-cell al-' + (al.byId[al.nextId] || 'ok'), title: nx ? (nx.name || al.nextId) + (nx.deadline.estimated ? ' ' + t('(estimado)') : '') : null },
+        ui.fmtDay(al.next) + ' · ' + ui.dueText(al.left[al.nextId]) + (nx && nx.deadline.estimated ? '*' : '')),
+      (late > 0 || risk > 0 || doneLate > 0) && h('div', { class: 'dl-counts small' },
+        late > 0 && h('span', { class: 'al-late' }, t('{n} em atraso', { n: late })),
+        risk > 0 && h('span', { class: 'al-risk' }, t('{n} em risco', { n: risk })),
+        doneLate > 0 && h('span', { class: 'muted' }, t('{n} concluída(s) com atraso', { n: doneLate }))));
   };
 
   ui.workflow = async function (el, ctx, params) {
@@ -69,8 +105,6 @@
         active: d.summary.active.map(function (a) { return d.nodes[a].name || a; })
       };
     });
-    var names = {};
-    Object.keys(graph.nodes).forEach(function (k) { names[k] = graph.nodes[k].name; });
     var columns = {
       title: { label: function () { return t('Título'); }, value: function (r) { return r.inst ? (r.inst.title || r.id) : r.id; } },
       folder: { label: function () { return t('Pasta'); }, value: function (r) { return r.folder; } },
@@ -82,7 +116,7 @@
       created: { label: function () { return t('Criada'); }, value: function (r) { return r.inst && r.inst.created; } }
     };
     var hasFolders = rows.some(function (r) { return r.folder.length; });
-    var state = { status: ui.OPEN, text: '', group: hasFolders, sort: [{ key: 'folder', dir: 'asc' }, { key: 'updated', dir: 'desc' }] };
+    var state = { status: ui.OPEN, deadline: '', text: '', group: hasFolders, sort: [{ key: 'folder', dir: 'asc' }, { key: 'updated', dir: 'desc' }] };
 
     async function create() {
       var title = await ui.prompt({ title: t('Nova instância de «{name}»', { name: wf.name || wf.id }), label: t('Título (ex.: nome do caso)'), ok: t('Criar') });
@@ -100,8 +134,8 @@
     function paint() {
       var q = state.text.toLowerCase();
       var shown = rows.filter(function (r) {
-        if (r.error) return (!state.status || state.status === ui.OPEN) && !q;
-        return ui.statusMatch(state.status, r.status) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
+        if (r.error) return (!state.status || state.status === ui.OPEN) && !q && !state.deadline;
+        return ui.statusMatch(state.status, r.status) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
       });
       shown = WF.util.multiSort(shown, state.sort, columns);
       if (sortBar) sortBar.refresh();
@@ -111,12 +145,12 @@
       tbody.replaceChildren.apply(tbody, shown.length ? ui.groupedRows(shown, 8, state.group, function (r, depth) {
         var href = ui.router.href('instance', { wf: id, inst: r.id });
         if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
-        return h('tr', { class: 'click', onclick: function () { location.hash = href; } },
+        return h('tr', { class: 'click' + (ui.alertLevel(r.al) ? ' al-' + ui.alertLevel(r.al) : ''), onclick: function () { location.hash = href; } },
           h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id)),
           h('td', { class: 'folder' }, ui.folderText(r.folder)),
           h('td', null, h('span', { class: 'badge ' + r.status }, STATUS[r.status])),
-          h('td', null, ui.activeTags(h, r.d.summary.active, names, r.al)),
-          h('td', null, ui.deadlineCell(h, r.al)),
+          h('td', null, ui.activeTags(h, r.d, r.al)),
+          h('td', null, ui.deadlineCell(h, r.d, r.al)),
           h('td', { class: 'num' }, r.d.summary.done + '/' + r.d.summary.activities),
           h('td', null, fmt(r.inst.updated)),
           h('td', { class: 'num' }, r.d.orphans.length ? h('span', { class: 'warn', title: t('Registos órfãos') }, '⚠ ' + r.d.orphans.length) : ''));
@@ -138,6 +172,7 @@
       warnings.length > 0 && h('ul', { class: 'banner warn' }, warnings.map(function (m) { return h('li', null, m); })),
       h('div', { class: 'filters' },
         h('select', { onchange: function (e) { state.status = e.target.value; paint(); } }, ui.statusOptions(h, state.status)),
+        h('select', { 'data-filter': 'deadline', onchange: function (e) { state.deadline = e.target.value; paint(); } }, ui.deadlineOptions(h, state.deadline)),
         h('input', { type: 'search', placeholder: t('Filtrar por título ou pasta…'), oninput: function (e) { state.text = e.target.value; paint(); } }),
         h('label', null, h('input', { type: 'checkbox', checked: state.group, onchange: function (e) { state.group = e.target.checked; paint(); } }), ' ', t('Agrupar por pastas')),
         count),

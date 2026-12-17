@@ -320,11 +320,14 @@
    * Riscos e atrasos de uma instância derivada, numa data `today` ('AAAA-MM-DD', local).
    * Só contam atividades por concluir que estão ativas ou ainda alcançáveis. Atraso: today > prazo;
    * risco: today >= prazo − antecedência. Timer armado vencido: não interrompente → risco, interrompente → atraso.
-   * -> { byId: {id: 'late'|'risk'}, late: [ids], risk: [ids], timersDue: {id: true}, lateBy: {id: dias}, next: 'AAAA-MM-DD' }
+   * -> { byId: {id: 'late'|'risk'}, late: [ids], risk: [ids], timersDue: {id: true}, lateBy: {id: dias},
+   *      left: {id: dias}, next: 'AAAA-MM-DD', nextId: id }
    * lateBy: atividades concluídas depois de um prazo firme (dias de atraso na conclusão).
+   * left: dias até ao prazo de cada atividade por concluir que conta (negativo = dias de atraso).
+   * next/nextId: o prazo mais próximo por cumprir e a atividade a que pertence.
    */
   function alerts(d, today) {
-    var out = { byId: {}, late: [], risk: [], timersDue: {}, lateBy: {}, next: '' };
+    var out = { byId: {}, late: [], risk: [], timersDue: {}, lateBy: {}, left: {}, next: '', nextId: '' };
     if (d.status === 'cancelled') return out;
     function flag(id, level) { if (out.byId[id] !== 'late') out.byId[id] = level; }
     Object.keys(d.nodes).forEach(function (id) {
@@ -336,7 +339,8 @@
             if (by > 0 && !s.skipped) out.lateBy[id] = by;
           }
         } else if (s.status === 'active' || s.reachable) {
-          if (!out.next || s.deadline.due < out.next) out.next = s.deadline.due;
+          if (!out.next || s.deadline.due < out.next) { out.next = s.deadline.due; out.nextId = id; }
+          out.left[id] = util.diffDays(today, s.deadline.due);
           if (today > s.deadline.due) flag(id, 'late');
           else if (s.deadline.warnFrom && today >= s.deadline.warnFrom) flag(id, 'risk');
         }
