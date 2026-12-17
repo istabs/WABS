@@ -1,0 +1,237 @@
+schema = 1
+id = "2026-12-01-viagem-a-madrid"
+workflow = "reembolso-despesas"
+title = "Viagem a Madrid"
+created = 2026-12-01T09:00:00Z
+updated = 2026-12-05T11:00:00Z
+cancelled = false
+
+[gateways]
+Gateway_Valor = "Flow_Valor_Direcao"
+
+[activities.Activity_Submeter]
+done = 2026-12-01T10:00:00Z
+
+[activities.Activity_Submeter.checks.in_descricao_da_despesa]
+checked = true
+at = 2026-12-01T10:00:00Z
+value = "Voo e hotel"
+
+[activities.Activity_Submeter.checks.in_data_da_despesa]
+checked = true
+at = 2026-12-01T10:00:00Z
+value = "2026-11-28"
+
+[activities.Activity_Submeter.checks.in_valor_da_despesa]
+checked = true
+at = 2026-12-01T10:00:00Z
+value = "820.00"
+
+[activities.Activity_Submeter.checks.in_comprovativo]
+checked = true
+at = 2026-12-01T10:00:00Z
+
+[activities.Activity_Verificar]
+done = 2026-12-02T09:00:00Z
+
+[activities.Activity_Verificar.checks.in_comprovativo_legivel]
+checked = true
+at = 2026-12-02T09:00:00Z
+
+[activities.Activity_Verificar.checks.in_iva_e_nif_corretos]
+checked = true
+at = 2026-12-02T09:00:00Z
+
+[activities.Activity_Direcao]
+done = 2026-12-04T11:00:00Z
+
+[activities.Activity_Direcao.checks.in_parecer_da_direcao]
+checked = true
+at = 2026-12-04T11:00:00Z
+value = "Aprovado"
+
+[activities.Activity_Pagar]
+done = 2026-12-05T10:00:00Z
+
+[activities.Activity_Pagar.checks.in_pagamento_ordenado]
+checked = true
+at = 2026-12-05T10:00:00Z
+
+[activities.Activity_Pagar.checks.in_valor_pago]
+checked = true
+at = 2026-12-05T10:00:00Z
+value = "820.00"
+
+[activities.Activity_Pagar.checks.in_data_do_pagamento]
+checked = true
+at = 2026-12-05T10:00:00Z
+value = "2026-12-05"
+
+[activities.Activity_Notificar]
+done = 2026-12-05T11:00:00Z
+
+[activities.Activity_Notificar.checks.in_e_mail_enviado]
+checked = true
+at = 2026-12-05T11:00:00Z
+
+[[log]]
+at = 2026-12-01T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-01T09:00:00Z
+event = "start"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_descricao_da_despesa: Voo e hotel"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_descricao_da_despesa"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_data_da_despesa: 2026-11-28"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_data_da_despesa"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_valor_da_despesa: 820.00"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_valor_da_despesa"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_comprovativo"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "complete"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-01T10:00:00Z
+event = "start"
+element = "Activity_Verificar"
+
+[[log]]
+at = 2026-12-02T09:00:00Z
+event = "check"
+element = "Activity_Verificar"
+note = "in_comprovativo_legivel"
+
+[[log]]
+at = 2026-12-02T09:00:00Z
+event = "check"
+element = "Activity_Verificar"
+note = "in_iva_e_nif_corretos"
+
+[[log]]
+at = 2026-12-02T09:00:00Z
+event = "complete"
+element = "Activity_Verificar"
+
+[[log]]
+at = 2026-12-02T09:05:00Z
+event = "decide"
+element = "Gateway_Valor"
+note = "Flow_Valor_Direcao"
+
+[[log]]
+at = 2026-12-02T09:05:00Z
+event = "start"
+element = "Activity_Direcao"
+
+[[log]]
+at = 2026-12-04T11:00:00Z
+event = "value"
+element = "Activity_Direcao"
+note = "in_parecer_da_direcao: Aprovado"
+
+[[log]]
+at = 2026-12-04T11:00:00Z
+event = "check"
+element = "Activity_Direcao"
+note = "in_parecer_da_direcao"
+
+[[log]]
+at = 2026-12-04T11:00:00Z
+event = "complete"
+element = "Activity_Direcao"
+
+[[log]]
+at = 2026-12-04T11:00:00Z
+event = "start"
+element = "Activity_Pagar"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "check"
+element = "Activity_Pagar"
+note = "in_pagamento_ordenado"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "value"
+element = "Activity_Pagar"
+note = "in_valor_pago: 820.00"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "check"
+element = "Activity_Pagar"
+note = "in_valor_pago"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "value"
+element = "Activity_Pagar"
+note = "in_data_do_pagamento: 2026-12-05"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "check"
+element = "Activity_Pagar"
+note = "in_data_do_pagamento"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "complete"
+element = "Activity_Pagar"
+
+[[log]]
+at = 2026-12-05T10:00:00Z
+event = "start"
+element = "Activity_Notificar"
+
+[[log]]
+at = 2026-12-05T11:00:00Z
+event = "check"
+element = "Activity_Notificar"
+note = "in_e_mail_enviado"
+
+[[log]]
+at = 2026-12-05T11:00:00Z
+event = "complete"
+element = "Activity_Notificar"

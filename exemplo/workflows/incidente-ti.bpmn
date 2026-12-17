@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_Process_incidente_ti" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_incidente_ti" isExecutable="false">
+    <bpmn:startEvent id="Start_1" name="Incidente reportado">
+      <bpmn:outgoing>Flow_1_Registar</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Activity_Registar" name="Registar e classificar">
+      <bpmn:incoming>Flow_1_Registar</bpmn:incoming>
+      <bpmn:outgoing>Flow_Registar_Critico</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Critico" name="Crítico?">
+      <bpmn:incoming>Flow_Registar_Critico</bpmn:incoming>
+      <bpmn:outgoing>Flow_Critico_WarRoom</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Critico_Diagnostico</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_WarRoom" name="Resposta imediata">
+      <bpmn:incoming>Flow_Critico_WarRoom</bpmn:incoming>
+      <bpmn:outgoing>Flow_WarRoom_Resolver</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_SLA1" name="SLA 1 dia" attachedToRef="Activity_WarRoom">
+      <bpmn:outgoing>Flow_SLA1_Escalar</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_Event_SLA1">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P1D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="Activity_Escalar" name="Escalar para a direção">
+      <bpmn:incoming>Flow_SLA1_Escalar</bpmn:incoming>
+      <bpmn:outgoing>Flow_Escalar_Resolver</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Diagnostico" name="Diagnóstico">
+      <bpmn:incoming>Flow_Critico_Diagnostico</bpmn:incoming>
+      <bpmn:outgoing>Flow_Diagnostico_Resolver</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_SLA2" name="SLA 2 dias" attachedToRef="Activity_Diagnostico" cancelActivity="false">
+      <bpmn:timerEventDefinition id="TimerEventDefinition_Event_SLA2">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P2D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="Activity_Resolver" name="Resolver">
+      <bpmn:incoming>Flow_WarRoom_Resolver</bpmn:incoming>
+      <bpmn:incoming>Flow_Diagnostico_Resolver</bpmn:incoming>
+      <bpmn:incoming>Flow_Escalar_Resolver</bpmn:incoming>
+      <bpmn:incoming>Flow_Resolvido_Resolver</bpmn:incoming>
+      <bpmn:outgoing>Flow_Resolver_Validar</bpmn:outgoing>
+      <bpmn:dataInputAssociation id="DataInputAssociation_DataObjectReference_Runbook">
+        <bpmn:sourceRef>DataObjectReference_Runbook</bpmn:sourceRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Validar" name="Validar com o utilizador">
+      <bpmn:incoming>Flow_Resolver_Validar</bpmn:incoming>
+      <bpmn:outgoing>Flow_Validar_Resolvido</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Resolvido" name="Resolvido?">
+      <bpmn:incoming>Flow_Validar_Resolvido</bpmn:incoming>
+      <bpmn:outgoing>Flow_Resolvido_Fecho</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resolvido_Resolver</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_Fecho" name="Pós-mortem e fecho">
+      <bpmn:incoming>Flow_Resolvido_Fecho</bpmn:incoming>
+      <bpmn:outgoing>Flow_Fecho_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End_1" name="Incidente fechado">
+      <bpmn:incoming>Flow_Fecho_1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataObject id="DataObject_DataObjectReference_Runbook" />
+    <bpmn:dataObjectReference id="DataObjectReference_Runbook" name="Runbook" dataObjectRef="DataObject_DataObjectReference_Runbook" />
+    <bpmn:sequenceFlow id="Flow_1_Registar" sourceRef="Start_1" targetRef="Activity_Registar" />
+    <bpmn:sequenceFlow id="Flow_Registar_Critico" sourceRef="Activity_Registar" targetRef="Gateway_Critico" />
+    <bpmn:sequenceFlow id="Flow_Critico_WarRoom" name="Sim" sourceRef="Gateway_Critico" targetRef="Activity_WarRoom" />
+    <bpmn:sequenceFlow id="Flow_Critico_Diagnostico" name="Não" sourceRef="Gateway_Critico" targetRef="Activity_Diagnostico" />
+    <bpmn:sequenceFlow id="Flow_WarRoom_Resolver" sourceRef="Activity_WarRoom" targetRef="Activity_Resolver" />
+    <bpmn:sequenceFlow id="Flow_Diagnostico_Resolver" sourceRef="Activity_Diagnostico" targetRef="Activity_Resolver" />
+    <bpmn:sequenceFlow id="Flow_SLA1_Escalar" sourceRef="Event_SLA1" targetRef="Activity_Escalar" />
+    <bpmn:sequenceFlow id="Flow_Escalar_Resolver" sourceRef="Activity_Escalar" targetRef="Activity_Resolver" />
+    <bpmn:sequenceFlow id="Flow_Resolver_Validar" sourceRef="Activity_Resolver" targetRef="Activity_Validar" />
+    <bpmn:sequenceFlow id="Flow_Validar_Resolvido" sourceRef="Activity_Validar" targetRef="Gateway_Resolvido" />
+    <bpmn:sequenceFlow id="Flow_Resolvido_Fecho" name="Sim" sourceRef="Gateway_Resolvido" targetRef="Activity_Fecho" />
+    <bpmn:sequenceFlow id="Flow_Resolvido_Resolver" name="Não" sourceRef="Gateway_Resolvido" targetRef="Activity_Resolver" />
+    <bpmn:sequenceFlow id="Flow_Fecho_1" sourceRef="Activity_Fecho" targetRef="End_1" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_incidente_ti">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1">
+        <dc:Bounds x="82" y="342" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="60" y="382" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Registar_di" bpmnElement="Activity_Registar">
+        <dc:Bounds x="220" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Critico_di" bpmnElement="Gateway_Critico" isMarkerVisible="true">
+        <dc:Bounds x="415" y="335" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="400" y="389" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_WarRoom_di" bpmnElement="Activity_WarRoom">
+        <dc:Bounds x="560" y="190" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_SLA1_di" bpmnElement="Event_SLA1">
+        <dc:Bounds x="572" y="252" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Escalar_di" bpmnElement="Activity_Escalar">
+        <dc:Bounds x="730" y="60" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Diagnostico_di" bpmnElement="Activity_Diagnostico">
+        <dc:Bounds x="560" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_SLA2_di" bpmnElement="Event_SLA2">
+        <dc:Bounds x="572" y="512" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Resolver_di" bpmnElement="Activity_Resolver">
+        <dc:Bounds x="900" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Validar_di" bpmnElement="Activity_Validar">
+        <dc:Bounds x="1070" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Resolvido_di" bpmnElement="Gateway_Resolvido" isMarkerVisible="true">
+        <dc:Bounds x="1265" y="335" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1250" y="389" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Fecho_di" bpmnElement="Activity_Fecho">
+        <dc:Bounds x="1410" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_1_di" bpmnElement="End_1">
+        <dc:Bounds x="1612" y="342" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1590" y="382" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectReference_Runbook_di" bpmnElement="DataObjectReference_Runbook">
+        <dc:Bounds x="932" y="205" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="910" y="258" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DataInputAssociation_DataObjectReference_Runbook_di" bpmnElement="DataInputAssociation_DataObjectReference_Runbook">
+        <di:waypoint x="950" y="255" />
+        <di:waypoint x="950" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1_Registar_di" bpmnElement="Flow_1_Registar">
+        <di:waypoint x="118" y="360" />
+        <di:waypoint x="220" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Registar_Critico_di" bpmnElement="Flow_Registar_Critico">
+        <di:waypoint x="320" y="360" />
+        <di:waypoint x="415" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Critico_WarRoom_di" bpmnElement="Flow_Critico_WarRoom">
+        <di:waypoint x="465" y="360" />
+        <di:waypoint x="512.5" y="360" />
+        <di:waypoint x="512.5" y="230" />
+        <di:waypoint x="560" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Critico_Diagnostico_di" bpmnElement="Flow_Critico_Diagnostico">
+        <di:waypoint x="465" y="360" />
+        <di:waypoint x="512.5" y="360" />
+        <di:waypoint x="512.5" y="490" />
+        <di:waypoint x="560" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_WarRoom_Resolver_di" bpmnElement="Flow_WarRoom_Resolver">
+        <di:waypoint x="660" y="230" />
+        <di:waypoint x="780" y="230" />
+        <di:waypoint x="780" y="360" />
+        <di:waypoint x="900" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Diagnostico_Resolver_di" bpmnElement="Flow_Diagnostico_Resolver">
+        <di:waypoint x="660" y="490" />
+        <di:waypoint x="780" y="490" />
+        <di:waypoint x="780" y="360" />
+        <di:waypoint x="900" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SLA1_Escalar_di" bpmnElement="Flow_SLA1_Escalar">
+        <di:waypoint x="590" y="288" />
+        <di:waypoint x="590" y="100" />
+        <di:waypoint x="730" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Escalar_Resolver_di" bpmnElement="Flow_Escalar_Resolver">
+        <di:waypoint x="830" y="100" />
+        <di:waypoint x="865" y="100" />
+        <di:waypoint x="865" y="360" />
+        <di:waypoint x="900" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resolver_Validar_di" bpmnElement="Flow_Resolver_Validar">
+        <di:waypoint x="1000" y="360" />
+        <di:waypoint x="1070" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Validar_Resolvido_di" bpmnElement="Flow_Validar_Resolvido">
+        <di:waypoint x="1170" y="360" />
+        <di:waypoint x="1265" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resolvido_Fecho_di" bpmnElement="Flow_Resolvido_Fecho">
+        <di:waypoint x="1315" y="360" />
+        <di:waypoint x="1410" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resolvido_Resolver_di" bpmnElement="Flow_Resolvido_Resolver">
+        <di:waypoint x="1290" y="385" />
+        <di:waypoint x="1290" y="435" />
+        <di:waypoint x="950" y="435" />
+        <di:waypoint x="950" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fecho_1_di" bpmnElement="Flow_Fecho_1">
+        <di:waypoint x="1510" y="360" />
+        <di:waypoint x="1612" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

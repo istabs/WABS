@@ -1,0 +1,132 @@
+schema = 1
+id = "2026-12-08-conferencia-no-porto"
+workflow = "reembolso-despesas"
+title = "Conferência no Porto"
+created = 2026-12-08T09:00:00Z
+updated = 2026-12-10T10:05:00Z
+cancelled = false
+
+[gateways]
+Gateway_Valor = "Flow_Valor_Direcao"
+
+[activities.Activity_Submeter]
+done = 2026-12-08T10:00:00Z
+
+[activities.Activity_Submeter.checks.in_descricao_da_despesa]
+checked = true
+at = 2026-12-08T10:00:00Z
+value = "Inscrição e deslocação"
+
+[activities.Activity_Submeter.checks.in_data_da_despesa]
+checked = true
+at = 2026-12-08T10:00:00Z
+value = "2026-12-05"
+
+[activities.Activity_Submeter.checks.in_valor_da_despesa]
+checked = true
+at = 2026-12-08T10:00:00Z
+value = "1250.00"
+
+[activities.Activity_Submeter.checks.in_comprovativo]
+checked = true
+at = 2026-12-08T10:00:00Z
+
+[activities.Activity_Verificar]
+done = 2026-12-10T10:00:00Z
+
+[activities.Activity_Verificar.checks.in_comprovativo_legivel]
+checked = true
+at = 2026-12-10T10:00:00Z
+
+[activities.Activity_Verificar.checks.in_iva_e_nif_corretos]
+checked = true
+at = 2026-12-10T10:00:00Z
+
+[[log]]
+at = 2026-12-08T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-08T09:00:00Z
+event = "start"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_descricao_da_despesa: Inscrição e deslocação"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_descricao_da_despesa"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_data_da_despesa: 2026-12-05"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_data_da_despesa"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_valor_da_despesa: 1250.00"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_valor_da_despesa"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_comprovativo"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "complete"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "start"
+element = "Activity_Verificar"
+
+[[log]]
+at = 2026-12-10T10:00:00Z
+event = "check"
+element = "Activity_Verificar"
+note = "in_comprovativo_legivel"
+
+[[log]]
+at = 2026-12-10T10:00:00Z
+event = "check"
+element = "Activity_Verificar"
+note = "in_iva_e_nif_corretos"
+
+[[log]]
+at = 2026-12-10T10:00:00Z
+event = "complete"
+element = "Activity_Verificar"
+
+[[log]]
+at = 2026-12-10T10:05:00Z
+event = "decide"
+element = "Gateway_Valor"
+note = "Flow_Valor_Direcao"
+
+[[log]]
+at = 2026-12-10T10:05:00Z
+event = "start"
+element = "Activity_Direcao"

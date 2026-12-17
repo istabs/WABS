@@ -1,0 +1,94 @@
+schema = 1
+id = "2026-12-08-inc-1040-atualizacao-da-firewall"
+workflow = "incidente-ti"
+title = "INC-1040 Atualização da firewall"
+created = 2026-12-08T09:00:00Z
+updated = 2026-12-09T09:00:00Z
+cancelled = true
+
+[gateways]
+Gateway_Critico = "Flow_Critico_Diagnostico"
+
+[activities.Activity_Registar]
+done = 2026-12-08T09:10:00Z
+
+[activities.Activity_Registar.checks.in_descricao_do_incidente]
+checked = true
+at = 2026-12-08T09:10:00Z
+value = "Regras duplicadas"
+
+[activities.Activity_Registar.checks.in_severidade]
+checked = true
+at = 2026-12-08T09:10:00Z
+value = "Média"
+
+[activities.Activity_Registar.checks.in_sistema_afetado]
+checked = true
+at = 2026-12-08T09:10:00Z
+value = "Rede"
+
+[[log]]
+at = 2026-12-08T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-08T09:00:00Z
+event = "start"
+element = "Activity_Registar"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_descricao_do_incidente: Regras duplicadas"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_descricao_do_incidente"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_severidade: Média"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_severidade"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_sistema_afetado: Rede"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_sistema_afetado"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "complete"
+element = "Activity_Registar"
+
+[[log]]
+at = 2026-12-08T09:11:00Z
+event = "decide"
+element = "Gateway_Critico"
+note = "Flow_Critico_Diagnostico"
+
+[[log]]
+at = 2026-12-08T09:11:00Z
+event = "start"
+element = "Activity_Diagnostico"
+
+[[log]]
+at = 2026-12-09T09:00:00Z
+event = "cancel"
+note = "Duplicado do INC-1039"

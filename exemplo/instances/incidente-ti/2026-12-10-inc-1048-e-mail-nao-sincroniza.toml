@@ -1,0 +1,122 @@
+schema = 1
+id = "2026-12-10-inc-1048-e-mail-nao-sincroniza"
+workflow = "incidente-ti"
+title = "INC-1048 E-mail não sincroniza"
+created = 2026-12-10T09:00:00Z
+updated = 2026-12-11T09:00:00Z
+cancelled = false
+
+[gateways]
+Gateway_Critico = "Flow_Critico_Diagnostico"
+
+[activities.Activity_Registar]
+done = 2026-12-10T09:30:00Z
+
+[activities.Activity_Registar.checks.in_descricao_do_incidente]
+checked = true
+at = 2026-12-10T09:30:00Z
+value = "Telemóveis sem e-mail"
+
+[activities.Activity_Registar.checks.in_severidade]
+checked = true
+at = 2026-12-10T09:30:00Z
+value = "Alta"
+
+[activities.Activity_Registar.checks.in_sistema_afetado]
+checked = true
+at = 2026-12-10T09:30:00Z
+value = "Rede"
+
+[activities.Activity_Diagnostico]
+done = 2026-12-11T09:00:00Z
+
+[activities.Activity_Diagnostico.checks.in_causa_provavel_identific]
+checked = true
+at = 2026-12-11T09:00:00Z
+
+[activities.Activity_Diagnostico.checks.in_plano_de_resolucao]
+checked = true
+at = 2026-12-11T09:00:00Z
+
+[[log]]
+at = 2026-12-10T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-10T09:00:00Z
+event = "start"
+element = "Activity_Registar"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_descricao_do_incidente: Telemóveis sem e-mail"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_descricao_do_incidente"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_severidade: Alta"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_severidade"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_sistema_afetado: Rede"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_sistema_afetado"
+
+[[log]]
+at = 2026-12-10T09:30:00Z
+event = "complete"
+element = "Activity_Registar"
+
+[[log]]
+at = 2026-12-10T09:31:00Z
+event = "decide"
+element = "Gateway_Critico"
+note = "Flow_Critico_Diagnostico"
+
+[[log]]
+at = 2026-12-10T09:31:00Z
+event = "start"
+element = "Activity_Diagnostico"
+
+[[log]]
+at = 2026-12-11T09:00:00Z
+event = "check"
+element = "Activity_Diagnostico"
+note = "in_causa_provavel_identific"
+
+[[log]]
+at = 2026-12-11T09:00:00Z
+event = "check"
+element = "Activity_Diagnostico"
+note = "in_plano_de_resolucao"
+
+[[log]]
+at = 2026-12-11T09:00:00Z
+event = "complete"
+element = "Activity_Diagnostico"
+
+[[log]]
+at = 2026-12-11T09:00:00Z
+event = "start"
+element = "Activity_Resolver"

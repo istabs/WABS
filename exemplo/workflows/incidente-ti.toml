@@ -1,0 +1,64 @@
+schema = 1
+id = "incidente-ti"
+name = "Gestão de incidentes de TI"
+description = "Triagem, resolução e fecho de incidentes, com SLA e escalonamento automático por timer"
+updated = 2026-12-10T09:00:00Z
+notes = """
+Incidentes críticos têm um timer interrompente de 1 dia que escala para a direção; os normais têm um aviso de 2 dias. Se o utilizador não confirmar a resolução, o incidente volta à resolução (retrabalho).
+"""
+
+[activities.Activity_Registar]
+name = "Registar e classificar"
+deadline = { amount = 1, unit = "days" }
+inputs = [
+  { id = "in_descricao_do_incidente", label = "Descrição do incidente" },
+  { id = "in_severidade", label = "Severidade", type = "list", options = ["Crítica", "Alta", "Média", "Baixa"] },
+  { id = "in_sistema_afetado", label = "Sistema afetado" },
+]
+
+[activities.Activity_WarRoom]
+name = "Resposta imediata"
+deadline = { amount = 1, unit = "days", after = "Activity_Registar", basis = "actual" }
+inputs = [
+  { id = "in_equipa_de_resposta_reuni", label = "Equipa de resposta reunida", type = "bool" },
+  { id = "in_comunicacao_aos_afetados", label = "Comunicação aos afetados", type = "bool" },
+]
+
+[activities.Activity_Escalar]
+name = "Escalar para a direção"
+deadline = { amount = 1, unit = "days", after = "Activity_WarRoom" }
+inputs = [
+  { id = "in_direcao_informada", label = "Direção informada", type = "bool" },
+]
+
+[activities.Activity_Diagnostico]
+name = "Diagnóstico"
+deadline = { amount = 2, unit = "days", after = "Activity_Registar", basis = "actual", warn = 1 }
+inputs = [
+  { id = "in_causa_provavel_identific", label = "Causa provável identificada", type = "bool" },
+  { id = "in_plano_de_resolucao", label = "Plano de resolução", type = "bool" },
+]
+
+[activities.Activity_Resolver]
+name = "Resolver"
+deadline = { amount = 3, unit = "days", after = "Activity_Registar", basis = "actual", warn = 1 }
+inputs = [
+  { id = "in_correcao_aplicada", label = "Correção aplicada", type = "bool" },
+  { id = "in_registo_da_alteracao", label = "Registo da alteração", type = "bool", link = true },
+  { id = "DataObjectReference_Runbook", dataObject = true, required = false },
+]
+
+[activities.Activity_Validar]
+name = "Validar com o utilizador"
+deadline = { amount = 1, unit = "days", after = "Activity_Resolver", basis = "actual" }
+inputs = [
+  { id = "in_utilizador_confirma_a_re", label = "Utilizador confirma a resolução", type = "bool" },
+]
+
+[activities.Activity_Fecho]
+name = "Pós-mortem e fecho"
+deadline = { amount = 5, unit = "days", after = "Activity_Validar", basis = "actual", warn = 2 }
+inputs = [
+  { id = "in_relatorio_pos_mortem", label = "Relatório pós-mortem", type = "bool", link = true },
+  { id = "in_acoes_preventivas_defini", label = "Ações preventivas definidas", type = "checklist", options = ["Monitorização", "Documentação", "Formação", "Redundância"], required = false },
+]

@@ -1,0 +1,245 @@
+schema = 1
+id = "2026-12-01-alfa-logistica"
+workflow = "onboarding-cliente"
+title = "Alfa Logística"
+created = 2026-12-01T09:00:00Z
+updated = 2026-12-09T16:00:00Z
+cancelled = false
+
+[gateways]
+Gateway_Aceita = "Flow_Aceita_GoLive"
+
+[activities.Activity_Arranque]
+done = 2026-12-02T10:00:00Z
+
+[activities.Activity_Arranque.checks.in_ata_da_reuniao]
+checked = true
+at = 2026-12-02T10:00:00Z
+
+[activities.Activity_Arranque.checks.in_contactos_do_cliente]
+checked = true
+at = 2026-12-02T10:00:00Z
+
+[activities.Activity_Arranque.checks.in_data_de_go_live_acordada]
+checked = true
+at = 2026-12-02T10:00:00Z
+value = "2026-12-18"
+
+[activities.Activity_Config]
+done = 2026-12-03T09:00:00Z
+
+[activities.Activity_Config.checks.in_ambiente_criado]
+checked = true
+at = 2026-12-03T09:00:00Z
+
+[activities.Activity_Config.checks.in_utilizadores_criados]
+checked = true
+at = 2026-12-03T09:00:00Z
+
+[activities.Activity_Config.checks.in_integracao_testada]
+checked = true
+at = 2026-12-03T09:00:00Z
+
+[activities.Activity_KYC]
+done = 2026-12-04T15:00:00Z
+
+[activities.Activity_KYC.checks.in_documentos_da_empresa]
+checked = true
+at = 2026-12-04T15:00:00Z
+
+[activities.Activity_KYC.checks.in_beneficiarios_efetivos]
+checked = true
+at = 2026-12-04T15:00:00Z
+
+[activities.Activity_KYC.checks.in_pesquisa_de_sancoes]
+checked = true
+at = 2026-12-04T15:00:00Z
+
+[activities.Activity_Formacao]
+done = 2026-12-05T11:00:00Z
+
+[activities.Activity_Formacao.checks.in_sessao_realizada]
+checked = true
+at = 2026-12-05T11:00:00Z
+
+[activities.Activity_Formacao.checks.in_materiais_entregues]
+checked = true
+at = 2026-12-05T11:00:00Z
+
+[activities.Activity_Validacao]
+done = 2026-12-08T10:00:00Z
+
+[activities.Activity_Validacao.checks.in_aceitacao_assinada]
+checked = true
+at = 2026-12-08T10:00:00Z
+
+[activities.Activity_GoLive]
+done = 2026-12-09T16:00:00Z
+
+[activities.Activity_GoLive.checks.in_producao_ativada]
+checked = true
+at = 2026-12-09T16:00:00Z
+
+[activities.Activity_GoLive.checks.in_cliente_notificado]
+checked = true
+at = 2026-12-09T16:00:00Z
+
+[[log]]
+at = 2026-12-01T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-01T09:00:00Z
+event = "start"
+element = "Activity_Arranque"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "check"
+element = "Activity_Arranque"
+note = "in_ata_da_reuniao"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "check"
+element = "Activity_Arranque"
+note = "in_contactos_do_cliente"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "value"
+element = "Activity_Arranque"
+note = "in_data_de_go_live_acordada: 2026-12-18"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "check"
+element = "Activity_Arranque"
+note = "in_data_de_go_live_acordada"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "complete"
+element = "Activity_Arranque"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "start"
+element = "Activity_KYC"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "start"
+element = "Activity_Config"
+
+[[log]]
+at = 2026-12-02T10:00:00Z
+event = "start"
+element = "Activity_Formacao"
+
+[[log]]
+at = 2026-12-03T09:00:00Z
+event = "check"
+element = "Activity_Config"
+note = "in_ambiente_criado"
+
+[[log]]
+at = 2026-12-03T09:00:00Z
+event = "check"
+element = "Activity_Config"
+note = "in_utilizadores_criados"
+
+[[log]]
+at = 2026-12-03T09:00:00Z
+event = "check"
+element = "Activity_Config"
+note = "in_integracao_testada"
+
+[[log]]
+at = 2026-12-03T09:00:00Z
+event = "complete"
+element = "Activity_Config"
+
+[[log]]
+at = 2026-12-04T15:00:00Z
+event = "check"
+element = "Activity_KYC"
+note = "in_documentos_da_empresa"
+
+[[log]]
+at = 2026-12-04T15:00:00Z
+event = "check"
+element = "Activity_KYC"
+note = "in_beneficiarios_efetivos"
+
+[[log]]
+at = 2026-12-04T15:00:00Z
+event = "check"
+element = "Activity_KYC"
+note = "in_pesquisa_de_sancoes"
+
+[[log]]
+at = 2026-12-04T15:00:00Z
+event = "complete"
+element = "Activity_KYC"
+
+[[log]]
+at = 2026-12-05T11:00:00Z
+event = "check"
+element = "Activity_Formacao"
+note = "in_sessao_realizada"
+
+[[log]]
+at = 2026-12-05T11:00:00Z
+event = "check"
+element = "Activity_Formacao"
+note = "in_materiais_entregues"
+
+[[log]]
+at = 2026-12-05T11:00:00Z
+event = "complete"
+element = "Activity_Formacao"
+
+[[log]]
+at = 2026-12-05T11:00:00Z
+event = "start"
+element = "Activity_Validacao"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Validacao"
+note = "in_aceitacao_assinada"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "complete"
+element = "Activity_Validacao"
+
+[[log]]
+at = 2026-12-08T10:05:00Z
+event = "decide"
+element = "Gateway_Aceita"
+note = "Flow_Aceita_GoLive"
+
+[[log]]
+at = 2026-12-08T10:05:00Z
+event = "start"
+element = "Activity_GoLive"
+
+[[log]]
+at = 2026-12-09T16:00:00Z
+event = "check"
+element = "Activity_GoLive"
+note = "in_producao_ativada"
+
+[[log]]
+at = 2026-12-09T16:00:00Z
+event = "check"
+element = "Activity_GoLive"
+note = "in_cliente_notificado"
+
+[[log]]
+at = 2026-12-09T16:00:00Z
+event = "complete"
+element = "Activity_GoLive"

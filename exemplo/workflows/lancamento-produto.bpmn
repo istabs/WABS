@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_Process_lancamento_produto" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_lancamento_produto" isExecutable="false">
+    <bpmn:startEvent id="Start_1" name="Ideia aprovada">
+      <bpmn:outgoing>Flow_1_Requisitos</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Activity_Requisitos" name="Definir requisitos e âmbito">
+      <bpmn:incoming>Flow_1_Requisitos</bpmn:incoming>
+      <bpmn:outgoing>Flow_Requisitos_Fork</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:parallelGateway id="Gateway_Fork" name="">
+      <bpmn:incoming>Flow_Requisitos_Fork</bpmn:incoming>
+      <bpmn:outgoing>Flow_Fork_Design</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Fork_Plano</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Fork_Legal</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="Activity_Design" name="Design e protótipo">
+      <bpmn:incoming>Flow_Fork_Design</bpmn:incoming>
+      <bpmn:outgoing>Flow_Design_Dev</bpmn:outgoing>
+      <bpmn:dataInputAssociation id="DataInputAssociation_DataObjectReference_Brief">
+        <bpmn:sourceRef>DataObjectReference_Brief</bpmn:sourceRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Dev" name="Desenvolvimento">
+      <bpmn:incoming>Flow_Design_Dev</bpmn:incoming>
+      <bpmn:incoming>Flow_Qualidade_Dev</bpmn:incoming>
+      <bpmn:outgoing>Flow_Dev_QA</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_QA" name="Testes e QA">
+      <bpmn:incoming>Flow_Dev_QA</bpmn:incoming>
+      <bpmn:outgoing>Flow_QA_Qualidade</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Qualidade" name="Qualidade OK?">
+      <bpmn:incoming>Flow_QA_Qualidade</bpmn:incoming>
+      <bpmn:outgoing>Flow_Qualidade_Join</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Qualidade_Dev</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_Plano" name="Plano de marketing">
+      <bpmn:incoming>Flow_Fork_Plano</bpmn:incoming>
+      <bpmn:outgoing>Flow_Plano_Materiais</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Materiais" name="Materiais de campanha">
+      <bpmn:incoming>Flow_Plano_Materiais</bpmn:incoming>
+      <bpmn:outgoing>Flow_Materiais_Comercial</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Comercial" name="Formação da equipa comercial">
+      <bpmn:incoming>Flow_Materiais_Comercial</bpmn:incoming>
+      <bpmn:outgoing>Flow_Comercial_Join</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Legal" name="Revisão legal e conformidade">
+      <bpmn:incoming>Flow_Fork_Legal</bpmn:incoming>
+      <bpmn:outgoing>Flow_Legal_Marca</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_Legal23" name="2/3 do prazo" attachedToRef="Activity_Legal" cancelActivity="false">
+      <bpmn:timerEventDefinition id="TimerEventDefinition_Event_Legal23">
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="Activity_Marca" name="Registo de marca">
+      <bpmn:incoming>Flow_Legal_Marca</bpmn:incoming>
+      <bpmn:outgoing>Flow_Marca_Join</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:parallelGateway id="Gateway_Join" name="">
+      <bpmn:incoming>Flow_Qualidade_Join</bpmn:incoming>
+      <bpmn:incoming>Flow_Comercial_Join</bpmn:incoming>
+      <bpmn:incoming>Flow_Marca_Join</bpmn:incoming>
+      <bpmn:outgoing>Flow_Join_GoNoGo</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="Activity_GoNoGo" name="Reunião go/no-go">
+      <bpmn:incoming>Flow_Join_GoNoGo</bpmn:incoming>
+      <bpmn:outgoing>Flow_GoNoGo_Go</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Go" name="Lançar?">
+      <bpmn:incoming>Flow_GoNoGo_Go</bpmn:incoming>
+      <bpmn:outgoing>Flow_Go_Lancamento</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Go_2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_Lancamento" name="Lançamento">
+      <bpmn:incoming>Flow_Go_Lancamento</bpmn:incoming>
+      <bpmn:outgoing>Flow_Lancamento_Pos</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Pos" name="Acompanhamento pós-lançamento">
+      <bpmn:incoming>Flow_Lancamento_Pos</bpmn:incoming>
+      <bpmn:outgoing>Flow_Pos_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_Intermedio" name="Relatório intermédio" attachedToRef="Activity_Pos" cancelActivity="false">
+      <bpmn:timerEventDefinition id="TimerEventDefinition_Event_Intermedio">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P2W</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="End_1" name="Produto lançado">
+      <bpmn:incoming>Flow_Pos_1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_2" name="Lançamento adiado">
+      <bpmn:incoming>Flow_Go_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataObject id="DataObject_DataObjectReference_Brief" />
+    <bpmn:dataObjectReference id="DataObjectReference_Brief" name="Brief de design" dataObjectRef="DataObject_DataObjectReference_Brief" />
+    <bpmn:sequenceFlow id="Flow_1_Requisitos" sourceRef="Start_1" targetRef="Activity_Requisitos" />
+    <bpmn:sequenceFlow id="Flow_Requisitos_Fork" sourceRef="Activity_Requisitos" targetRef="Gateway_Fork" />
+    <bpmn:sequenceFlow id="Flow_Fork_Design" sourceRef="Gateway_Fork" targetRef="Activity_Design" />
+    <bpmn:sequenceFlow id="Flow_Fork_Plano" sourceRef="Gateway_Fork" targetRef="Activity_Plano" />
+    <bpmn:sequenceFlow id="Flow_Fork_Legal" sourceRef="Gateway_Fork" targetRef="Activity_Legal" />
+    <bpmn:sequenceFlow id="Flow_Design_Dev" sourceRef="Activity_Design" targetRef="Activity_Dev" />
+    <bpmn:sequenceFlow id="Flow_Dev_QA" sourceRef="Activity_Dev" targetRef="Activity_QA" />
+    <bpmn:sequenceFlow id="Flow_QA_Qualidade" sourceRef="Activity_QA" targetRef="Gateway_Qualidade" />
+    <bpmn:sequenceFlow id="Flow_Qualidade_Join" name="Sim" sourceRef="Gateway_Qualidade" targetRef="Gateway_Join" />
+    <bpmn:sequenceFlow id="Flow_Qualidade_Dev" name="Não" sourceRef="Gateway_Qualidade" targetRef="Activity_Dev" />
+    <bpmn:sequenceFlow id="Flow_Plano_Materiais" sourceRef="Activity_Plano" targetRef="Activity_Materiais" />
+    <bpmn:sequenceFlow id="Flow_Materiais_Comercial" sourceRef="Activity_Materiais" targetRef="Activity_Comercial" />
+    <bpmn:sequenceFlow id="Flow_Comercial_Join" sourceRef="Activity_Comercial" targetRef="Gateway_Join" />
+    <bpmn:sequenceFlow id="Flow_Legal_Marca" sourceRef="Activity_Legal" targetRef="Activity_Marca" />
+    <bpmn:sequenceFlow id="Flow_Marca_Join" sourceRef="Activity_Marca" targetRef="Gateway_Join" />
+    <bpmn:sequenceFlow id="Flow_Join_GoNoGo" sourceRef="Gateway_Join" targetRef="Activity_GoNoGo" />
+    <bpmn:sequenceFlow id="Flow_GoNoGo_Go" sourceRef="Activity_GoNoGo" targetRef="Gateway_Go" />
+    <bpmn:sequenceFlow id="Flow_Go_Lancamento" name="Sim" sourceRef="Gateway_Go" targetRef="Activity_Lancamento" />
+    <bpmn:sequenceFlow id="Flow_Go_2" name="Não" sourceRef="Gateway_Go" targetRef="End_2" />
+    <bpmn:sequenceFlow id="Flow_Lancamento_Pos" sourceRef="Activity_Lancamento" targetRef="Activity_Pos" />
+    <bpmn:sequenceFlow id="Flow_Pos_1" sourceRef="Activity_Pos" targetRef="End_1" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_lancamento_produto">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1">
+        <dc:Bounds x="82" y="472" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="60" y="512" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Requisitos_di" bpmnElement="Activity_Requisitos">
+        <dc:Bounds x="220" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Fork_di" bpmnElement="Gateway_Fork">
+        <dc:Bounds x="415" y="465" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Design_di" bpmnElement="Activity_Design">
+        <dc:Bounds x="560" y="190" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Dev_di" bpmnElement="Activity_Dev">
+        <dc:Bounds x="730" y="190" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_QA_di" bpmnElement="Activity_QA">
+        <dc:Bounds x="900" y="190" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Qualidade_di" bpmnElement="Gateway_Qualidade" isMarkerVisible="true">
+        <dc:Bounds x="1095" y="205" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1080" y="259" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Plano_di" bpmnElement="Activity_Plano">
+        <dc:Bounds x="560" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Materiais_di" bpmnElement="Activity_Materiais">
+        <dc:Bounds x="730" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Comercial_di" bpmnElement="Activity_Comercial">
+        <dc:Bounds x="900" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Legal_di" bpmnElement="Activity_Legal">
+        <dc:Bounds x="560" y="710" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Legal23_di" bpmnElement="Event_Legal23">
+        <dc:Bounds x="572" y="772" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Marca_di" bpmnElement="Activity_Marca">
+        <dc:Bounds x="730" y="710" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Join_di" bpmnElement="Gateway_Join">
+        <dc:Bounds x="1265" y="465" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_GoNoGo_di" bpmnElement="Activity_GoNoGo">
+        <dc:Bounds x="1410" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Go_di" bpmnElement="Gateway_Go" isMarkerVisible="true">
+        <dc:Bounds x="1605" y="465" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1590" y="519" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Lancamento_di" bpmnElement="Activity_Lancamento">
+        <dc:Bounds x="1750" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Pos_di" bpmnElement="Activity_Pos">
+        <dc:Bounds x="1920" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Intermedio_di" bpmnElement="Event_Intermedio">
+        <dc:Bounds x="1932" y="512" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_1_di" bpmnElement="End_1">
+        <dc:Bounds x="2122" y="472" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2100" y="512" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_2_di" bpmnElement="End_2">
+        <dc:Bounds x="1782" y="732" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1760" y="772" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectReference_Brief_di" bpmnElement="DataObjectReference_Brief">
+        <dc:Bounds x="592" y="75" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="570" y="128" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DataInputAssociation_DataObjectReference_Brief_di" bpmnElement="DataInputAssociation_DataObjectReference_Brief">
+        <di:waypoint x="610" y="125" />
+        <di:waypoint x="610" y="190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1_Requisitos_di" bpmnElement="Flow_1_Requisitos">
+        <di:waypoint x="118" y="490" />
+        <di:waypoint x="220" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Requisitos_Fork_di" bpmnElement="Flow_Requisitos_Fork">
+        <di:waypoint x="320" y="490" />
+        <di:waypoint x="415" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fork_Design_di" bpmnElement="Flow_Fork_Design">
+        <di:waypoint x="465" y="490" />
+        <di:waypoint x="512.5" y="490" />
+        <di:waypoint x="512.5" y="230" />
+        <di:waypoint x="560" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fork_Plano_di" bpmnElement="Flow_Fork_Plano">
+        <di:waypoint x="465" y="490" />
+        <di:waypoint x="560" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fork_Legal_di" bpmnElement="Flow_Fork_Legal">
+        <di:waypoint x="465" y="490" />
+        <di:waypoint x="512.5" y="490" />
+        <di:waypoint x="512.5" y="750" />
+        <di:waypoint x="560" y="750" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Design_Dev_di" bpmnElement="Flow_Design_Dev">
+        <di:waypoint x="660" y="230" />
+        <di:waypoint x="730" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Dev_QA_di" bpmnElement="Flow_Dev_QA">
+        <di:waypoint x="830" y="230" />
+        <di:waypoint x="900" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_QA_Qualidade_di" bpmnElement="Flow_QA_Qualidade">
+        <di:waypoint x="1000" y="230" />
+        <di:waypoint x="1095" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Qualidade_Join_di" bpmnElement="Flow_Qualidade_Join">
+        <di:waypoint x="1145" y="230" />
+        <di:waypoint x="1205" y="230" />
+        <di:waypoint x="1205" y="490" />
+        <di:waypoint x="1265" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Qualidade_Dev_di" bpmnElement="Flow_Qualidade_Dev">
+        <di:waypoint x="1120" y="255" />
+        <di:waypoint x="1120" y="305" />
+        <di:waypoint x="780" y="305" />
+        <di:waypoint x="780" y="270" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Plano_Materiais_di" bpmnElement="Flow_Plano_Materiais">
+        <di:waypoint x="660" y="490" />
+        <di:waypoint x="730" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Materiais_Comercial_di" bpmnElement="Flow_Materiais_Comercial">
+        <di:waypoint x="830" y="490" />
+        <di:waypoint x="900" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Comercial_Join_di" bpmnElement="Flow_Comercial_Join">
+        <di:waypoint x="1000" y="490" />
+        <di:waypoint x="1265" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Legal_Marca_di" bpmnElement="Flow_Legal_Marca">
+        <di:waypoint x="660" y="750" />
+        <di:waypoint x="730" y="750" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Marca_Join_di" bpmnElement="Flow_Marca_Join">
+        <di:waypoint x="830" y="750" />
+        <di:waypoint x="1047.5" y="750" />
+        <di:waypoint x="1047.5" y="490" />
+        <di:waypoint x="1265" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Join_GoNoGo_di" bpmnElement="Flow_Join_GoNoGo">
+        <di:waypoint x="1315" y="490" />
+        <di:waypoint x="1410" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_GoNoGo_Go_di" bpmnElement="Flow_GoNoGo_Go">
+        <di:waypoint x="1510" y="490" />
+        <di:waypoint x="1605" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Go_Lancamento_di" bpmnElement="Flow_Go_Lancamento">
+        <di:waypoint x="1655" y="490" />
+        <di:waypoint x="1750" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Go_2_di" bpmnElement="Flow_Go_2">
+        <di:waypoint x="1655" y="490" />
+        <di:waypoint x="1718.5" y="490" />
+        <di:waypoint x="1718.5" y="750" />
+        <di:waypoint x="1782" y="750" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Lancamento_Pos_di" bpmnElement="Flow_Lancamento_Pos">
+        <di:waypoint x="1850" y="490" />
+        <di:waypoint x="1920" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Pos_1_di" bpmnElement="Flow_Pos_1">
+        <di:waypoint x="2020" y="490" />
+        <di:waypoint x="2122" y="490" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

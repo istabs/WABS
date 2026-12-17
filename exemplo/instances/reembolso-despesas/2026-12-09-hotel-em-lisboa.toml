@@ -1,0 +1,95 @@
+schema = 1
+id = "2026-12-09-hotel-em-lisboa"
+workflow = "reembolso-despesas"
+title = "Hotel em Lisboa"
+created = 2026-12-09T09:00:00Z
+updated = 2026-12-11T09:00:00Z
+cancelled = true
+
+[activities.Activity_Submeter]
+done = 2026-12-09T10:00:00Z
+
+[activities.Activity_Submeter.checks.in_descricao_da_despesa]
+checked = true
+at = 2026-12-09T10:00:00Z
+value = "Duas noites"
+
+[activities.Activity_Submeter.checks.in_data_da_despesa]
+checked = true
+at = 2026-12-09T10:00:00Z
+value = "2026-12-07"
+
+[activities.Activity_Submeter.checks.in_valor_da_despesa]
+checked = true
+at = 2026-12-09T10:00:00Z
+value = "310.00"
+
+[activities.Activity_Submeter.checks.in_comprovativo]
+checked = true
+at = 2026-12-09T10:00:00Z
+
+[[log]]
+at = 2026-12-09T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-09T09:00:00Z
+event = "start"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_descricao_da_despesa: Duas noites"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_descricao_da_despesa"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_data_da_despesa: 2026-12-07"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_data_da_despesa"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "value"
+element = "Activity_Submeter"
+note = "in_valor_da_despesa: 310.00"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_valor_da_despesa"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "check"
+element = "Activity_Submeter"
+note = "in_comprovativo"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "complete"
+element = "Activity_Submeter"
+
+[[log]]
+at = 2026-12-09T10:00:00Z
+event = "start"
+element = "Activity_Verificar"
+
+[[log]]
+at = 2026-12-11T09:00:00Z
+event = "cancel"
+note = "Pago diretamente pela empresa"

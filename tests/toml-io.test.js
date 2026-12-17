@@ -195,3 +195,16 @@ test('prazo com quantidade em texto ou fracionária é lido (arredondado) e não
   assert.equal(w.activities.B.deadline.amount, 1);
   assert.match(io.serializeWorkflow(w), /deadline = \{ amount = 5, unit = "weeks" \}/);
 });
+
+test('todos os workflows e instâncias de exemplo fazem ida e volta sem diferenças', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const io = require('../app/js/toml-io.js');
+  const root = path.join(__dirname, '..', 'exemplo');
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  const files = walk(root).filter(f => f.endsWith('.toml'));
+  assert.ok(files.length > 50, 'ficheiros de exemplo: ' + files.length);
+  for (const f of files) {
+    const text = fs.readFileSync(f, 'utf8'), isWf = path.basename(path.dirname(f)) === 'workflows';
+    assert.equal(isWf ? io.serializeWorkflow(io.parseWorkflow(text)) : io.serializeInstance(io.parseInstance(text)), text, path.relative(root, f));
+  }
+});
