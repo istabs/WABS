@@ -1,0 +1,228 @@
+schema = 1
+id = "2026-12-08-tck-2035-teclado-com-teclas-em-falta"
+workflow = "itsm-ticket"
+title = "TCK-2035 Teclado com teclas em falta"
+created = 2026-12-08T09:00:00Z
+updated = 2026-12-10T10:05:00Z
+cancelled = false
+
+[gateways]
+Gateway_N1 = "Flow_N1_N2"
+
+[activities.Activity_Registar]
+done = 2026-12-08T09:10:00Z
+
+[activities.Activity_Registar.checks.in_resumo_do_pedido]
+checked = true
+at = 2026-12-08T09:10:00Z
+value = "Várias teclas não respondem"
+
+[activities.Activity_Registar.checks.in_tipo]
+checked = true
+at = 2026-12-08T09:10:00Z
+value = "Incidente"
+
+[activities.Activity_Registar.checks.in_prioridade]
+checked = true
+at = 2026-12-08T09:10:00Z
+value = "P4 — Baixa"
+
+[activities.Activity_Registar.checks.in_servico_afetado]
+checked = true
+at = 2026-12-08T09:10:00Z
+value = "Posto de trabalho"
+
+[activities.Activity_Registar.checks.in_solicitante]
+checked = true
+at = 2026-12-08T09:10:00Z
+value = "Secretariado"
+
+[activities.Activity_Triagem]
+done = 2026-12-08T10:00:00Z
+
+[activities.Activity_Triagem.checks.in_grupo_de_resolucao_atrib]
+checked = true
+at = 2026-12-08T10:00:00Z
+
+[activities.Activity_Triagem.checks.in_item_de_configuracao_ass]
+checked = true
+at = 2026-12-08T10:00:00Z
+
+[activities.Activity_N2.checks.in_diagnostico_documentado]
+checked = true
+at = 2026-12-09T11:00:00Z
+
+[activities.Activity_N2.checks.in_solucao_aplicada]
+checked = true
+at = 2026-12-09T11:00:00Z
+
+[activities.Activity_Validar.checks.in_utilizador_contactado]
+checked = true
+at = 2026-12-10T10:00:00Z
+
+[activities.Activity_Validar.checks.in_confirmacao_do_utilizado]
+checked = true
+at = 2026-12-10T10:00:00Z
+
+[[log]]
+at = 2026-12-08T09:00:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-08T09:00:00Z
+event = "start"
+element = "Activity_Registar"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_resumo_do_pedido: Várias teclas não respondem"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_resumo_do_pedido"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_tipo: Incidente"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_tipo"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_prioridade: P4 — Baixa"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_prioridade"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_servico_afetado: Posto de trabalho"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_servico_afetado"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "value"
+element = "Activity_Registar"
+note = "in_solicitante: Secretariado"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "check"
+element = "Activity_Registar"
+note = "in_solicitante"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "complete"
+element = "Activity_Registar"
+
+[[log]]
+at = 2026-12-08T09:10:00Z
+event = "start"
+element = "Activity_Triagem"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Triagem"
+note = "in_grupo_de_resolucao_atrib"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "check"
+element = "Activity_Triagem"
+note = "in_item_de_configuracao_ass"
+
+[[log]]
+at = 2026-12-08T10:00:00Z
+event = "complete"
+element = "Activity_Triagem"
+
+[[log]]
+at = 2026-12-08T10:05:00Z
+event = "decide"
+element = "Gateway_N1"
+note = "Flow_N1_N2"
+
+[[log]]
+at = 2026-12-08T10:05:00Z
+event = "start"
+element = "Activity_N2"
+
+[[log]]
+at = 2026-12-09T11:00:00Z
+event = "check"
+element = "Activity_N2"
+note = "in_diagnostico_documentado"
+
+[[log]]
+at = 2026-12-09T11:00:00Z
+event = "check"
+element = "Activity_N2"
+note = "in_solucao_aplicada"
+
+[[log]]
+at = 2026-12-09T11:00:00Z
+event = "complete"
+element = "Activity_N2"
+
+[[log]]
+at = 2026-12-09T11:05:00Z
+event = "decide"
+element = "Gateway_Change"
+note = "Flow_Change_Validar"
+
+[[log]]
+at = 2026-12-09T11:05:00Z
+event = "start"
+element = "Activity_Validar"
+
+[[log]]
+at = 2026-12-10T10:00:00Z
+event = "check"
+element = "Activity_Validar"
+note = "in_utilizador_contactado"
+
+[[log]]
+at = 2026-12-10T10:00:00Z
+event = "check"
+element = "Activity_Validar"
+note = "in_confirmacao_do_utilizado"
+
+[[log]]
+at = 2026-12-10T10:00:00Z
+event = "complete"
+element = "Activity_Validar"
+
+[[log]]
+at = 2026-12-10T10:05:00Z
+event = "rework"
+element = "Gateway_Confirma"
+note = "Flow_Confirma_N2"
+
+[[log]]
+at = 2026-12-10T10:05:00Z
+event = "start"
+element = "Activity_N2"

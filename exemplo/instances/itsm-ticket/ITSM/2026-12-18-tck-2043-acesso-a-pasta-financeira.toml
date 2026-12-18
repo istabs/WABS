@@ -1,0 +1,16 @@
+schema = 1
+id = "2026-12-18-tck-2043-acesso-a-pasta-financeira"
+workflow = "itsm-ticket"
+title = "TCK-2043 Acesso à pasta financeira"
+created = 2026-12-18T08:30:00Z
+updated = 2026-12-18T08:30:00Z
+cancelled = false
+
+[[log]]
+at = 2026-12-18T08:30:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-18T08:30:00Z
+event = "start"
+element = "Activity_Registar"
