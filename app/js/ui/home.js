@@ -9,7 +9,7 @@
       h('a', { class: active === 'workflows' ? 'on' : '', href: ui.router.href('home') }, t('Workflows')));
   };
 
-  var sort = [{ key: 'name', dir: 'asc' }];   // mantém-se entre visitas
+  var sort = [{ key: 'name', dir: 'asc' }];   // mantém-se entre visitas (dentro de cada pasta)
 
   ui.home = async function (el, ctx) {
     var repo = ctx.repo;
@@ -47,7 +47,9 @@
       catch (e) { ui.toast(e.message, 'error'); }
     }
 
+    rows.forEach(function (r) { r.folder = r.wf && r.wf.path ? r.wf.path : []; });
     var columns = {
+      folder: { label: function () { return t('Pasta'); }, value: function (r) { return r.folder; } },
       name: { label: function () { return t('Nome'); }, value: function (r) { return r.wf ? (r.wf.name || r.id) : r.id; } },
       description: { label: function () { return t('Descrição'); }, value: function (r) { return r.wf ? r.wf.description : ''; } },
       instances: { label: function () { return t('Instâncias'); }, value: function (r) { return r.error ? null : r.instanceCount; } }
@@ -55,15 +57,15 @@
     var thead = h('thead'), tbody = h('tbody');
     var table = h('table', { class: 'list' }, thead, tbody);
     function paint() {
-      var ok = WF.util.multiSort(rows.filter(function (r) { return !r.error; }), sort, columns);
+      var ok = WF.util.multiSort(rows.filter(function (r) { return !r.error; }), [{ key: 'folder', dir: 'asc' }].concat(sort), columns);
       var shown = ok.concat(rows.filter(function (r) { return r.error; }));
       thead.replaceChildren(h('tr', null,
         ui.sortHeader(columns, 'name', sort, paint), ui.sortHeader(columns, 'description', sort, paint),
         ui.sortHeader(columns, 'instances', sort, paint, 'num'), h('th', null, '')));
-      tbody.replaceChildren.apply(tbody, shown.map(function (row) {
+      tbody.replaceChildren.apply(tbody, ui.groupedRows(shown, 4, true, function (row, depth) {
         if (row.error) return h('tr', { class: 'bad' }, h('td', null, row.id), h('td', { colspan: 2 }, t('Ficheiro inválido: {error}', { error: row.error })), h('td', null, ''));
         return h('tr', { class: 'click', onclick: function () { location.hash = ui.router.href('workflow', { wf: row.id }); } },
-          h('td', null, h('a', { href: ui.router.href('workflow', { wf: row.id }) }, row.wf.name || row.id)),
+          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: ui.router.href('workflow', { wf: row.id }) }, row.wf.name || row.id)),
           h('td', { class: 'muted' }, row.wf.description),
           h('td', { class: 'num' }, String(row.instanceCount)),
           h('td', { class: 'actions' }, !ctx.readOnly && h('button', { class: 'link', onclick: function (e) { e.stopPropagation(); clone(row); } }, t('Clonar')), ' ', !ctx.readOnly && h('button', { class: 'link danger', onclick: function (e) { e.stopPropagation(); remove(row); } }, t('Apagar'))));

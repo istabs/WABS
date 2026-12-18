@@ -2,6 +2,7 @@ schema = 1
 id = "incidente-ti"
 name = "Gestão de incidentes de TI"
 description = "Triagem, resolução e fecho de incidentes, com SLA e escalonamento automático por timer"
+path = "TI/Operações"
 updated = 2026-12-10T09:00:00Z
 notes = """
 Incidentes críticos têm um timer interrompente de 1 dia que escala para a direção; os normais têm um aviso de 2 dias. Se o utilizador não confirmar a resolução, o incidente volta à resolução (retrabalho).

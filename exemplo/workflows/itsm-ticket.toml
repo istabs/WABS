@@ -2,6 +2,7 @@ schema = 1
 id = "itsm-ticket"
 name = "ITSM — gestão de tickets"
 description = "Incidentes e pedidos de serviço: registo, triagem, resolução (N1/N2), gestão de alterações, validação e fecho"
+path = "TI/Operações"
 updated = 2026-12-10T09:00:00Z
 notes = """
 Ciclo de vida de um ticket ITSM. Resolução em N1 salta direto para a validação; em N2 há um aviso de SLA (2/3 do prazo) e um timer interrompente de 3 dias que pede escalonamento; alterações passam pelo CAB. Se o utilizador não confirmar, o ticket volta à resolução.

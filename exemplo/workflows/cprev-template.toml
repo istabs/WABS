@@ -2,6 +2,7 @@ schema = 1
 id = "cprev-template"
 name = "Consulta prévia"
 description = "Procedimento de contratação por consulta prévia"
+path = "Contratação"
 updated = 2026-12-02T19:08:34Z
 
 [activities.Activity_0wi6qz0]

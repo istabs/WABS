@@ -9,6 +9,8 @@
     'Confiar neste servidor neste browser': { en: 'Trust this server in this browser', fr: 'Faire confiance à ce serveur dans ce navigateur', de: 'Diesem Server in diesem Browser vertrauen' },
     'Id duplicado: já existe em «{path}»; este ficheiro é ignorado (mude-lhe o nome ou apague-o).': { en: 'Duplicate id: already exists in "{path}"; this file is ignored (rename or delete it).', fr: 'Id en double : existe déjà dans « {path} » ; ce fichier est ignoré (renommez-le ou supprimez-le).', de: 'Doppelte ID: existiert bereits in „{path}“; diese Datei wird ignoriert (umbenennen oder löschen).' },
     'Valor inválido em «{key}»: não pode conter / \\ nem começar por ponto.': { en: 'Invalid value in "{key}": must not contain / \\ or start with a dot.', fr: 'Valeur invalide dans « {key} » : ne doit pas contenir / \\ ni commencer par un point.', de: 'Ungültiger Wert in „{key}“: darf kein / \\ enthalten und nicht mit einem Punkt beginnen.' },
+    'ex.: Vendas / Clientes': { en: 'e.g. Sales / Customers', fr: 'p. ex. Ventes / Clients', de: 'z. B. Vertrieb / Kunden' },
+    'Organiza a lista de workflows; use «/» para subpastas.': { en: 'Organises the workflow list; use "/" for subfolders.', fr: 'Organise la liste des workflows ; utilisez « / » pour les sous-dossiers.', de: 'Gliedert die Workflow-Liste; „/“ für Unterordner.' },
     'Pasta': { en: 'Folder', fr: 'Dossier', de: 'Ordner' },
     'Criada': { en: 'Created', fr: 'Créée', de: 'Erstellt' },
     'Ordenar por:': { en: 'Sort by:', fr: 'Trier par :', de: 'Sortieren nach:' },

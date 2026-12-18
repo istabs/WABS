@@ -113,6 +113,12 @@
   ui.designer = async function (el, ctx, params) {
     var repo = ctx.repo, ro = ctx.readOnly;
     var loaded = await repo.loadWorkflow(params.wf);
+    var knownPaths = [];
+    try {
+      var seenP = {};
+      (await repo.listWorkflows()).forEach(function (r) { var p = r.wf && r.wf.path; if (p) for (var i = 1; i <= p.length; i++) seenP[p.slice(0, i).join(' / ')] = 1; });
+      knownPaths = Object.keys(seenP).sort();
+    } catch (e) { /* sugestões são opcionais */ }
     var wf = JSON.parse(JSON.stringify(loaded.wf));
     var id = wf.id;
 
@@ -196,6 +202,9 @@
         h('h2', null, t('Workflow')),
         field(t('Nome'), h('input', { type: 'text', value: wf.name, disabled: ro, oninput: function (e) { wf.name = e.target.value; changed(); } })),
         field(t('Descrição'), h('input', { type: 'text', value: wf.description, disabled: ro, oninput: function (e) { wf.description = e.target.value; changed(); } })),
+        field(t('Pasta'), h('input', { type: 'text', value: (wf.path || []).join(' / '), disabled: ro, placeholder: t('ex.: Vendas / Clientes'), list: 'wf-paths', oninput: function (e) { var p = WF.util.parseFolder(e.target.value); if (p.length) wf.path = p; else delete wf.path; changed(); } }),
+          t('Organiza a lista de workflows; use «/» para subpastas.')),
+        h('datalist', { id: 'wf-paths' }, knownPaths.map(function (p) { return h('option', { value: p }); })),
         field(t('Notas'), h('textarea', { rows: 6, value: wf.notes, disabled: ro, oninput: function (e) { wf.notes = e.target.value; changed(); } })),
         h('p', { class: 'muted small' }, t('Selecione uma atividade no diagrama para definir a condição e os entregáveis (documentos).')),
         h('p', { class: 'muted small' }, t('Identificador:') + ' ', h('code', null, id)));
