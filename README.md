@@ -31,7 +31,7 @@ npm start                # opens http://localhost:8000 — then add ?demo to exp
 | **Run cases** | Create an instance per case, tick deliverables, attach the link to each real document, decide at gateways, complete, force, skip or reopen activities. |
 | **Watch the clock** | See at a glance which activities and cases are at risk or late, in the diagram, on the activity cards and in the lists. Boundary timers show when they are due. |
 | **Keep a record** | Every action is written to the instance history. A timeline (Gantt) shows how long each activity took, and a summary lists everything delivered. |
-| **Stay organised** | Arrange instances in folders of any depth, group and filter the lists, and sort by several columns at once. |
+| **Stay organised** | Arrange workflows (`path = "Sales/Customers"`) and instances in folders of any depth, group and filter the lists, and sort by several columns at once. |
 
 ## Try it in two minutes
 
@@ -178,7 +178,7 @@ Updating on another machine: `git pull` (or, in the installed app, just reopen i
 
 ```
 <data folder>/
-  workflows/<id>.toml        deliverables and deadline of each activity, timers, name, notes
+  workflows/<id>.toml        deliverables and deadline of each activity, timers, name, notes, optional `path` (folder in the list)
   workflows/<id>.bpmn        the diagram (plain BPMN 2.0; opens in Camunda Modeler, bpmn.io…)
   instances/<id>/<folders…>/<instance>.toml   what happened in each instance (folders optional, any depth)
 ```

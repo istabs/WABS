@@ -72,6 +72,12 @@
     return amount === null ? null : { amount: amount, unit: unitOf(v.unit, 'days') };
   }
 
+  // Pasta do workflow: "Vendas/Clientes" -> ['Vendas','Clientes'] (mesmas regras das pastas das instâncias)
+  function pathOf(v) {
+    var parts = Array.isArray(v) ? v : String(v == null ? '' : v).split(/[\/\\>]/);
+    return parts.map(function (p) { return String(p).replace(/[:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().replace(/^\.+/, ''); }).filter(Boolean);
+  }
+
   function parseWorkflow(text) {
     var raw = T.parse(text);
     checkSchema(raw, 'workflow');
@@ -84,6 +90,8 @@
       notes: notesStr(raw.notes),
       activities: {}
     };
+    var path = pathOf(str(raw.path));   // hierarquia de pastas do workflow (só organiza a lista)
+    if (path.length) wf.path = path;
     var acts = obj(raw.activities);
     Object.keys(acts).forEach(function (aid) {
       var a = obj(acts[aid]);
@@ -227,6 +235,8 @@
   function serializeWorkflow(wf) {
     var head = ['schema = 1', kv('id', q(wf.id)), kv('name', q(wf.name || ''))];
     if (wf.description) head.push(kv('description', q(wf.description)));
+    var path = pathOf(wf.path || []);
+    if (path.length) head.push(kv('path', q(path.join('/'))));
     if (wf.updated) head.push(kv('updated', dt(wf.updated)));
     if (wf.notes) head.push(kv('notes', mq(wf.notes)));
     var blocks = [head.join('\n')];

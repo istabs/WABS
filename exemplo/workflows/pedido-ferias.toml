@@ -2,6 +2,7 @@ schema = 1
 id = "pedido-ferias"
 name = "Pedido de férias"
 description = "Pedido, validação e registo de férias de um colaborador"
+path = "Recursos Humanos"
 updated = 2026-12-10T09:00:00Z
 notes = """
 Exemplo simples: uma decisão e prazos curtos encadeados pela conclusão real de cada passo.

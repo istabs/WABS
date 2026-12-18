@@ -208,3 +208,12 @@ test('todos os workflows e instâncias de exemplo fazem ida e volta sem diferen�
     assert.equal(isWf ? io.serializeWorkflow(io.parseWorkflow(text)) : io.serializeInstance(io.parseInstance(text)), text, path.relative(root, f));
   }
 });
+
+test('workflow: path (pasta) faz ida e volta e é normalizado', () => {
+  const base = { schema: 1, id: 'x', name: 'X', description: '', updated: '2026-01-02T03:04:05Z', notes: '', activities: {} };
+  const s = io.serializeWorkflow(Object.assign({}, base, { path: ['Vendas', 'Clientes'] }));
+  assert.match(s, /^path = "Vendas\/Clientes"$/m);
+  assert.deepEqual(io.parseWorkflow(s).path, ['Vendas', 'Clientes']);
+  assert.equal(io.parseWorkflow(io.serializeWorkflow(base)).path, undefined);
+  assert.deepEqual(io.parseWorkflow(s.replace('Vendas/Clientes', ' A // ../B ')).path, ['A', 'B']);
+});

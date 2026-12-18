@@ -2,6 +2,7 @@ schema = 1
 id = "onboarding-cliente"
 name = "Onboarding de cliente (B2B)"
 description = "Do contrato assinado ao go-live: KYC, configuração técnica e formação em paralelo"
+path = "Comercial/Clientes"
 updated = 2026-12-10T09:00:00Z
 notes = """
 Três ramos paralelos, junção, decisão com retrabalho e timers de fronteira. As instâncias estão agrupadas por setor.

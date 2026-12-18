@@ -2,6 +2,7 @@ schema = 1
 id = "reembolso-despesas"
 name = "Reembolso de despesas"
 description = "Despesas pagas pelo colaborador: verificação, aprovação acima de 500 € e pagamento"
+path = "Finanças"
 updated = 2026-12-10T09:00:00Z
 notes = """
 Mostra dinheiro com limites, uma decisão por valor, um evento de fronteira (lembrete) e um Data Object.
