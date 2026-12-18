@@ -66,6 +66,45 @@
     return out;
   };
 
+  // Linhas em árvore colapsável. chain(row) -> [{key, label}] (o caminho de nós até à linha);
+  // collapsed: {chaveDoNó: true}; toggle(chave) alterna e volta a pintar. Os nós mostram quantas linhas contêm.
+  // rows já ordenadas (as linhas do mesmo nó têm de ser contíguas).
+  ui.treeRows = function (rows, colspan, chain, collapsed, toggle, rowFn) {
+    var out = [], prev = [], counts = {};
+    var chains = rows.map(function (r) {
+      var acc = '', c = chain(r).map(function (n) { acc += '\u0001' + n.label; return { key: acc, label: n.label, icon: n.icon }; });
+      c.forEach(function (n) { counts[n.key] = (counts[n.key] || 0) + 1; });
+      return c;
+    });
+    rows.forEach(function (r, ri) {
+      var c = chains[ri], i = 0;
+      while (i < prev.length && i < c.length && prev[i].key === c[i].key) i++;
+      var hidden = false;
+      for (var k = 0; k < c.length && !hidden; k++) if (k < i && collapsed[c[k].key]) hidden = true;
+      for (; i < c.length; i++) {
+        var hiddenHere = false;
+        for (var j = 0; j < i; j++) if (collapsed[c[j].key]) hiddenHere = true;
+        if (hiddenHere) { hidden = true; break; }
+        (function (n, depth) {
+          var closed = !!collapsed[n.key];
+          out.push(h('tr', { class: 'group tree', onclick: function () { toggle(n.key); } },
+            h('td', { colspan: colspan, style: 'padding-left:' + (8 + depth * 18) + 'px' },
+              h('button', { type: 'button', class: 'link caret', 'aria-expanded': closed ? 'false' : 'true', onclick: function (e) { e.stopPropagation(); toggle(n.key); } }, closed ? '▸' : '▾'),
+              ' ' + (n.icon || '📁') + ' ' + n.label + ' ', h('span', { class: 'muted count' }, '(' + counts[n.key] + ')'))));
+        })(c[i], i);
+      }
+      prev = c;
+      if (!hidden) { for (var m = 0; m < c.length; m++) if (collapsed[c[m].key]) { hidden = true; break; } }
+      if (!hidden) out.push(rowFn(r, c.length));
+    });
+    return out;
+  };
+  ui.treeKeys = function (rows, chain) {
+    var keys = {};
+    rows.forEach(function (r) { var acc = ''; chain(r).forEach(function (n) { acc += '\u0001' + n.label; keys[acc] = true; }); });
+    return Object.keys(keys);
+  };
+
   // Texto da pasta para mostrar numa célula ("2026 / Cliente A")
   ui.folderText = function (folder) { return WF.util.folderLabel(folder); };
 
