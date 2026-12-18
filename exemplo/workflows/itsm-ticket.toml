@@ -1,0 +1,81 @@
+schema = 1
+id = "itsm-ticket"
+name = "ITSM — gestão de tickets"
+description = "Incidentes e pedidos de serviço: registo, triagem, resolução (N1/N2), gestão de alterações, validação e fecho"
+updated = 2026-12-10T09:00:00Z
+notes = """
+Ciclo de vida de um ticket ITSM. Resolução em N1 salta direto para a validação; em N2 há um aviso de SLA (2/3 do prazo) e um timer interrompente de 3 dias que pede escalonamento; alterações passam pelo CAB. Se o utilizador não confirmar, o ticket volta à resolução.
+"""
+
+[activities.Activity_Registar]
+name = "Registar e categorizar"
+deadline = { amount = 1, unit = "days" }
+inputs = [
+  { id = "in_resumo_do_pedido", label = "Resumo do pedido" },
+  { id = "in_tipo", label = "Tipo", type = "list", options = ["Incidente", "Pedido de serviço", "Problema"] },
+  { id = "in_prioridade", label = "Prioridade", type = "list", options = ["P1 — Crítica", "P2 — Alta", "P3 — Média", "P4 — Baixa"] },
+  { id = "in_servico_afetado", label = "Serviço afetado" },
+  { id = "in_solicitante", label = "Solicitante" },
+]
+
+[activities.Activity_Triagem]
+name = "Triagem e atribuição (N1)"
+deadline = { amount = 1, unit = "days", after = "Activity_Registar", basis = "actual" }
+inputs = [
+  { id = "in_grupo_de_resolucao_atrib", label = "Grupo de resolução atribuído", type = "bool" },
+  { id = "in_item_de_configuracao_ass", label = "Item de configuração associado", type = "bool" },
+  { id = "DataObjectReference_CMDB", dataObject = true, required = false },
+]
+
+[activities.Activity_N2]
+name = "Resolução (N2)"
+deadline = { amount = 3, unit = "days", after = "Activity_Triagem", basis = "actual", warn = 1 }
+inputs = [
+  { id = "in_diagnostico_documentado", label = "Diagnóstico documentado", type = "bool" },
+  { id = "in_solucao_aplicada", label = "Solução aplicada", type = "bool" },
+  { id = "in_notas_tecnicas", label = "Notas técnicas", required = false },
+]
+
+[activities.Activity_Escalar]
+name = "Escalar ao responsável de serviço"
+deadline = { amount = 1, unit = "days", after = "Activity_N2" }
+inputs = [
+  { id = "in_responsavel_de_servico_i", label = "Responsável de serviço informado", type = "bool" },
+]
+
+[activities.Activity_CAB]
+name = "Avaliar e aprovar alteração (CAB)"
+deadline = { amount = 2, unit = "days", after = "Activity_N2", basis = "actual", warn = 1 }
+inputs = [
+  { id = "in_avaliacao_de_risco", label = "Avaliação de risco", type = "list", options = ["Baixo", "Médio", "Alto"] },
+  { id = "in_aprovacao_do_cab", label = "Aprovação do CAB", type = "bool", link = true },
+]
+
+[activities.Activity_Implementar]
+name = "Implementar alteração"
+deadline = { amount = 5, unit = "days", after = "Activity_CAB", basis = "actual", warn = 2 }
+inputs = [
+  { id = "in_plano_de_reversao_testad", label = "Plano de reversão testado", type = "bool" },
+  { id = "in_janela_de_manutencao", label = "Janela de manutenção", type = "date" },
+  { id = "in_alteracao_implementada", label = "Alteração implementada", type = "bool" },
+]
+
+[activities.Activity_Validar]
+name = "Validar com o utilizador"
+deadline = { amount = 5, unit = "days", after = "Activity_Triagem", basis = "actual", warn = 1 }
+inputs = [
+  { id = "in_utilizador_contactado", label = "Utilizador contactado", type = "bool" },
+  { id = "in_confirmacao_do_utilizado", label = "Confirmação do utilizador", type = "bool" },
+]
+
+[activities.Activity_Fechar]
+name = "Fechar ticket"
+deadline = { amount = 2, unit = "days", after = "Activity_Validar", basis = "actual" }
+inputs = [
+  { id = "in_categoria_de_encerrament", label = "Categoria de encerramento", type = "list", options = ["Resolvido", "Contornado", "Sem resposta do utilizador"] },
+  { id = "in_tempo_gasto_horas", label = "Tempo gasto (horas)", type = "real", required = false },
+  { id = "DataObjectReference_KB", dataObject = true, required = false },
+]
+
+[timers.Event_Aviso]
+fraction = "2/3"

@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_Process_itsm_ticket" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_itsm_ticket" isExecutable="false">
+    <bpmn:startEvent id="Start_1" name="Ticket registado">
+      <bpmn:outgoing>Flow_1_Registar</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Activity_Registar" name="Registar e categorizar">
+      <bpmn:incoming>Flow_1_Registar</bpmn:incoming>
+      <bpmn:outgoing>Flow_Registar_Triagem</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Triagem" name="Triagem e atribuição (N1)">
+      <bpmn:incoming>Flow_Registar_Triagem</bpmn:incoming>
+      <bpmn:outgoing>Flow_Triagem_N1</bpmn:outgoing>
+      <bpmn:dataInputAssociation id="DataInputAssociation_DataObjectReference_CMDB">
+        <bpmn:sourceRef>DataObjectReference_CMDB</bpmn:sourceRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_N1" name="Resolvido no N1?">
+      <bpmn:incoming>Flow_Triagem_N1</bpmn:incoming>
+      <bpmn:outgoing>Flow_N1_Validar</bpmn:outgoing>
+      <bpmn:outgoing>Flow_N1_N2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_N2" name="Resolução (N2)">
+      <bpmn:incoming>Flow_N1_N2</bpmn:incoming>
+      <bpmn:incoming>Flow_Confirma_N2</bpmn:incoming>
+      <bpmn:outgoing>Flow_N2_Change</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_Aviso" name="Aviso de SLA" attachedToRef="Activity_N2" cancelActivity="false">
+      <bpmn:timerEventDefinition id="TimerEventDefinition_Event_Aviso">
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="Event_SLA" name="SLA 3 dias" attachedToRef="Activity_N2">
+      <bpmn:outgoing>Flow_SLA_Escalar</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_Event_SLA">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P3D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="Activity_Escalar" name="Escalar ao responsável de serviço">
+      <bpmn:incoming>Flow_SLA_Escalar</bpmn:incoming>
+      <bpmn:outgoing>Flow_Escalar_Change</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Change" name="Requer alteração?">
+      <bpmn:incoming>Flow_N2_Change</bpmn:incoming>
+      <bpmn:incoming>Flow_Escalar_Change</bpmn:incoming>
+      <bpmn:outgoing>Flow_Change_CAB</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Change_Validar</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_CAB" name="Avaliar e aprovar alteração (CAB)">
+      <bpmn:incoming>Flow_Change_CAB</bpmn:incoming>
+      <bpmn:outgoing>Flow_CAB_Implementar</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Implementar" name="Implementar alteração">
+      <bpmn:incoming>Flow_CAB_Implementar</bpmn:incoming>
+      <bpmn:outgoing>Flow_Implementar_Validar</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_Validar" name="Validar com o utilizador">
+      <bpmn:incoming>Flow_N1_Validar</bpmn:incoming>
+      <bpmn:incoming>Flow_Change_Validar</bpmn:incoming>
+      <bpmn:incoming>Flow_Implementar_Validar</bpmn:incoming>
+      <bpmn:outgoing>Flow_Validar_Confirma</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Confirma" name="Utilizador confirma?">
+      <bpmn:incoming>Flow_Validar_Confirma</bpmn:incoming>
+      <bpmn:outgoing>Flow_Confirma_Fechar</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Confirma_N2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_Fechar" name="Fechar ticket">
+      <bpmn:incoming>Flow_Confirma_Fechar</bpmn:incoming>
+      <bpmn:outgoing>Flow_Fechar_1</bpmn:outgoing>
+      <bpmn:dataInputAssociation id="DataInputAssociation_DataObjectReference_KB">
+        <bpmn:sourceRef>DataObjectReference_KB</bpmn:sourceRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End_1" name="Ticket fechado">
+      <bpmn:incoming>Flow_Fechar_1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataObject id="DataObject_DataObjectReference_CMDB" />
+    <bpmn:dataObjectReference id="DataObjectReference_CMDB" name="Registo no CMDB" dataObjectRef="DataObject_DataObjectReference_CMDB" />
+    <bpmn:dataObject id="DataObject_DataObjectReference_KB" />
+    <bpmn:dataObjectReference id="DataObjectReference_KB" name="Artigo de conhecimento" dataObjectRef="DataObject_DataObjectReference_KB" />
+    <bpmn:sequenceFlow id="Flow_1_Registar" sourceRef="Start_1" targetRef="Activity_Registar" />
+    <bpmn:sequenceFlow id="Flow_Registar_Triagem" sourceRef="Activity_Registar" targetRef="Activity_Triagem" />
+    <bpmn:sequenceFlow id="Flow_Triagem_N1" sourceRef="Activity_Triagem" targetRef="Gateway_N1" />
+    <bpmn:sequenceFlow id="Flow_N1_Validar" name="Sim" sourceRef="Gateway_N1" targetRef="Activity_Validar" />
+    <bpmn:sequenceFlow id="Flow_N1_N2" name="Não" sourceRef="Gateway_N1" targetRef="Activity_N2" />
+    <bpmn:sequenceFlow id="Flow_N2_Change" sourceRef="Activity_N2" targetRef="Gateway_Change" />
+    <bpmn:sequenceFlow id="Flow_SLA_Escalar" sourceRef="Event_SLA" targetRef="Activity_Escalar" />
+    <bpmn:sequenceFlow id="Flow_Escalar_Change" sourceRef="Activity_Escalar" targetRef="Gateway_Change" />
+    <bpmn:sequenceFlow id="Flow_Change_CAB" name="Sim" sourceRef="Gateway_Change" targetRef="Activity_CAB" />
+    <bpmn:sequenceFlow id="Flow_Change_Validar" name="Não" sourceRef="Gateway_Change" targetRef="Activity_Validar" />
+    <bpmn:sequenceFlow id="Flow_CAB_Implementar" sourceRef="Activity_CAB" targetRef="Activity_Implementar" />
+    <bpmn:sequenceFlow id="Flow_Implementar_Validar" sourceRef="Activity_Implementar" targetRef="Activity_Validar" />
+    <bpmn:sequenceFlow id="Flow_Validar_Confirma" sourceRef="Activity_Validar" targetRef="Gateway_Confirma" />
+    <bpmn:sequenceFlow id="Flow_Confirma_Fechar" name="Sim" sourceRef="Gateway_Confirma" targetRef="Activity_Fechar" />
+    <bpmn:sequenceFlow id="Flow_Confirma_N2" name="Não" sourceRef="Gateway_Confirma" targetRef="Activity_N2" />
+    <bpmn:sequenceFlow id="Flow_Fechar_1" sourceRef="Activity_Fechar" targetRef="End_1" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_itsm_ticket">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1">
+        <dc:Bounds x="82" y="342" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="60" y="382" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Registar_di" bpmnElement="Activity_Registar">
+        <dc:Bounds x="220" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Triagem_di" bpmnElement="Activity_Triagem">
+        <dc:Bounds x="390" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_N1_di" bpmnElement="Gateway_N1" isMarkerVisible="true">
+        <dc:Bounds x="585" y="335" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="570" y="389" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_N2_di" bpmnElement="Activity_N2">
+        <dc:Bounds x="730" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Aviso_di" bpmnElement="Event_Aviso">
+        <dc:Bounds x="742" y="512" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_SLA_di" bpmnElement="Event_SLA">
+        <dc:Bounds x="782" y="512" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Escalar_di" bpmnElement="Activity_Escalar">
+        <dc:Bounds x="900" y="710" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Change_di" bpmnElement="Gateway_Change" isMarkerVisible="true">
+        <dc:Bounds x="925" y="465" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="910" y="519" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_CAB_di" bpmnElement="Activity_CAB">
+        <dc:Bounds x="1070" y="580" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Implementar_di" bpmnElement="Activity_Implementar">
+        <dc:Bounds x="1240" y="580" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Validar_di" bpmnElement="Activity_Validar">
+        <dc:Bounds x="1410" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Confirma_di" bpmnElement="Gateway_Confirma" isMarkerVisible="true">
+        <dc:Bounds x="1605" y="335" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1590" y="389" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Fechar_di" bpmnElement="Activity_Fechar">
+        <dc:Bounds x="1750" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_1_di" bpmnElement="End_1">
+        <dc:Bounds x="1952" y="342" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1930" y="382" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectReference_CMDB_di" bpmnElement="DataObjectReference_CMDB">
+        <dc:Bounds x="422" y="205" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="400" y="258" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DataInputAssociation_DataObjectReference_CMDB_di" bpmnElement="DataInputAssociation_DataObjectReference_CMDB">
+        <di:waypoint x="440" y="255" />
+        <di:waypoint x="440" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="DataObjectReference_KB_di" bpmnElement="DataObjectReference_KB">
+        <dc:Bounds x="1782" y="205" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1760" y="258" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DataInputAssociation_DataObjectReference_KB_di" bpmnElement="DataInputAssociation_DataObjectReference_KB">
+        <di:waypoint x="1800" y="255" />
+        <di:waypoint x="1800" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1_Registar_di" bpmnElement="Flow_1_Registar">
+        <di:waypoint x="118" y="360" />
+        <di:waypoint x="220" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Registar_Triagem_di" bpmnElement="Flow_Registar_Triagem">
+        <di:waypoint x="320" y="360" />
+        <di:waypoint x="390" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Triagem_N1_di" bpmnElement="Flow_Triagem_N1">
+        <di:waypoint x="490" y="360" />
+        <di:waypoint x="585" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_N1_Validar_di" bpmnElement="Flow_N1_Validar">
+        <di:waypoint x="635" y="360" />
+        <di:waypoint x="1410" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_N1_N2_di" bpmnElement="Flow_N1_N2">
+        <di:waypoint x="635" y="360" />
+        <di:waypoint x="682.5" y="360" />
+        <di:waypoint x="682.5" y="490" />
+        <di:waypoint x="730" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_N2_Change_di" bpmnElement="Flow_N2_Change">
+        <di:waypoint x="830" y="490" />
+        <di:waypoint x="925" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SLA_Escalar_di" bpmnElement="Flow_SLA_Escalar">
+        <di:waypoint x="800" y="548" />
+        <di:waypoint x="800" y="750" />
+        <di:waypoint x="900" y="750" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Escalar_Change_di" bpmnElement="Flow_Escalar_Change">
+        <di:waypoint x="950" y="710" />
+        <di:waypoint x="950" y="515" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Change_CAB_di" bpmnElement="Flow_Change_CAB">
+        <di:waypoint x="975" y="490" />
+        <di:waypoint x="1022.5" y="490" />
+        <di:waypoint x="1022.5" y="620" />
+        <di:waypoint x="1070" y="620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Change_Validar_di" bpmnElement="Flow_Change_Validar">
+        <di:waypoint x="975" y="490" />
+        <di:waypoint x="1192.5" y="490" />
+        <di:waypoint x="1192.5" y="360" />
+        <di:waypoint x="1410" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_CAB_Implementar_di" bpmnElement="Flow_CAB_Implementar">
+        <di:waypoint x="1170" y="620" />
+        <di:waypoint x="1240" y="620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Implementar_Validar_di" bpmnElement="Flow_Implementar_Validar">
+        <di:waypoint x="1340" y="620" />
+        <di:waypoint x="1375" y="620" />
+        <di:waypoint x="1375" y="360" />
+        <di:waypoint x="1410" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Validar_Confirma_di" bpmnElement="Flow_Validar_Confirma">
+        <di:waypoint x="1510" y="360" />
+        <di:waypoint x="1605" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Confirma_Fechar_di" bpmnElement="Flow_Confirma_Fechar">
+        <di:waypoint x="1655" y="360" />
+        <di:waypoint x="1750" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Confirma_N2_di" bpmnElement="Flow_Confirma_N2">
+        <di:waypoint x="1630" y="385" />
+        <di:waypoint x="1630" y="565" />
+        <di:waypoint x="780" y="565" />
+        <di:waypoint x="780" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fechar_1_di" bpmnElement="Flow_Fechar_1">
+        <di:waypoint x="1850" y="360" />
+        <di:waypoint x="1952" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
