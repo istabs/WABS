@@ -22,8 +22,7 @@
       <bpmn:outgoing>Flow_RH_Informar</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_Informar" name="Informar o colaborador">
-      <bpmn:incoming>Flow_Aprovado_Informar</bpmn:incoming>
-      <bpmn:incoming>Flow_RH_Informar</bpmn:incoming>
+      <bpmn:incoming>Flow_0ulyvch</bpmn:incoming>
       <bpmn:outgoing>Flow_Informar_1</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:endEvent id="End_1" name="Pedido tratado">
@@ -33,9 +32,15 @@
     <bpmn:sequenceFlow id="Flow_Submeter_Validar" sourceRef="Activity_Submeter" targetRef="Activity_Validar" />
     <bpmn:sequenceFlow id="Flow_Validar_Aprovado" sourceRef="Activity_Validar" targetRef="Gateway_Aprovado" />
     <bpmn:sequenceFlow id="Flow_Aprovado_RH" name="Sim" sourceRef="Gateway_Aprovado" targetRef="Activity_RH" />
-    <bpmn:sequenceFlow id="Flow_Aprovado_Informar" name="Não" sourceRef="Gateway_Aprovado" targetRef="Activity_Informar" />
-    <bpmn:sequenceFlow id="Flow_RH_Informar" sourceRef="Activity_RH" targetRef="Activity_Informar" />
+    <bpmn:sequenceFlow id="Flow_Aprovado_Informar" name="Não" sourceRef="Gateway_Aprovado" targetRef="Gateway_1g6sydx" />
+    <bpmn:sequenceFlow id="Flow_RH_Informar" sourceRef="Activity_RH" targetRef="Gateway_1g6sydx" />
     <bpmn:sequenceFlow id="Flow_Informar_1" sourceRef="Activity_Informar" targetRef="End_1" />
+    <bpmn:exclusiveGateway id="Gateway_1g6sydx">
+      <bpmn:incoming>Flow_RH_Informar</bpmn:incoming>
+      <bpmn:incoming>Flow_Aprovado_Informar</bpmn:incoming>
+      <bpmn:outgoing>Flow_0ulyvch</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_0ulyvch" sourceRef="Gateway_1g6sydx" targetRef="Activity_Informar" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_pedido_ferias">
@@ -51,15 +56,6 @@
       <bpmndi:BPMNShape id="Activity_Validar_di" bpmnElement="Activity_Validar">
         <dc:Bounds x="390" y="190" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_Aprovado_di" bpmnElement="Gateway_Aprovado" isMarkerVisible="true">
-        <dc:Bounds x="585" y="205" width="50" height="50" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="570" y="259" width="80" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_RH_di" bpmnElement="Activity_RH">
-        <dc:Bounds x="730" y="60" width="100" height="80" />
-      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_Informar_di" bpmnElement="Activity_Informar">
         <dc:Bounds x="900" y="190" width="100" height="80" />
       </bpmndi:BPMNShape>
@@ -68,6 +64,18 @@
         <bpmndi:BPMNLabel>
           <dc:Bounds x="1080" y="252" width="80" height="27" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Aprovado_di" bpmnElement="Gateway_Aprovado" isMarkerVisible="true">
+        <dc:Bounds x="555" y="205" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="540" y="265" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_1g6sydx_di" bpmnElement="Gateway_1g6sydx" isMarkerVisible="true">
+        <dc:Bounds x="795" y="205" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_RH_di" bpmnElement="Activity_RH">
+        <dc:Bounds x="650" y="60" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_Submeter_di" bpmnElement="Flow_1_Submeter">
         <di:waypoint x="118" y="230" />
@@ -79,27 +87,35 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Validar_Aprovado_di" bpmnElement="Flow_Validar_Aprovado">
         <di:waypoint x="490" y="230" />
-        <di:waypoint x="585" y="230" />
+        <di:waypoint x="555" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Aprovado_RH_di" bpmnElement="Flow_Aprovado_RH">
-        <di:waypoint x="635" y="230" />
-        <di:waypoint x="682.5" y="230" />
-        <di:waypoint x="682.5" y="100" />
-        <di:waypoint x="730" y="100" />
+        <di:waypoint x="580" y="205" />
+        <di:waypoint x="580" y="100" />
+        <di:waypoint x="650" y="100" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="550" y="183" width="19" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Aprovado_Informar_di" bpmnElement="Flow_Aprovado_Informar">
-        <di:waypoint x="635" y="230" />
-        <di:waypoint x="900" y="230" />
+        <di:waypoint x="605" y="230" />
+        <di:waypoint x="795" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="609" y="205" width="21" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_RH_Informar_di" bpmnElement="Flow_RH_Informar">
-        <di:waypoint x="830" y="100" />
-        <di:waypoint x="865" y="100" />
-        <di:waypoint x="865" y="230" />
-        <di:waypoint x="900" y="230" />
+        <di:waypoint x="750" y="100" />
+        <di:waypoint x="820" y="100" />
+        <di:waypoint x="820" y="205" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Informar_1_di" bpmnElement="Flow_Informar_1">
         <di:waypoint x="1000" y="230" />
         <di:waypoint x="1102" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0ulyvch_di" bpmnElement="Flow_0ulyvch">
+        <di:waypoint x="845" y="230" />
+        <di:waypoint x="900" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

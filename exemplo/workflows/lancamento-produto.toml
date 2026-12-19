@@ -3,7 +3,7 @@ id = "lancamento-produto"
 name = "Lançamento de produto"
 description = "Três ramos em paralelo (produto, marketing, jurídico), controlo de qualidade com retrabalho, decisão go/no-go e acompanhamento pós-lançamento"
 path = "Comercial/Produto"
-updated = 2026-12-10T09:00:00Z
+updated = 2026-12-19T02:07:46Z
 notes = """
 Exemplo complexo: 12 atividades, dois gateways paralelos, duas decisões (uma com retrabalho), fim alternativo, Data Object, timers de fronteira e fórmulas que partem da data-alvo e do orçamento definidos nos requisitos.
 """

@@ -29,9 +29,8 @@
       <bpmn:incoming>Flow_Aceita_Config</bpmn:incoming>
       <bpmn:outgoing>Flow_Config_Join</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:boundaryEvent id="Event_Alerta" name="2/3 do prazo" attachedToRef="Activity_Config" cancelActivity="false">
-      <bpmn:timerEventDefinition id="TimerEventDefinition_Event_Alerta">
-      </bpmn:timerEventDefinition>
+    <bpmn:boundaryEvent id="Event_Alerta" name="2/3 do prazo" cancelActivity="false" attachedToRef="Activity_Config">
+      <bpmn:timerEventDefinition id="TimerEventDefinition_Event_Alerta" />
     </bpmn:boundaryEvent>
     <bpmn:userTask id="Activity_Formacao" name="Formação dos utilizadores">
       <bpmn:incoming>Flow_Fork_Formacao</bpmn:incoming>
@@ -91,17 +90,8 @@
       <bpmndi:BPMNShape id="Gateway_Fork_di" bpmnElement="Gateway_Fork">
         <dc:Bounds x="415" y="465" width="50" height="50" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_KYC_di" bpmnElement="Activity_KYC">
-        <dc:Bounds x="560" y="190" width="100" height="80" />
-      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_Config_di" bpmnElement="Activity_Config">
         <dc:Bounds x="560" y="450" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_Alerta_di" bpmnElement="Event_Alerta">
-        <dc:Bounds x="572" y="512" width="36" height="36" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_Formacao_di" bpmnElement="Activity_Formacao">
-        <dc:Bounds x="560" y="710" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_Join_di" bpmnElement="Gateway_Join">
         <dc:Bounds x="755" y="465" width="50" height="50" />
@@ -112,7 +102,7 @@
       <bpmndi:BPMNShape id="Gateway_Aceita_di" bpmnElement="Gateway_Aceita" isMarkerVisible="true">
         <dc:Bounds x="1095" y="465" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1080" y="519" width="80" height="27" />
+          <dc:Bounds x="1080" y="441" width="80" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_GoLive_di" bpmnElement="Activity_GoLive">
@@ -130,19 +120,28 @@
           <dc:Bounds x="230" y="388" width="80" height="27" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Formacao_di" bpmnElement="Activity_Formacao">
+        <dc:Bounds x="560" y="610" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_KYC_di" bpmnElement="Activity_KYC">
+        <dc:Bounds x="560" y="310" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectReference_Checklist_di" bpmnElement="DataObjectReference_Checklist">
+        <dc:Bounds x="592" y="205" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="570" y="181" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Alerta_di" bpmnElement="Event_Alerta">
+        <dc:Bounds x="572" y="512" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="DataInputAssociation_DataObjectReference_Contrato_di" bpmnElement="DataInputAssociation_DataObjectReference_Contrato">
         <di:waypoint x="270" y="385" />
         <di:waypoint x="270" y="450" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape id="DataObjectReference_Checklist_di" bpmnElement="DataObjectReference_Checklist">
-        <dc:Bounds x="592" y="75" width="36" height="50" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="570" y="128" width="80" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="DataInputAssociation_DataObjectReference_Checklist_di" bpmnElement="DataInputAssociation_DataObjectReference_Checklist">
-        <di:waypoint x="610" y="125" />
-        <di:waypoint x="610" y="190" />
+        <di:waypoint x="610" y="255" />
+        <di:waypoint x="610" y="310" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_1_Arranque_di" bpmnElement="Flow_1_Arranque">
         <di:waypoint x="118" y="490" />
@@ -155,8 +154,8 @@
       <bpmndi:BPMNEdge id="Flow_Fork_KYC_di" bpmnElement="Flow_Fork_KYC">
         <di:waypoint x="465" y="490" />
         <di:waypoint x="512.5" y="490" />
-        <di:waypoint x="512.5" y="230" />
-        <di:waypoint x="560" y="230" />
+        <di:waypoint x="512.5" y="350" />
+        <di:waypoint x="560" y="350" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Fork_Config_di" bpmnElement="Flow_Fork_Config">
         <di:waypoint x="465" y="490" />
@@ -165,12 +164,12 @@
       <bpmndi:BPMNEdge id="Flow_Fork_Formacao_di" bpmnElement="Flow_Fork_Formacao">
         <di:waypoint x="465" y="490" />
         <di:waypoint x="512.5" y="490" />
-        <di:waypoint x="512.5" y="750" />
-        <di:waypoint x="560" y="750" />
+        <di:waypoint x="512.5" y="650" />
+        <di:waypoint x="560" y="650" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_KYC_Join_di" bpmnElement="Flow_KYC_Join">
-        <di:waypoint x="660" y="230" />
-        <di:waypoint x="707.5" y="230" />
+        <di:waypoint x="660" y="350" />
+        <di:waypoint x="707.5" y="350" />
         <di:waypoint x="707.5" y="490" />
         <di:waypoint x="755" y="490" />
       </bpmndi:BPMNEdge>
@@ -179,8 +178,8 @@
         <di:waypoint x="755" y="490" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Formacao_Join_di" bpmnElement="Flow_Formacao_Join">
-        <di:waypoint x="660" y="750" />
-        <di:waypoint x="707.5" y="750" />
+        <di:waypoint x="660" y="650" />
+        <di:waypoint x="707.5" y="650" />
         <di:waypoint x="707.5" y="490" />
         <di:waypoint x="755" y="490" />
       </bpmndi:BPMNEdge>
@@ -199,8 +198,11 @@
       <bpmndi:BPMNEdge id="Flow_Aceita_Config_di" bpmnElement="Flow_Aceita_Config">
         <di:waypoint x="1120" y="515" />
         <di:waypoint x="1120" y="565" />
-        <di:waypoint x="610" y="565" />
-        <di:waypoint x="610" y="530" />
+        <di:waypoint x="640" y="565" />
+        <di:waypoint x="640" y="530" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="870" y="540" width="21" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_GoLive_1_di" bpmnElement="Flow_GoLive_1">
         <di:waypoint x="1340" y="490" />
