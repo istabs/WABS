@@ -201,7 +201,9 @@ test('todos os workflows e instâncias de exemplo fazem ida e volta sem diferen�
   const io = require('../app/js/toml-io.js');
   const root = path.join(__dirname, '..', 'exemplo');
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
-  const files = walk(root).filter(f => f.endsWith('.toml'));
+  const files = walk(root).filter(f => f.endsWith('.toml') && path.basename(f) !== 'users.toml');
+  const users = fs.readFileSync(path.join(root, 'users.toml'), 'utf8');
+  assert.equal(io.serializeUsers(io.parseUsers(users)), users, 'users.toml');
   assert.ok(files.length > 50, 'ficheiros de exemplo: ' + files.length);
   for (const f of files) {
     const text = fs.readFileSync(f, 'utf8'), isWf = path.basename(path.dirname(f)) === 'workflows';
@@ -216,4 +218,26 @@ test('workflow: path (pasta) faz ida e volta e é normalizado', () => {
   assert.deepEqual(io.parseWorkflow(s).path, ['Vendas', 'Clientes']);
   assert.equal(io.parseWorkflow(io.serializeWorkflow(base)).path, undefined);
   assert.deepEqual(io.parseWorkflow(s.replace('Vendas/Clientes', ' A // ../B ')).path, ['A', 'B']);
+});
+
+test('assignees: ida e volta em workflows e instâncias; ausente e [] são distintos na instância', () => {
+  const wf = io.parseWorkflow('schema = 1\nid = "w"\n[activities.A]\nassignees = ["ana", "", "rui", "ana"]\n[activities.B]\nassignees = "ana"\n[activities.C]\nassignees = []\n');
+  assert.deepEqual(wf.activities.A.assignees, ['ana', 'rui']);
+  assert.equal('assignees' in wf.activities.B, false);
+  assert.equal('assignees' in wf.activities.C, false);
+  assert.deepEqual(io.parseWorkflow(io.serializeWorkflow(wf)), wf);
+
+  const inst = io.parseInstance('schema = 1\nid = "i"\nworkflow = "w"\n[activities.A]\nassignees = ["rui"]\n[activities.A.checks.x]\nchecked = true\n[activities.B]\nassignees = []\n[activities.C]\ndone = 2026-12-01T10:00:00Z\n');
+  assert.deepEqual(inst.activities.A.assignees, ['rui']);
+  assert.deepEqual(inst.activities.B.assignees, []);
+  assert.equal('assignees' in inst.activities.C, false);
+  assert.deepEqual(io.parseInstance(io.serializeInstance(inst)), inst);
+});
+
+test('users.toml: ida e volta, repetidos e sem id ignorados, nome em falta = id', () => {
+  const users = [{ id: 'ana', name: 'Ana "A" Costa' }, { id: 'rui', name: 'Rui' }];
+  assert.deepEqual(io.parseUsers(io.serializeUsers(users)), users);
+  assert.deepEqual(io.parseUsers(io.serializeUsers([])), []);
+  assert.deepEqual(io.parseUsers('[[users]]\nid = "a"\n[[users]]\nid = "a"\nname = "B"\n[[users]]\nname = "C"\n'), [{ id: 'a', name: 'a' }]);
+  assert.throws(() => io.parseUsers('schema = 2'), /não suportada/);
 });

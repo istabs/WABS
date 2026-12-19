@@ -29,6 +29,7 @@ npm start                # opens http://localhost:8000 — then add ?demo to exp
 | **Design** | Draw the process with a full BPMN editor: tasks, sub-processes, exclusive and parallel gateways, events, Data Objects, pools and lanes. Import and download `.bpmn`. |
 | **Describe each activity** | List its **deliverables** (documents, dates, amounts, choices), mark which are required, add reference links, limits and formulas, and set a **deadline**. |
 | **Run cases** | Create an instance per case, tick deliverables, attach the link to each real document, decide at gateways, complete, force, skip or reopen activities. |
+| **Know who does what** | Assign people to activities, in the workflow or just in one case. The **Tasks** page shows each person what they have to do now, soonest deadline first. |
 | **Watch the clock** | See at a glance which activities and cases are at risk or late, in the diagram, on the activity cards and in the lists. Boundary timers show when they are due. |
 | **Keep a record** | Every action is written to the instance history. A timeline (Gantt) shows how long each activity took, and a summary lists everything delivered. |
 | **Stay organised** | Arrange workflows (`path = "Sales/Customers"`) and instances in folders of any depth, group and filter the lists, and sort by several columns at once. |
@@ -86,6 +87,7 @@ and the work to do on the right:
   **Change decision** erases a decision already made;
 - **Reopen** reopens a completed activity (the ticks are kept); **Edit start** and **Edit date** correct when an activity started or ended;
 - boundary events (e.g. a timer) are triggered by hand on the activity card;
+- **Change…**, next to the assignees, gives the activity to other people in this instance only;
 - **Cancel instance** stops a case without deleting it, and it can be reactivated later.
 
 Below the cards you find the list of all activities, the **Completed deliverables**, the **Timeline**, free **Notes** and the full **History**.
@@ -127,6 +129,21 @@ Nothing about deadlines is stored in the instance. It is all calculated from the
 so changing a deadline in the workflow updates every case at once. Deadlines have day granularity (local date); months are calendar months
 (31 January + 1 month = 28 or 29 February).
 
+### 4. Assign people and see your tasks
+
+**Users.** The **Users** tab keeps the list of people of the data folder (`users.toml`). Each person has a name and a fixed identifier.
+Removing someone does not change existing assignments: they show "*id* (removed)" until you change them.
+
+**Assignees.** In the editor, select an activity and tick its usual **Assignees** (one or several). Every instance follows the workflow,
+so changing an assignee there updates all the cases at once. On the instance page, **Change…** assigns other people, or nobody, in that case only;
+**Restore from workflow** undoes it. These changes are kept in the history. Any assignee, or anyone else, can complete the activity.
+
+**Tasks.** Choose who you are in the header ("Who am I?"). The **Tasks** tab then opens with your tasks: the active activities assigned to you in all the
+instances, sorted by deadline. The filter shows another person's tasks, everyone's, or the unassigned ones. Pending decisions at gateways have no
+assignee, so they appear under *Everyone* and *Unassigned*. The instance lists have the same filter by person.
+
+Who you are is only a filter preference stored in this browser. It is **not a login** and does not restrict what anyone can see or change.
+
 ## How instances follow the workflow
 
 An instance **stores neither a copy of the workflow nor the "current position"**: it stores only facts (activity completed,
@@ -140,6 +157,7 @@ completed…) is always **calculated** from the current workflow and those facts
 | Deliverable added | It appears unticked; activities already completed stay completed, with a warning that the condition is not met |
 | Deliverable removed / condition changed | Re-evaluated; ticks without a deliverable become orphans |
 | Deadline added or changed | Recalculated in every instance; colours follow at once |
+| Assignees changed | They change in every instance, except where they were changed for that instance |
 | Rename, move, change the task type | No effect (the ids are kept) |
 | Delete and recreate an element | New id: the old one's state becomes orphaned |
 
@@ -178,6 +196,7 @@ Updating on another machine: `git pull` (or, in the installed app, just reopen i
 
 ```
 <data folder>/
+  users.toml                 people who can be assigned to activities (optional)
   workflows/<id>.toml        deliverables and deadline of each activity, timers, name, notes, optional `path` (folder in the list)
   workflows/<id>.bpmn        the diagram (plain BPMN 2.0; opens in Camunda Modeler, bpmn.io…)
   instances/<id>/<folders…>/<instance>.toml   what happened in each instance (folders optional, any depth)
@@ -197,6 +216,7 @@ updated = 2026-12-01T16:00:00Z
 [activities.Activity_Docs]          # id of the element in the diagram
 name = "Collect documents"          # informational (comes from the diagram)
 deadline = { amount = 5, unit = "days", warn = 2 }   # 5 days after the instance starts; at risk 2 days before
+assignees = ["ana-costa"]           # usual assignees: ids from users.toml
 inputs = [
   { id = "in_cc0001", label = "ID card", required = false, uri = "https://example.com/templates/id.pdf" },
   { id = "DataObjectReference_Form", dataObject = true },   # comes from a Data Object in the diagram
@@ -232,6 +252,7 @@ Gateway_Valid = "Flow_Sim"                      # chosen flow
 
 [activities.Activity_Docs]
 done = 2026-12-02T10:00:00Z                     # absent = not completed
+assignees = ["rui-dias"]                        # only if changed here; absent = as in the workflow, [] = nobody
 [activities.Activity_Docs.checks.in_cc0001]
 checked = true
 uri = "https://drive.example.com/joao/id.pdf"   # this instance's document
@@ -240,6 +261,16 @@ uri = "https://drive.example.com/joao/id.pdf"   # this instance's document
 at = 2026-12-02T10:00:00Z
 event = "complete"
 element = "Activity_Docs"
+```
+
+**Users** (`users.toml`):
+
+```toml
+schema = 1
+
+[[users]]
+id = "ana-costa"                                # used in `assignees`; never changes
+name = "Ana Costa"
 ```
 
 ## Links to documents
@@ -289,6 +320,7 @@ but they do not fire on their own: trigger them by hand on the activity card. Ti
 - Dates are normalised to UTC without milliseconds.
 - If a file was changed outside the app, saving asks you to choose between reloading and overwriting.
 - Deliverables belonging only to one instance (outside the workflow) and several simultaneous users are not supported.
+- There is no login or access control: "Who am I?" only filters, and the history does not record who did each action.
 - Deadlines count calendar days: there are no working-day calendars or holidays, and no notifications. Colours update when a page is drawn.
 - A deadline or timer value that cannot be read from a hand-edited `.toml` (e.g. a negative amount) is ignored, and disappears when the workflow is next saved.
 
@@ -388,7 +420,7 @@ controller nor processor for the data you enter. **You** (or your organisation) 
 personal data you put in your workflows and instances, and you are responsible for the lawfulness of that
 processing (Art. 5 and 6), for informing data subjects (Art. 13–14) and for the other duties below.
 
-**Where personal data may appear.** Instance titles and ids (e.g. a person's name, as in the example
+**Where personal data may appear.** The list of users (`users.toml`) and the activities assigned to them, instance titles and ids (e.g. a person's name, as in the example
 `2026-12-01-joao-silva`), notes, links to documents, justifications for forcing/skipping an activity, the
 history (`[[log]]`) and folder names. The example data in `exemplo/` is fictitious.
 
@@ -396,9 +428,10 @@ history (`[[log]]`) and folder names. The example data in `exemplo/` is fictitio
 
 | Data | Location | Purpose / retention |
 |---|---|---|
-| Workflows and instances (`.toml`, `.bpmn`) | The data folder you choose, on your device or sync service (OneDrive, Dropbox, git…) | Kept until you delete the files |
+| Workflows, instances and users (`.toml`, `.bpmn`) | The data folder you choose, on your device or sync service (OneDrive, Dropbox, git…) | Kept until you delete the files |
 | Reference to the chosen folder (IndexedDB `wf-app`) | This browser only | Lets the app reopen the folder; removed by clearing site data |
 | Language preference (`wf.lang`) and trusted preview servers (`localStorage`) | This browser only | Strictly functional, no identifier; removed by clearing site data |
+| Who you are, for the task filter (`wabs.user`, `localStorage`) | This browser only | Identifier of the person chosen in the header; removed by choosing "Who am I?" or clearing site data |
 | Offline cache of the app's own files (`sw.js`) | This browser only | Contains application code only, never your data |
 | Demo mode (`?demo`) | Browser private storage or memory | Fictitious sample data; `?demo=reset` restores it |
 

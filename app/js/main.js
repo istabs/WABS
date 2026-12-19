@@ -22,6 +22,22 @@
     return sel;
   }
 
+  // «Quem sou eu?»: só aparece se a pasta tiver utilizadores. Com alterações por gravar no editor não se redesenha a página.
+  var peopleShown = '';
+  function peopleKey() { return JSON.stringify([ui.people.list(), ui.people.me()]); }
+  function meSelect() {
+    var users = ui.people.list(), me = ui.people.me();
+    peopleShown = peopleKey();
+    if (!ctx.repo || !users.length) return null;
+    var tip = t('Quem é, para filtrar as suas tarefas (guardado só neste browser; não é autenticação)');
+    return h('select', { class: 'me', title: tip, 'aria-label': tip, onchange: function (e) {
+      ui.people.setMe(e.target.value);
+      paintHeader();
+      if (!ctx.dirty) ctx.refresh();
+    } }, h('option', { value: '', selected: !me }, t('Quem sou eu?')),
+      users.map(function (u) { return h('option', { value: u.id, selected: u.id === me }, t('Eu: {name}', { name: u.name })); }));
+  }
+
   function paintHeader(pending) {
     document.title = t('Workflows BPMN');
     WF.util.fill(hdr,
@@ -30,6 +46,7 @@
       ctx.storage && h('span', { class: 'folder', title: t('Pasta de dados') }, '📁 ' + folderName()),
       ctx.storage && h('span', { class: 'mode ' + (ctx.demo ? 'demo' : ctx.readOnly ? 'ro' : 'rw') }, modeText()),
       h('span', { class: 'spacer' }),
+      meSelect(),
       ctx.demo && h('a', { class: 'btn', href: '?demo=reset' }, t('Repor demonstração')),
       ctx.demo && h('a', { class: 'btn', href: location.pathname }, t('Sair da demonstração')),
       S.canPick && h('button', { class: 'docs-folder', title: t('Pasta de documentos: as ligações «docs:caminho» abrem ficheiros relativos a esta pasta'), onclick: pickDocs },
@@ -92,8 +109,11 @@
     if (ctx.cleanup) { try { ctx.cleanup(); } catch (e) { console.error(e); } }
     ctx.cleanup = null; ctx.afterMount = null; ctx.dirty = false;
     var r = ui.router.parse(location.hash);
-    var page = { home: ui.home, instances: ui.instances, workflow: ui.workflow, edit: ui.designer, instance: ui.instance }[r.name];
+    var page = { home: ui.home, instances: ui.instances, tasks: ui.tasks, users: ui.users, workflow: ui.workflow, edit: ui.designer, instance: ui.instance }[r.name];
     var box = h('div', { class: 'page' });
+    await ui.people.load(ctx.repo);
+    if (my !== token) return;
+    if (peopleKey() !== peopleShown) paintHeader();
     try {
       if (!page) throw new Error(t('Página não encontrada.'));
       await page(box, ctx, r.params);

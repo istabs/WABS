@@ -215,6 +215,16 @@ body:has(.designer) #src-link { display: none; }
 
 .deadline-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; } .deadline-row input.amount { width: 64px; }
 
+/* responsáveis */
+.people { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.person { font-size: 12px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); white-space: nowrap; }
+.person.me { color: var(--accent); border-color: #b4c9f7; background: #eef3fe; } .person.gone { color: var(--muted); font-style: italic; }
+td > .person { margin-left: 8px; }
+.people-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.people-checks { display: grid; gap: 4px; max-height: 240px; overflow: auto; }
+.people-checks label, dialog.dlg .people-checks label { display: flex; align-items: center; gap: 6px; } .people-checks input { margin: 0; }
+select.me { font-size: 12px; max-width: 200px; }
+
 /* prazos: amarelo = em risco, vermelho = em atraso */
 .card.al-risk, .act-row.al-risk { background: #fff8e6; border-color: #e7c873; } .card.al-late, .act-row.al-late { background: #ffebe9; border-color: #f0b3b8; }
 .note-line.deadline.al-risk, .note-line.timer.al-risk { color: var(--warn); font-weight: 600; } .note-line.deadline.al-late, .note-line.timer.al-late { color: var(--bad); font-weight: 600; }

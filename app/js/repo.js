@@ -68,6 +68,20 @@
     return false;
   };
 
+  /* ------------------------------ utilizadores ------------------------------ */
+
+  var USERS = 'users.toml';
+
+  // [{id, name}] ([] se o ficheiro não existir)
+  Repo.prototype.loadUsers = async function () {
+    var r = await this._read(USERS);
+    return r ? io.parseUsers(r.text) : [];
+  };
+  Repo.prototype.saveUsers = async function (users, opts) {
+    await this._write(USERS, io.serializeUsers(users), !!(opts && opts.force));
+    return users;
+  };
+
   /* ------------------------------ workflows ------------------------------ */
 
   Repo.prototype.workflowIds = async function () {

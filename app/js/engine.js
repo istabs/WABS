@@ -163,6 +163,9 @@
         s.stale = !!f.done && !s.ruleOk && !s.forced;
         s.deadline = deadlines[id] || null;
         s.reachable = false;
+        // responsáveis: os da instância, se definidos ([] = ninguém), senão os habituais do workflow
+        s.assigneesOverridden = Array.isArray(f.assignees);
+        s.assignees = (s.assigneesOverridden ? f.assignees : (cfg && cfg.assignees) || []).slice();
       }
       if (n.kind === 'boundary') {
         s.attachedTo = n.attachedTo; s.interrupting = n.interrupting; s.trigger = n.trigger;
@@ -354,6 +357,22 @@
     return out;
   }
 
+  /*
+   * O que há para fazer agora numa instância derivada: atividades ativas e decisões pendentes (ordem do diagrama).
+   * al — resultado de alerts(). As decisões não têm responsáveis.
+   * -> [{id, kind: 'activity'|'decision', name, assignees, due, estimated, left, level}]
+   */
+  function tasks(d, al) {
+    if (d.status === 'cancelled') return [];
+    return Object.keys(d.nodes).map(function (id) { return d.nodes[id]; }).filter(function (n) {
+      return n.kind === 'activity' ? n.status === 'active' : n.kind === 'xor' && n.awaitingDecision;
+    }).map(function (n) {
+      var dl = n.deadline;
+      return { id: n.id, kind: n.kind === 'xor' ? 'decision' : 'activity', name: n.name || '', assignees: n.assignees || [],
+        due: dl ? dl.due : '', estimated: !!(dl && dl.estimated), left: dl && al.left[n.id] != null ? al.left[n.id] : null, level: al.byId[n.id] || '' };
+    });
+  }
+
   /* ------------------------------ impacto de alterações ------------------------------ */
 
   function nm(d, id) { return d.nodes[id].name || id; }
@@ -411,7 +430,7 @@
   // Remove a entrada da atividade se ficou sem factos (ficheiro mais limpo)
   function prune(inst, aid) {
     var a = inst.activities[aid];
-    if (a && !a.done && !a.started && !Object.keys(a.checks || {}).length) delete inst.activities[aid];
+    if (a && !a.done && !a.started && !Array.isArray(a.assignees) && !Object.keys(a.checks || {}).length) delete inst.activities[aid];
   }
 
   function notCancelled(instance) {
@@ -687,6 +706,22 @@
     return finish(ctx, 'cleanup', '', String(list.length));
   }
 
+  // Responsáveis de uma atividade nesta instância. args: {activity, assignees: [ids] | null}
+  // null (ou a mesma lista do workflow) volta a herdar; [] = ninguém.
+  function setAssignees(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var s = activityState(graph, workflow, instance, args.activity);
+    var cfg = ((workflow && workflow.activities) || {})[args.activity];
+    var base = model.cleanOptions(cfg && cfg.assignees), next = args.assignees == null ? null : model.cleanOptions(args.assignees);
+    function same(a, b) { return a.slice().sort().join('\n') === b.slice().sort().join('\n'); }
+    if (next && same(next, base)) next = null;
+    if (next ? s.assigneesOverridden && same(next, s.assignees) : !s.assigneesOverridden) return instance;
+    var ctx = begin(instance, args);
+    if (next) factsOf(ctx.inst, args.activity).assignees = next;
+    else { delete ctx.inst.activities[args.activity].assignees; prune(ctx.inst, args.activity); }
+    return finish(ctx, 'assign', args.activity, (next || base).join(', ') || '—');
+  }
+
   function setNotes(graph, workflow, instance, args) {
     var ctx = begin(instance, args);
     var v = String(args.notes || '');
@@ -767,7 +802,8 @@
   var rawActions = {
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
     complete: complete, fireBoundary: fireBoundary, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
-    reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes
+    reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes,
+    setAssignees: setAssignees
   };
   var actions = {};
   Object.keys(rawActions).forEach(function (name) {
@@ -788,6 +824,7 @@
     derive: derive,
     computeDeadlines: computeDeadlines,
     alerts: alerts,
+    tasks: tasks,
     impact: impact,
     actions: actions
   };

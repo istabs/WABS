@@ -32,7 +32,7 @@
       updated: { label: function () { return t('Atualizada'); }, value: function (r) { return r.inst && r.inst.updated; } },
       created: { label: function () { return t('Criada'); }, value: function (r) { return r.inst && r.inst.created; } }
     };
-    var state = { status: ui.OPEN, deadline: '', wf: '', text: '', group: false, tree: true, sort: [{ key: 'updated', dir: 'desc' }] };
+    var state = { status: ui.OPEN, deadline: '', person: '', wf: '', text: '', group: false, tree: true, sort: [{ key: 'updated', dir: 'desc' }] };
     var thead = h('thead'), tbody = h('tbody'), count = h('span', { class: 'muted' });
 
     function nHidden() { return Object.keys(hiddenWf).filter(function (k) { return hiddenWf[k] && wfInfo[k]; }).length; }
@@ -51,8 +51,8 @@
       var shown = rows.filter(function (r) {
         if (state.wf && r.wfId !== state.wf) return false;
         if (hiddenWf[r.wfId]) return false;
-        if (r.error) return (!state.status || state.status === ui.OPEN) && !q && !state.deadline;
-        return ui.statusMatch(state.status, r.status) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
+        if (r.error) return (!state.status || state.status === ui.OPEN) && !q && !state.deadline && !state.person;
+        return ui.statusMatch(state.status, r.status) && ui.people.matchInstance(state.person, r.d, r.al) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
       });
       var order = state.sort;
       if (state.tree) order = [{ key: 'wfpath', dir: 'asc' }, { key: 'wf', dir: 'asc' }].concat(state.group ? [{ key: 'folder', dir: 'asc' }] : [], state.sort);
@@ -135,6 +135,7 @@
           Object.keys(wfs).map(function (k) { return h('option', { value: k }, wfs[k]); })),
         h('select', { onchange: function (e) { state.status = e.target.value; paint(); } }, ui.statusOptions(h, state.status)),
         h('select', { 'data-filter': 'deadline', onchange: function (e) { state.deadline = e.target.value; paint(); } }, ui.deadlineOptions(h, state.deadline)),
+        ui.people.filter(state.person, function (v) { state.person = v; paint(); }),
         h('input', { type: 'search', placeholder: t('Filtrar por nome ou pasta…'), oninput: function (e) { state.text = e.target.value; paint(); } }),
         h('label', null, h('input', { type: 'checkbox', checked: state.tree, onchange: function (e) { state.tree = e.target.checked; paint(); } }), ' ', t('Hierarquia de workflows')),
         h('label', null, h('input', { type: 'checkbox', checked: state.group, onchange: function (e) { state.group = e.target.checked; paint(); } }), ' ', t('Agrupar por pastas')),

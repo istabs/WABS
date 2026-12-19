@@ -69,6 +69,7 @@
       var n = d.nodes[id], dl = n.deadline, level = al.byId[id] || (dl ? 'ok' : '');
       var tip = [];
       if (dl) tip.push(t('Prazo: {date}', { date: ui.fmtDay(dl.due) }) + (dl.estimated ? ' ' + t('(estimado)') : ''));
+      if (n.assignees.length) tip.push(t('Responsáveis: {names}', { names: ui.people.names(n.assignees) }));
       if (timerOwner[id]) tip.push(t('Evento de fronteira vencido, por disparar'));
       return h('span', { class: 'act-tag' + (level ? ' al-' + level : ''), title: tip.join('\n') || null },
         timerOwner[id] && '⏱ ', n.name || id,
@@ -116,7 +117,7 @@
       created: { label: function () { return t('Criada'); }, value: function (r) { return r.inst && r.inst.created; } }
     };
     var hasFolders = rows.some(function (r) { return r.folder.length; });
-    var state = { status: ui.OPEN, deadline: '', text: '', group: hasFolders, sort: [{ key: 'folder', dir: 'asc' }, { key: 'updated', dir: 'desc' }] };
+    var state = { status: ui.OPEN, deadline: '', person: '', text: '', group: hasFolders, sort: [{ key: 'folder', dir: 'asc' }, { key: 'updated', dir: 'desc' }] };
 
     async function create() {
       var title = await ui.prompt({ title: t('Nova instância de «{name}»', { name: wf.name || wf.id }), label: t('Título (ex.: nome do caso)'), ok: t('Criar') });
@@ -134,8 +135,8 @@
     function paint() {
       var q = state.text.toLowerCase();
       var shown = rows.filter(function (r) {
-        if (r.error) return (!state.status || state.status === ui.OPEN) && !q && !state.deadline;
-        return ui.statusMatch(state.status, r.status) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
+        if (r.error) return (!state.status || state.status === ui.OPEN) && !q && !state.deadline && !state.person;
+        return ui.statusMatch(state.status, r.status) && ui.people.matchInstance(state.person, r.d, r.al) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
       });
       shown = WF.util.multiSort(shown, state.sort, columns);
       if (sortBar) sortBar.refresh();
@@ -173,6 +174,7 @@
       h('div', { class: 'filters' },
         h('select', { onchange: function (e) { state.status = e.target.value; paint(); } }, ui.statusOptions(h, state.status)),
         h('select', { 'data-filter': 'deadline', onchange: function (e) { state.deadline = e.target.value; paint(); } }, ui.deadlineOptions(h, state.deadline)),
+        ui.people.filter(state.person, function (v) { state.person = v; paint(); }),
         h('input', { type: 'search', placeholder: t('Filtrar por título ou pasta…'), oninput: function (e) { state.text = e.target.value; paint(); } }),
         h('label', null, h('input', { type: 'checkbox', checked: state.group, onchange: function (e) { state.group = e.target.checked; paint(); } }), ' ', t('Agrupar por pastas')),
         count),

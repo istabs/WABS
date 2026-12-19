@@ -19,6 +19,7 @@ inputs = [
 [activities.Activity_Validar]
 name = "Validar pedido"
 deadline = { amount = 3, unit = "days", after = "Activity_Submeter", basis = "actual", warn = 1 }
+assignees = ["sofia-matos"]
 inputs = [
   { id = "in_calendario_da_equipa_con", label = "Calendário da equipa consultado", type = "bool" },
   { id = "in_sem_conflitos_com_outros", label = "Sem conflitos com outros pedidos", type = "bool" },
@@ -27,6 +28,7 @@ inputs = [
 [activities.Activity_RH]
 name = "Registar no sistema de RH"
 deadline = { amount = 2, unit = "days", after = "Activity_Validar", basis = "actual", warn = 1 }
+assignees = ["beatriz-lopes"]
 inputs = [
   { id = "in_registo_efetuado_no_sist", label = "Registo efetuado no sistema", type = "bool" },
   { id = "in_dias_de_ferias_descontad", label = "Dias de férias descontados", type = "number", min = 1, max = 30 },
@@ -35,6 +37,7 @@ inputs = [
 [activities.Activity_Informar]
 name = "Informar o colaborador"
 deadline = { amount = 1, unit = "days", after = "Activity_Validar", basis = "actual" }
+assignees = ["beatriz-lopes"]
 inputs = [
   { id = "in_e_mail_de_resposta_envia", label = "E-mail de resposta enviado", type = "bool" },
 ]

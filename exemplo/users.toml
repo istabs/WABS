@@ -1,0 +1,17 @@
+schema = 1
+
+[[users]]
+id = "beatriz-lopes"
+name = "Beatriz Lopes"
+
+[[users]]
+id = "miguel-faria"
+name = "Miguel Faria"
+
+[[users]]
+id = "sofia-matos"
+name = "Sofia Matos"
+
+[[users]]
+id = "tiago-reis"
+name = "Tiago Reis"
