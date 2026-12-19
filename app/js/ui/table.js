@@ -2,6 +2,16 @@
 (function () {
   var h = WF.util.h, ui = WF.ui, t = WF.i18n.t;
 
+  // Ícones de linha das hierarquias (traço fino e cantos redondos, ao estilo do macOS); a cor vem do CSS.
+  var ICONS = {
+    folder: '<path d="M1.75 11.75v-7.5c0-.83.67-1.5 1.5-1.5h2.6c.4 0 .78.16 1.06.44l.75.75c.28.28.66.44 1.06.44h4.03c.83 0 1.5.67 1.5 1.5v5.87c0 .83-.67 1.5-1.5 1.5h-9.5c-.83 0-1.5-.67-1.5-1.5z"/><path d="M1.75 7h12.5"/>',
+    workflow: '<rect x="1.75" y="5.75" width="4.5" height="4.5" rx="1.25"/><rect x="10" y="1.75" width="4.25" height="4.25" rx="1.25"/><rect x="10" y="10" width="4.25" height="4.25" rx="1.25"/><path d="M6.25 8h1.9M10 3.9h-.6c-.7 0-1.25.55-1.25 1.25v5.7c0 .7.55 1.25 1.25 1.25h.6"/>',
+    chevron: '<path d="M6 3.75 10.25 8 6 12.25"/>'
+  };
+  ui.icon = function (name) {
+    return h('span', { class: 'ico ico-' + name, 'aria-hidden': 'true', innerHTML: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>' });
+  };
+
   // columns: {key: {label: () => texto, value: row => valor}}; sort: [{key, dir}] (muda no sítio)
   function find(sort, key) { for (var i = 0; i < sort.length; i++) if (sort[i].key === key) return i; return -1; }
   function arrow(dir) { return dir === 'desc' ? '↓' : '↑'; }
@@ -57,7 +67,7 @@
         var f = r.folder || [], i = 0;
         while (i < prev.length && i < f.length && prev[i] === f[i]) i++;
         for (; i < f.length; i++) {
-          out.push(h('tr', { class: 'group' }, h('td', { colspan: colspan, style: 'padding-left:' + (8 + i * 18) + 'px' }, '📁 ' + f[i])));
+          out.push(h('tr', { class: 'group' }, h('td', { colspan: colspan, style: 'padding-left:' + (8 + i * 18) + 'px' }, h('span', { class: 'node' }, ui.icon('folder'), f[i]))));
         }
         prev = f;
       }
@@ -89,8 +99,8 @@
           var closed = !!collapsed[n.key];
           out.push(h('tr', { class: 'group tree', onclick: function () { toggle(n.key); } },
             h('td', { colspan: colspan, style: 'padding-left:' + (8 + depth * 18) + 'px' },
-              h('button', { type: 'button', class: 'link caret', 'aria-expanded': closed ? 'false' : 'true', onclick: function (e) { e.stopPropagation(); toggle(n.key); } }, closed ? '▸' : '▾'),
-              ' ' + (n.icon || '📁') + ' ' + n.label + ' ', h('span', { class: 'muted count' }, '(' + counts[n.key] + ')'))));
+              h('span', { class: 'node' }, h('button', { type: 'button', class: 'link caret', 'aria-label': n.label, 'aria-expanded': closed ? 'false' : 'true', onclick: function (e) { e.stopPropagation(); toggle(n.key); } }, ui.icon('chevron')),
+              ui.icon(n.icon || 'folder'), n.label, h('span', { class: 'muted count' }, '(' + counts[n.key] + ')')))));
         })(c[i], i);
       }
       prev = c;
