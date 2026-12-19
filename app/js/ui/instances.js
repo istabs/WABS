@@ -38,7 +38,7 @@
     function nHidden() { return Object.keys(hiddenWf).filter(function (k) { return hiddenWf[k] && wfInfo[k]; }).length; }
     // Cadeia de nós de uma instância: pastas do workflow > workflow > (pastas da instância)
     function chain(r) {
-      return r.wfPath.map(function (s) { return { label: s }; }).concat([{ label: r.wfName, icon: '▤' }], state.group ? r.folder.map(function (s) { return { label: s }; }) : []);
+      return r.wfPath.map(function (s) { return { label: s }; }).concat([{ label: r.wfName, icon: 'workflow' }], state.group ? r.folder.map(function (s) { return { label: s }; }) : []);
     }
     function toggle(key) { if (collapsed[key]) delete collapsed[key]; else collapsed[key] = true; paint(); }
     function rowsOut(shown, rowFn) {
@@ -104,18 +104,18 @@
           drawPanel(); paint();
         } });
         cb.indeterminate = off > 0 && off < ws.length;
-        return h('label', null, cb, ' ' + icon + ' ' + label);
+        return h('label', null, cb, ui.icon(icon), label);
       }
       function ul(prefix) {
         var key = prefix.join('\u0001');
         if (!prefix.length) return root;
         if (built[key]) return built[key];
         var parent = ul(prefix.slice(0, -1)), inner = h('ul', { class: 'tree-list' });
-        parent.append(h('li', null, box(prefix[prefix.length - 1], wfsUnder(prefix), '📁', prefix), inner));
+        parent.append(h('li', null, box(prefix[prefix.length - 1], wfsUnder(prefix), 'folder', prefix), inner));
         return (built[key] = inner);
       }
       infos.forEach(function (w) {
-        ul(w.path).append(h('li', null, box(w.name, [w], '▤', w.path)));
+        ul(w.path).append(h('li', null, box(w.name, [w], 'workflow', w.path)));
       });
       panel.replaceChildren(
         h('div', { class: 'tree-actions' },
