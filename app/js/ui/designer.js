@@ -406,6 +406,12 @@
       fill(box,
         h('h3', null, t('Prazo')),
         deadlineBox(),
+        h('h3', null, t('Responsáveis')),
+        ui.people.checks(cfg && cfg.assignees, ro, function (ids) {
+          if (ids.length) ensureCfg(aid).assignees = ids; else delete ensureCfg(aid).assignees;
+          changed();
+        }),
+        h('p', { class: 'muted small' }, t('Responsáveis habituais; podem ser trocados em cada instância.')),
         h('h3', null, t('Entregáveis') + ' ', h('span', { class: 'muted' }, '(' + inputs.length + ')')),
         inputs.length ? list : h('p', { class: 'muted small' }, t('Sem entregáveis.')),
         !ro && h('button', { onclick: function () {

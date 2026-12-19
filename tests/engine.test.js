@@ -764,3 +764,51 @@ test('alerts: atividade dispensada não fica com atraso; fração de timer com i
   const d3 = E.derive(g3, w3, i3);
   assert.equal(d3.nodes.T.timerDue, '2026-12-10', 'início depois do prazo: vence no próprio início, não antes');
 });
+
+/* ------------------------------ responsáveis e tarefas ------------------------------ */
+
+const wfP = () => wf({ A: Object.assign(act('all', []), { assignees: ['ana'] }), B: Object.assign(act('all', []), { assignees: ['ana', 'rui'] }) });
+
+test('responsáveis: herdar, trocar, ninguém e repor', () => {
+  const g = gr('S:s A:a B:a E:e', 'S>A A>B B>E'), w = wfP(), i0 = inst();
+  const who = i => { const n = E.derive(g, w, i).nodes.A; return [n.assignees, n.assigneesOverridden]; };
+  assert.deepEqual(who(i0), [['ana'], false]);
+  const i1 = run(g, w, i0, 'setAssignees', { activity: 'A', assignees: ['rui', 'rui'] });
+  assert.deepEqual(who(i1), [['rui'], true]);
+  assert.deepEqual([lastAct(i1).event, lastAct(i1).element, lastAct(i1).note], ['assign', 'A', 'rui']);
+  assert.equal(run(g, w, i1, 'setAssignees', { activity: 'A', assignees: ['rui'] }), i1, 'sem alteração');
+  assert.deepEqual(who(run(g, w, i1, 'setAssignees', { activity: 'A', assignees: [] })), [[], true]);
+  for (const assignees of [null, ['ana']]) {
+    const i2 = run(g, w, i1, 'setAssignees', { activity: 'A', assignees });
+    assert.deepEqual(who(i2), [['ana'], false]);
+    assert.equal('A' in i2.activities, false, 'registo vazio removido');
+  }
+  assert.equal(run(g, w, i0, 'setAssignees', { activity: 'A', assignees: null }), i0);
+  assert.throws(() => run(g, w, inst({}, {}, { cancelled: true }), 'setAssignees', { activity: 'A', assignees: [] }), /cancelada/);
+  assert.throws(() => run(g, w, i0, 'setAssignees', { activity: 'S', assignees: [] }), /inexistente/);
+});
+
+test('responsáveis trocados sobrevivem a concluir, reabrir e retrabalho', () => {
+  const g = gr('S:s A:a X:x E:e', 'S>A A>X X>A=Refazer X>E=Seguir'), w = wfP();
+  let i = run(g, w, inst(), 'setAssignees', { activity: 'A', assignees: ['rui'] });
+  i = run(g, w, i, 'complete', { activity: 'A' });
+  assert.deepEqual(i.activities.A.assignees, ['rui']);
+  assert.deepEqual(run(g, w, i, 'reopen', { activity: 'A' }).activities.A.assignees, ['rui']);
+  const r = run(g, w, i, 'decide', { gateway: 'X', flow: 'X_A' });
+  assert.equal(lastAct(r).event, 'rework');
+  assert.deepEqual(r.activities.A.assignees, ['rui']);
+  assert.equal(E.derive(g, w, r).nodes.A.status, 'active');
+});
+
+test('tasks: atividades ativas e decisões pendentes, com responsáveis e prazo', () => {
+  const g = gr('S:s A:a X:x B:a C:a E:e', 'S>A A>X X>B=Sim X>C=Não B>E C>E'), w = wfP();
+  w.activities.A.deadline = { amount: 2, unit: 'days', after: '', basis: 'planned', warn: 0, warnUnit: 'days' };
+  const tasks = (i, today) => { const d = E.derive(g, w, i); return E.tasks(d, E.alerts(d, today || '2026-12-01')); };
+  assert.deepEqual(tasks(inst(), '2026-12-05'), [{ id: 'A', kind: 'activity', name: 'A', assignees: ['ana'], due: '2026-12-03', estimated: false, left: -2, level: 'late' }]);
+  const dec = tasks(inst({ A: D }));
+  assert.deepEqual(dec.map(k => [k.id, k.kind, k.assignees, k.due, k.left]), [['X', 'decision', [], '', null]]);
+  assert.deepEqual(tasks(inst({ A: D }, { X: 'X_B' })).map(k => [k.id, k.assignees]), [['B', ['ana', 'rui']]]);
+  assert.deepEqual(tasks(inst({ A: D }, { X: 'X_C' })).map(k => [k.id, k.assignees]), [['C', []]]);
+  assert.deepEqual(tasks(inst({ A: D, B: D }, { X: 'X_B' })), []);
+  assert.deepEqual(tasks(inst({}, {}, { cancelled: true })), []);
+});

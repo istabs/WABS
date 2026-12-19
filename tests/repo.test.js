@@ -128,7 +128,7 @@ test('modo só de leitura recusa gravações', async () => {
 
 test('MemoryStorage.list distingue ficheiros e pastas', async () => {
   const { s } = mk();
-  assert.deepEqual(await s.list(''), [{ name: 'instances', kind: 'dir' }, { name: 'workflows', kind: 'dir' }]);
+  assert.deepEqual(await s.list(''), [{ name: 'instances', kind: 'dir' }, { name: 'users.toml', kind: 'file' }, { name: 'workflows', kind: 'dir' }]);
   assert.deepEqual((await s.list('workflows')).map(e => e.name).sort(), exFiles().filter(k => k.startsWith('workflows/')).map(k => k.slice(10)).sort());
   assert.deepEqual(await s.list('nada'), []);
 });
@@ -192,4 +192,25 @@ test('id duplicado em pastas diferentes: o primeiro prevalece e o outro aparece 
   assert.deepEqual(dup.folder, ['Arquivo']);
   assert.match(dup.error, /duplicado/);
   assert.equal((await r.instanceIds('admissao')).filter(i => i === '2026-12-01-joao-silva').length, 1);
+});
+
+test('utilizadores: ficheiro em falta, gravação, conflito e ficheiro ilegível', async () => {
+  const s = new MemoryStorage({}), r = new Repo(s, { graphFn: null });
+  assert.deepEqual(await r.loadUsers(), []);
+  await r.saveUsers([{ id: 'ana', name: 'Ana' }]);
+  assert.deepEqual(await r.loadUsers(), [{ id: 'ana', name: 'Ana' }]);
+  await s.write('users.toml', 'schema = 1\n');
+  assert.equal(await r.changedOnDisk(), true);
+  await assert.rejects(r.saveUsers([]), e => e.code === 'conflict' && e.path === 'users.toml');
+  await r.saveUsers([{ id: 'rui', name: 'Rui' }], { force: true });
+  assert.deepEqual(await r.loadUsers(), [{ id: 'rui', name: 'Rui' }]);
+  await s.write('users.toml', 'mau =');
+  await assert.rejects(r.loadUsers());
+});
+
+test('utilizadores: criado por fora entre a leitura e a gravação é conflito', async () => {
+  const s = new MemoryStorage({}), r = new Repo(s, { graphFn: null });
+  await r.loadUsers();
+  await s.write('users.toml', 'schema = 1\n');
+  await assert.rejects(r.saveUsers([]), e => e.code === 'conflict');
 });

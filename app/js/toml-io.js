@@ -120,6 +120,8 @@
       });
       var dl = a.deadline === undefined ? null : parseDeadline(a.deadline);
       if (dl) act.deadline = dl;
+      var asg = idList(a.assignees);   // responsáveis habituais (ids de users.toml)
+      if (asg && asg.length) act.assignees = asg;
       wf.activities[aid] = act;
     });
     var tms = obj(raw.timers), tk = Object.keys(tms);
@@ -168,6 +170,8 @@
         checks: {}
       };
       if (a.started !== undefined && dateStr(a.started)) act.started = dateStr(a.started);
+      var asg = idList(a.assignees);   // ausente = herda do workflow; [] = ninguém
+      if (asg) act.assignees = asg;
       var checks = obj(a.checks);
       Object.keys(checks).forEach(function (cid) {
         var c = obj(checks[cid]);
@@ -181,6 +185,23 @@
       inst.log.push({ at: dateStr(e.at), event: str(e.event), element: str(e.element), note: str(e.note) });
     });
     return inst;
+  }
+
+  // Lista de ids sem vazios nem repetidos; null se não for uma lista
+  function idList(v) {
+    if (!Array.isArray(v)) return null;
+    return v.map(str).filter(function (x, i, all) { return x && all.indexOf(x) === i; });
+  }
+
+  // users.toml -> [{id, name}]
+  function parseUsers(text) {
+    var raw = T.parse(text), seen = Object.create(null);
+    if (raw.schema != null && raw.schema !== 1) throw new Error(t('utilizadores: versão de esquema não suportada ({s})', { s: raw.schema }));
+    return (Array.isArray(raw.users) ? raw.users : []).map(obj).filter(function (u) {
+      var id = str(u.id);
+      if (!id || seen[id]) return false;
+      return (seen[id] = true);
+    }).map(function (u) { return { id: str(u.id), name: str(u.name) || str(u.id) }; });
   }
 
   /* ------------------------------ escrita ------------------------------ */
@@ -232,6 +253,14 @@
     return 'deadline = { ' + p.join(', ') + ' }';
   }
 
+  function assigneesLine(ids) { return 'assignees = [' + ids.map(q).join(', ') + ']'; }
+
+  function serializeUsers(users) {
+    return ['schema = 1'].concat((users || []).map(function (u) {
+      return ['[[users]]', kv('id', q(u.id)), kv('name', q(u.name || u.id))].join('\n');
+    })).join('\n\n') + '\n';
+  }
+
   function serializeWorkflow(wf) {
     var head = ['schema = 1', kv('id', q(wf.id)), kv('name', q(wf.name || ''))];
     if (wf.description) head.push(kv('description', q(wf.description)));
@@ -245,6 +274,7 @@
       var l = ['[activities.' + key(aid) + ']'];
       if (a.name) l.push(kv('name', q(a.name)));
       if (a.deadline) l.push(deadlineLine(a.deadline));
+      if (a.assignees && a.assignees.length) l.push(assigneesLine(a.assignees));
       if (a.inputs && a.inputs.length) {
         l.push('inputs = [');
         a.inputs.forEach(function (i) { l.push(inputLine(i)); });
@@ -291,6 +321,7 @@
       if (a.done) l.push(kv('done', dt(a.done)));
       if (a.forced) l.push('forced = true');
       if (a.skipped) l.push('skipped = true');
+      if (a.assignees) l.push(assigneesLine(a.assignees));
       if (l.length || !ck.length) blocks.push(['[activities.' + key(aid) + ']'].concat(l).join('\n'));
       ck.forEach(function (cid) {
         var c = a.checks[cid];
@@ -317,6 +348,8 @@
   return {
     parseWorkflow: parseWorkflow,
     parseInstance: parseInstance,
+    parseUsers: parseUsers,
+    serializeUsers: serializeUsers,
     serializeWorkflow: serializeWorkflow,
     serializeInstance: serializeInstance
   };

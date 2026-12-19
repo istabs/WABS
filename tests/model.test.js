@@ -181,3 +181,10 @@ test('validateWorkflow: prazos (referência, base prevista, ciclo, antecedência
   assert.ok(msgs.some(x => /fração do evento «T2» é inválida/.test(x)));
   assert.deepEqual(m.validateWorkflow({ activities: { A: { name: 'A', inputs: [], deadline: dl({ after: 'X' }) }, X: { name: 'X', inputs: [], deadline: dl() } } }, {}), [], 'sem grafo não verifica referências');
 });
+
+test('rebuildActivities conserva os responsáveis e apaga os de atividades que já não existem', () => {
+  const acts = { A: { name: 'A', inputs: [], assignees: ['ana'] }, B: { name: 'B', inputs: [], assignees: ['rui'] } };
+  const out = m.rebuildActivities(acts, [{ id: 'A', name: 'Novo' }]);
+  assert.deepEqual(out, { A: { name: 'Novo', assignees: ['ana'], inputs: [] } });
+  assert.notEqual(out.A.assignees, acts.A.assignees);
+});

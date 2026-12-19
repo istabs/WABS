@@ -38,6 +38,7 @@
       case 'notes': return t('Notas da instância');
       case 'boundary': return t('Evento disparado');
       case 'interrupt': return t('Atividade interrompida');
+      case 'assign': return t('Responsáveis alterados');
       default: return code;
     }
   }
@@ -289,6 +290,20 @@
       return txt + ' — ' + ui.dueText(left);
     }
 
+    // Responsáveis da atividade: os do workflow, ou os trocados nesta instância
+    function peopleLine(n) {
+      return h('div', { class: 'note-line people-line' }, t('Responsáveis') + ': ', ui.people.tags(n.assignees),
+        can() && h('button', { type: 'button', class: 'link small', 'data-act': 'assign', onclick: async function () {
+          var next = n.assignees;
+          var ok = await ui.confirm({ title: t('Responsáveis de «{name}»', { name: n.name || n.id }), ok: t('Guardar'),
+            body: ui.people.checks(n.assignees, false, function (ids) { next = ids; }) });
+          if (ok) act('setAssignees', { activity: n.id, assignees: next });
+        } }, t('Alterar…')),
+        can() && n.assigneesOverridden && h('button', { type: 'button', class: 'link small', 'data-act': 'unassign', onclick: function () {
+          act('setAssignees', { activity: n.id, assignees: null });
+        } }, t('Repor os do workflow')));
+    }
+
     function card(n) {
       var editable = can() && !n.done;
       var meta = [];
@@ -357,6 +372,7 @@
       }
       return h('section', { class: 'card st-' + n.status + (al.byId[n.id] ? ' al-' + al.byId[n.id] : '') + (selected === n.id ? ' selected' : ''), 'data-activity': n.id },
         h('div', { class: 'card-head' }, h('h3', null, n.name || n.id), stateBadge(n)),
+        peopleLine(n),
         startAt && h('div', { class: 'note-line' }, t('Iniciada em {date}', { date: ui.fmtDate(startAt) })),
         n.done && h('div', { class: 'note-line' }, t('Concluída em {date}', { date: ui.fmtDate(n.done) })),
         meta, n.inputs.length ? checklist(n, editable) : h('p', { class: 'muted small' }, t('Sem entregáveis.')),
@@ -405,6 +421,7 @@
             onclick: function () { selected = selected === id ? null : id; repaint(); } },
             h('span', { class: 'act-name' }, (dec ? '◇ ' : '') + (n.name || (dec ? t('Decisão') : id))),
             dec && n.decision && graph.flows[n.decision] && h('span', { class: 'muted small' }, '→ ' + flowName(n.decision)),
+            !dec && n.assignees.length > 0 && h('span', { class: 'muted small' }, ui.people.names(n.assignees)),
             !dec && n.deadline && !n.done && h('span', { class: 'muted small', title: deadlineText(n) }, ui.fmtDay(n.deadline.due) + (n.deadline.estimated ? '*' : '')),
             !dec && n.total > 0 && h('span', { class: 'muted small' }, n.checked + '/' + n.total),
             n.stale && h('span', { class: 'warn', title: t('A condição atual já não está cumprida') }, '⚠'),
@@ -452,6 +469,8 @@
             var f = graph.flows[e.note]; note = f.name || nameOf(f.target);
           } else if (e.event === 'cleanup' && /^\d+$/.test(String(e.note))) {
             note = +e.note === 1 ? t('{count} órfão removido', { count: e.note }) : t('{count} órfãos removidos', { count: e.note });
+          } else if (e.event === 'assign') {
+            note = !e.note || e.note === '—' ? t('Sem responsável') : ui.people.names(e.note.split(', '));
           } else if (e.event === 'redate' || e.event === 'redate_start') {
             var pr = /^(\S+) → (\S+)$/.exec(String(e.note || ''));
             if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) note = ui.fmtDate(pr[1]) + ' → ' + ui.fmtDate(pr[2]);

@@ -2,11 +2,13 @@
 (function () {
   var h = WF.util.h, ui = WF.ui, t = WF.i18n.t;
 
-  // Separadores de entrada: por workflows (#/) ou por instâncias (#/instances)
+  // Separadores de entrada: instâncias (#/instances), tarefas (#/tasks), workflows (#/) e utilizadores (#/users)
   ui.entryTabs = function (active) {
     return h('nav', { class: 'tabs' },
       h('a', { class: active === 'instances' ? 'on' : '', href: ui.router.href('instances') }, t('Instâncias')),
-      h('a', { class: active === 'workflows' ? 'on' : '', href: ui.router.href('home') }, t('Workflows')));
+      h('a', { class: active === 'tasks' ? 'on' : '', href: ui.router.href('tasks') }, t('Tarefas')),
+      h('a', { class: active === 'workflows' ? 'on' : '', href: ui.router.href('home') }, t('Workflows')),
+      h('a', { class: active === 'users' ? 'on' : '', href: ui.router.href('users') }, t('Utilizadores')));
   };
 
   var sort = [{ key: 'name', dir: 'asc' }];   // mantém-se entre visitas (dentro de cada pasta)
