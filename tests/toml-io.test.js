@@ -23,7 +23,7 @@ test('instâncias de exemplo: serialize(parse(f)) === f', () => {
 test('parse do workflow de exemplo', () => {
   const wf = io.parseWorkflow(read('workflows', 'admissao.toml'));
   assert.equal(wf.id, 'admissao');
-  assert.equal(wf.updated, '2026-12-01T16:00:00Z');
+  assert.equal(wf.updated, '2026-12-19T02:10:10Z');
   assert.equal(wf.activities.Activity_Docs.inputs.length, 3);
   assert.deepEqual(wf.activities.Activity_Docs.inputs[2],
     { id: 'DataObjectReference_Form', label: '', uri: 'https://exemplo.pt/modelos/formulario.pdf', link: true, type: 'text', required: false, dataObject: true });
