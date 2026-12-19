@@ -1,0 +1,12 @@
+schema = 1
+id = "teste"
+name = "teste"
+updated = 2026-12-19T17:14:11Z
+
+[activities.Activity_12rqqs3]
+name = "recolha"
+deadline = { amount = 5, unit = "days" }
+inputs = [
+  { id = "in_f37qxt", label = "nome", type = "bool" },
+  { id = "in_rhm2q8", label = "data de nascimento", type = "today", required = false },
+]

@@ -1,0 +1,93 @@
+schema = 1
+id = "2026-12-19-joana"
+workflow = "teste"
+title = "Joana"
+created = 2026-12-19T17:14:38Z
+updated = 2026-12-19T17:15:19Z
+cancelled = false
+
+[activities.Activity_12rqqs3]
+done = 2026-12-19T17:15:19Z
+
+[activities.Activity_12rqqs3.checks.in_f37qxt]
+checked = true
+at = 2026-12-19T17:14:50Z
+
+[activities.Activity_12rqqs3.checks.in_rhm2q8]
+checked = true
+at = 2026-12-19T17:14:53Z
+value = "2012-06-05"
+note = "verificar"
+
+[[log]]
+at = 2026-12-19T17:14:38Z
+event = "create"
+
+[[log]]
+at = 2026-12-19T17:14:38Z
+event = "start"
+element = "Activity_12rqqs3"
+
+[[log]]
+at = 2026-12-19T17:14:50Z
+event = "check"
+element = "Activity_12rqqs3"
+note = "in_f37qxt"
+
+[[log]]
+at = 2026-12-19T17:14:53Z
+event = "check"
+element = "Activity_12rqqs3"
+note = "in_rhm2q8"
+
+[[log]]
+at = 2026-12-19T17:14:57Z
+event = "value"
+element = "Activity_12rqqs3"
+note = "in_rhm2q8: 0002-12-19"
+
+[[log]]
+at = 2026-12-19T17:14:58Z
+event = "value"
+element = "Activity_12rqqs3"
+note = "in_rhm2q8: 0020-12-19"
+
+[[log]]
+at = 2026-12-19T17:14:58Z
+event = "value"
+element = "Activity_12rqqs3"
+note = "in_rhm2q8: 0201-12-19"
+
+[[log]]
+at = 2026-12-19T17:14:58Z
+event = "value"
+element = "Activity_12rqqs3"
+note = "in_rhm2q8: 2012-12-19"
+
+[[log]]
+at = 2026-12-19T17:15:03Z
+event = "value"
+element = "Activity_12rqqs3"
+note = "in_rhm2q8: 2012-06-19"
+
+[[log]]
+at = 2026-12-19T17:15:09Z
+event = "value"
+element = "Activity_12rqqs3"
+note = "in_rhm2q8: 2012-06-05"
+
+[[log]]
+at = 2026-12-19T17:15:19Z
+event = "note"
+element = "Activity_12rqqs3"
+note = "in_rhm2q8: verificar"
+
+[[log]]
+at = 2026-12-19T17:15:19Z
+event = "complete"
+element = "Activity_12rqqs3"
+
+[[log]]
+at = 2026-12-19T17:15:19Z
+event = "start"
+element = "Activity_00a33b9"
