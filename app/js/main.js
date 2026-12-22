@@ -43,7 +43,7 @@
     WF.util.fill(hdr,
       h('a', { class: 'brand', href: '#/instances' }, h('img', { class: 'brand-icon', src: 'assets/icon-192.png', alt: '', width: 22, height: 22 }), t('Workflows BPMN')),
       h('span', { class: 'version', title: t('Versão') }, 'v' + WF.version),
-      ctx.storage && h('span', { class: 'folder', title: t('Pasta de dados') }, '📁 ' + folderName()),
+      ctx.storage && h('span', { class: 'folder node', title: t('Pasta de dados') }, ui.icon('folder'), folderName()),
       ctx.storage && h('span', { class: 'mode ' + (ctx.demo ? 'demo' : ctx.readOnly ? 'ro' : 'rw') }, modeText()),
       h('span', { class: 'spacer' }),
       meSelect(),
