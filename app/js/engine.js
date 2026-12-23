@@ -730,6 +730,14 @@
     return finish(ctx, 'notes', '', clip(v));
   }
 
+  function setDescription(graph, workflow, instance, args) {
+    var ctx = begin(instance, args);
+    var v = String(args.description || '').trim();
+    if ((instance.description || '') === v) return instance;
+    ctx.inst.description = v;
+    return finish(ctx, 'description', '', clip(v));
+  }
+
   /* ------------------------------ cronograma ------------------------------ */
 
   var CLOSE = { complete: 1, force: 1, skip: 1, interrupt: 1 };
@@ -802,7 +810,7 @@
   var rawActions = {
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
     complete: complete, fireBoundary: fireBoundary, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
-    reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes,
+    reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes, setDescription: setDescription,
     setAssignees: setAssignees
   };
   var actions = {};

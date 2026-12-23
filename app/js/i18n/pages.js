@@ -209,6 +209,8 @@
     'O ficheiro do diagrama (.bpmn) não existe; está a ser usado um diagrama mínimo.': { en: 'The diagram file (.bpmn) does not exist; a minimal diagram is being used.', fr: 'Le fichier du diagramme (.bpmn) n\'existe pas ; un diagramme minimal est utilisé.', de: 'Die Diagrammdatei (.bpmn) existiert nicht; es wird ein minimales Diagramm verwendet.' },
     'Ver diagrama': { en: 'View diagram', fr: 'Voir le diagramme', de: 'Diagramm anzeigen' },
     'Nova instância': { en: 'New instance', fr: 'Nouvelle instance', de: 'Neue Instanz' },
-    'Título': { en: 'Title', fr: 'Titre', de: 'Titel' }
+    'Título': { en: 'Title', fr: 'Titre', de: 'Titel' },
+    'Descrição (opcional)': { en: 'Description (optional)', fr: 'Description (facultative)', de: 'Beschreibung (optional)' },
+    'Descrição alterada': { en: 'Description changed', fr: 'Description modifiée', de: 'Beschreibung geändert' }
   });
 });

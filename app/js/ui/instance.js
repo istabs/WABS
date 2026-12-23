@@ -36,6 +36,7 @@
       case 'note': return t('Nota alterada');
       case 'value': return t('Valor alterado');
       case 'notes': return t('Notas da instância');
+      case 'description': return t('Descrição alterada');
       case 'boundary': return t('Evento disparado');
       case 'interrupt': return t('Atividade interrompida');
       case 'assign': return t('Responsáveis alterados');
@@ -573,6 +574,9 @@
       var warnings = d.warnings.map(function (w) { return w.message; });
       fill(panelEl,
         h('h2', { class: 'panel-title' }, inst.title || inst.id),
+        h('input', { type: 'text', class: 'inst-desc-input', maxlength: 200, disabled: !can(), value: inst.description || '',
+          placeholder: t('Descrição (opcional)'), 'aria-label': t('Descrição'),
+          onchange: function (e) { act('setDescription', { description: e.target.value }, { quiet: true }); } }),
         ro && h('div', { class: 'banner warn' }, t('Pasta aberta só para leitura: não é possível alterar a instância.')),
         inst.cancelled && h('div', { class: 'banner error' }, t('Esta instância está cancelada. Reative-a para continuar.')),
         d.status === 'done' && !inst.cancelled && h('div', { class: 'banner ok' }, t('Instância concluída.')),

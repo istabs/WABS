@@ -59,7 +59,7 @@ test('parse(serialize(obj)) deep-equal obj (workflow)', () => {
 
 test('parse(serialize(obj)) deep-equal obj (instância)', () => {
   const inst = {
-    schema: 1, id: 'i-1', workflow: 'x', title: 'Título "q" \\ ç', created: '2026-01-02T03:04:05Z', updated: '2026-01-02T03:04:06Z',
+    schema: 1, id: 'i-1', workflow: 'x', title: 'Título "q" \\ ç', description: 'Resumo "curto"', created: '2026-01-02T03:04:05Z', updated: '2026-01-02T03:04:06Z',
     cancelled: true, notes: 'a\nb\tc\u0001d',
     gateways: { 'Gateway.1': 'Flow_1' },
     activities: {

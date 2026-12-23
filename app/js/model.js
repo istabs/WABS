@@ -318,7 +318,7 @@
     var now = opts.now || util.nowIso();
     var base = now.slice(0, 10) + '-' + (util.slug(opts.title) || 'instancia');
     var id = uniqueId(base, opts.existingIds);
-    return {
+    var inst = {
       schema: 1,
       id: id,
       workflow: opts.workflow,
@@ -331,6 +331,8 @@
       activities: {},
       log: [{ at: now, event: 'create', element: '', note: '' }]
     };
+    if (opts.description) inst.description = opts.description;
+    return inst;
   }
 
   // Diagrama BPMN mínimo (só um evento de início) para workflows novos

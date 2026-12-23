@@ -52,7 +52,7 @@
         if (state.wf && r.wfId !== state.wf) return false;
         if (hiddenWf[r.wfId]) return false;
         if (r.error) return (!state.status || state.status === ui.OPEN) && !q && !state.deadline && !state.person;
-        return ui.statusMatch(state.status, r.status) && ui.people.matchInstance(state.person, r.d, r.al) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
+        return ui.statusMatch(state.status, r.status) && ui.people.matchInstance(state.person, r.d, r.al) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || (r.inst.description || '').toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
       });
       var order = state.sort;
       if (state.tree) order = [{ key: 'wfpath', dir: 'asc' }, { key: 'wf', dir: 'asc' }].concat(state.group ? [{ key: 'folder', dir: 'asc' }] : [], state.sort);
@@ -69,7 +69,7 @@
         if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, wfLink), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
         var href = ui.router.href('instance', { wf: r.wfId, inst: r.id });
         return h('tr', { class: 'click' + (ui.alertLevel(r.al) ? ' al-' + ui.alertLevel(r.al) : ''), onclick: function () { location.hash = href; } },
-          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id)),
+          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id), r.inst.description && h('div', { class: 'inst-desc muted small' }, r.inst.description)),
           h('td', null, wfLink),
           h('td', { class: 'folder' }, ui.folderText(r.folder)),
           h('td', null, h('span', { class: 'badge ' + r.status }, ui.STATUS[r.status])),
