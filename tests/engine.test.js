@@ -224,6 +224,9 @@ test('toggleCheck, setCheckUri, setCheckNote', () => {
   assert.equal(lastAct(i).event, 'note');
   i = run(g, w, i, 'setNotes', { notes: 'olá' });
   assert.equal(lastAct(i).event, 'notes');
+  i = run(g, w, i, 'setDescription', { description: ' resumo ' });
+  assert.equal(i.description, 'resumo');
+  assert.equal(lastAct(i).event, 'description');
 
   assert.throws(() => run(g, w, i, 'toggleCheck', { activity: 'A', input: 'zz' }), /inexistente/);
   assert.throws(() => run(g, w, i, 'toggleCheck', { activity: 'Q', input: 'a' }), /inexistente/);

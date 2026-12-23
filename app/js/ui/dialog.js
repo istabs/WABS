@@ -65,18 +65,20 @@
     return bar;
   };
 
-  // Pede um texto; devolve a string ou null se cancelado
+  // Pede um texto; devolve a string ou null se cancelado.
+  // Com `extraLabel`, mostra um segundo campo (opcional) e devolve {value, extra}.
   ui.prompt = function (o) {
     var listId = o.suggestions && o.suggestions.length ? 'dl-' + Math.random().toString(36).slice(2) : '';
     var input = h('input', { type: 'text', value: o.value || '', placeholder: o.placeholder || '' });
     if (listId) input.setAttribute('list', listId);
     var body = h('label', null, o.label || '', input,
       listId && h('datalist', { id: listId }, o.suggestions.map(function (s) { return h('option', { value: s }); })));
+    var extra = o.extraLabel && h('input', { type: 'text', name: 'extra', maxlength: 200 });
     return new Promise(function (resolve) {
       var dlg = h('dialog', { class: 'dlg' });
       function done(v) { dlg.close(); resolve(v); }
-      var form = h('form', { onsubmit: function (e) { e.preventDefault(); var v = input.value.trim(); if (v || o.allowEmpty) done(v); } },
-        h('h2', null, o.title), body,
+      var form = h('form', { onsubmit: function (e) { e.preventDefault(); var v = input.value.trim(); if (v || o.allowEmpty) done(extra ? { value: v, extra: extra.value.trim() } : v); } },
+        h('h2', null, o.title), body, extra && h('label', null, o.extraLabel, extra),
         h('div', { class: 'dlg-buttons' },
           h('button', { type: 'button', onclick: function () { done(null); } }, t('Cancelar')),
           h('button', { type: 'submit', class: 'primary' }, o.ok || t('OK'))));

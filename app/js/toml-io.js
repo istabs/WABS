@@ -148,6 +148,7 @@
       activities: {},
       log: []
     };
+    if (str(raw.description)) inst.description = str(raw.description);
     var bds = obj(raw.boundaries);
     if (Object.keys(bds).length) {
       inst.boundaries = {};
@@ -292,6 +293,7 @@
 
   function serializeInstance(inst) {
     var head = ['schema = 1', kv('id', q(inst.id)), kv('workflow', q(inst.workflow)), kv('title', q(inst.title || ''))];
+    if (inst.description) head.push(kv('description', q(inst.description)));
     if (inst.created) head.push(kv('created', dt(inst.created)));
     if (inst.updated) head.push(kv('updated', dt(inst.updated)));
     head.push(kv('cancelled', inst.cancelled ? 'true' : 'false'));

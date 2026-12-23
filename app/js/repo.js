@@ -244,9 +244,9 @@
   };
 
   // `folder`: texto "2026/Cliente A" ou lista de segmentos (profundidade arbitrária); omitido = raiz
-  Repo.prototype.createInstance = async function (wfId, title, folder) {
+  Repo.prototype.createInstance = async function (wfId, title, folder, description) {
     var fol = util.parseFolder(folder);
-    var inst = model.newInstance({ workflow: wfId, title: title, existingIds: await this.instanceIds(wfId) });
+    var inst = model.newInstance({ workflow: wfId, title: title, description: description, existingIds: await this.instanceIds(wfId) });
     try { var l = await this.loadWorkflow(wfId); inst = eng().stamp(l.graph, l.wf, inst, inst.created); } catch (e) { /* sem workflow legível: sem marcas de início */ }
     await this._write(this.instancePath(wfId, inst.id, fol), io.serializeInstance(inst), true);
     (this.locs[wfId] = this.locs[wfId] || Object.create(null))[inst.id] = fol;

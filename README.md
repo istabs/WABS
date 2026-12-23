@@ -245,6 +245,7 @@ schema = 1
 id = "2026-12-01-joao-silva"
 workflow = "admissao"
 title = "João Silva"
+description = "Programador, equipa de Produto"  # optional short description
 cancelled = false
 
 [gateways]

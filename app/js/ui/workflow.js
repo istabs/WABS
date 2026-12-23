@@ -120,12 +120,12 @@
     var state = { status: ui.OPEN, deadline: '', person: '', text: '', group: hasFolders, sort: [{ key: 'folder', dir: 'asc' }, { key: 'updated', dir: 'desc' }] };
 
     async function create() {
-      var title = await ui.prompt({ title: t('Nova instância de «{name}»', { name: wf.name || wf.id }), label: t('Título (ex.: nome do caso)'), ok: t('Criar') });
-      if (!title) return;
+      var v = await ui.prompt({ title: t('Nova instância de «{name}»', { name: wf.name || wf.id }), label: t('Título (ex.: nome do caso)'), extraLabel: t('Descrição (opcional)'), ok: t('Criar') });
+      if (!v) return;
       var folder = await ui.askFolder(repo, id, { title: t('Pasta da instância'), ok: t('Criar') });
       if (folder == null) return;
       try {
-        var inst = await repo.createInstance(id, title, folder);
+        var inst = await repo.createInstance(id, v.value, folder, v.extra);
         location.hash = ui.router.href('instance', { wf: id, inst: inst.id });
       } catch (e) { ui.toast(e.message, 'error'); }
     }
@@ -136,7 +136,7 @@
       var q = state.text.toLowerCase();
       var shown = rows.filter(function (r) {
         if (r.error) return (!state.status || state.status === ui.OPEN) && !q && !state.deadline && !state.person;
-        return ui.statusMatch(state.status, r.status) && ui.people.matchInstance(state.person, r.d, r.al) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
+        return ui.statusMatch(state.status, r.status) && ui.people.matchInstance(state.person, r.d, r.al) && ui.deadlineMatch(state.deadline, r.al) && (!q || (r.inst.title || r.id).toLowerCase().indexOf(q) >= 0 || (r.inst.description || '').toLowerCase().indexOf(q) >= 0 || ui.folderText(r.folder).toLowerCase().indexOf(q) >= 0);
       });
       shown = WF.util.multiSort(shown, state.sort, columns);
       if (sortBar) sortBar.refresh();
@@ -147,7 +147,7 @@
         var href = ui.router.href('instance', { wf: id, inst: r.id });
         if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
         return h('tr', { class: 'click' + (ui.alertLevel(r.al) ? ' al-' + ui.alertLevel(r.al) : ''), onclick: function () { location.hash = href; } },
-          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id)),
+          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id), r.inst.description && h('div', { class: 'inst-desc muted small' }, r.inst.description)),
           h('td', { class: 'folder' }, ui.folderText(r.folder)),
           h('td', null, h('span', { class: 'badge ' + r.status }, STATUS[r.status])),
           h('td', null, ui.activeTags(h, r.d, r.al)),
