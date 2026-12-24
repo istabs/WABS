@@ -89,6 +89,12 @@
 
   function isActivity(bo) { return bo && bo.$instanceOf && bo.$instanceOf('bpmn:Activity'); }
 
+  // Sub-processo cujo interior pode ser seguido nas instâncias — mesma regra que o bpmnGraph.scope
+  function canFollow(bo) {
+    return (bo.$type === 'bpmn:SubProcess' || bo.$type === 'bpmn:Transaction') && !bo.triggeredByEvent &&
+      (bo.flowElements || []).some(function (e) { return e.$instanceOf('bpmn:FlowNode'); });
+  }
+
   // Data Objects/Stores ligados como entrada (dataInputAssociation) — igual ao bpmn-graph
   function dataInputsOf(bo) {
     var out = [], seen = {};
@@ -193,6 +199,21 @@
     }
     function changed() { if (!ro) setDirty(true); scheduleValidate(); }
 
+    function followed(bo) { var c = cfgOf(bo.id); return !!(c && c.follow) && canFollow(bo); }
+    // O sub-processo mais exterior, não seguido, que contém o elemento; null se o elemento conta nas instâncias
+    function hiddenBy(bo) {
+      var out = null;
+      for (var p = bo.$parent; p && p.$instanceOf('bpmn:SubProcess'); p = p.$parent) if (!followed(p)) out = p;
+      return out;
+    }
+    // Mostra no diagrama um elemento que pode estar noutro plano (interior de um sub-processo)
+    function reveal(target) {
+      var root = canvas.findRoot(target);
+      if (root && root !== canvas.getRootElement()) canvas.setRootElement(root);
+      if (selection) selection.select(target); else show(target.id);
+      canvas.scrollToElement(target);
+    }
+
     function field(label, input, hint) {
       return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), input, hint && h('small', { class: 'muted' }, hint));
     }
@@ -227,10 +248,18 @@
       ];
       if ('name' in bo || bo.$descriptor.properties.some(function (p) { return p.name === 'name'; })) parts.push(nameField(element));
 
-      if (isActivity(bo)) {
+      var hidden = (isActivity(bo) || isTimerEvent(bo)) && hiddenBy(bo);
+      if (hidden) {
+        var name = { name: hidden.name || hidden.id };
+        parts.push(
+          h('p', { class: 'small warn' }, canFollow(hidden)
+            ? t('Este elemento está dentro do sub-processo «{name}», que não é seguido. Ligue a opção no sub-processo para o configurar.', name)
+            : t('Este elemento está dentro do sub-processo «{name}», cujo interior não é seguido nas instâncias.', name)),
+          h('button', { 'data-act': 'go-subprocess', onclick: function () { reveal(registry.get(hidden.id)); } }, t('Ir para o sub-processo')));
+      } else if (isActivity(bo)) {
         parts.push(h('div', { 'data-role': 'activity' }));
       } else if (bo.$instanceOf('bpmn:DataObjectReference') || bo.$instanceOf('bpmn:DataStoreReference')) {
-        var users = registry.filter(function (e) { return isActivity(e.businessObject) && dataInputsOf(e.businessObject).some(function (d) { return d.id === bo.id; }); });
+        var users = registry.filter(function (e) { return e.parent && e.type !== 'label' && isActivity(e.businessObject) && dataInputsOf(e.businessObject).some(function (d) { return d.id === bo.id; }); });
         parts.push(h('p', { class: 'small' }, t('Este documento entra automaticamente na lista de entregáveis das atividades a que está ligado (seta do Data Object para a atividade).')),
           users.length ? h('p', { class: 'small' }, t('Ligado a: {list}', { list: users.map(function (u) { return u.businessObject.name || u.id; }).join(', ') }))
                        : h('p', { class: 'small warn' }, t('Ainda não está ligado a nenhuma atividade.')));
@@ -242,6 +271,7 @@
         parts.push(h('p', { class: 'small' }, t('Bifurca em ramos paralelos ou espera que todos os ramos de entrada cheguem.')));
       }
       fill(panelEl, parts);
+      if (hidden) return;
       if (isActivity(bo)) renderActivityConfig(element);
       else if (isTimerEvent(bo)) renderTimerConfig(element);
     }
@@ -346,7 +376,8 @@
           !ro && h('button', { 'data-act': 'add-deadline', onclick: function () {
             ensureCfg(aid).deadline = { amount: 5, unit: 'days', after: '', basis: 'planned', warn: 0, warnUnit: 'days' }; changed(); rerender();
           } }, t('+ Definir prazo'))];
-        var refs = registry.filter(function (e) { return e.type !== 'label' && isActivity(e.businessObject) && e.id !== aid; })
+        // (sem `parent` é a raiz do plano interior de um sub-processo, com o mesmo businessObject)
+        var refs = registry.filter(function (e) { return e.parent && e.type !== 'label' && isActivity(e.businessObject) && e.id !== aid && !hiddenBy(e.businessObject); })
           .map(function (e) { return { id: e.id, name: e.businessObject.name || e.id }; });
         if (d.after && !refs.some(function (r) { return r.id === d.after; })) refs.push({ id: d.after, name: t('(inexistente) {id}', { id: d.after }) });
         return [
@@ -403,7 +434,26 @@
                 } }, '×')));
       }));
 
+      var follow = followed(bo);
+      var followBox = canFollow(bo) && [
+        h('label', { class: 'small' }, h('input', { type: 'checkbox', checked: follow, disabled: ro, 'data-role': 'follow',
+          onchange: function (e) {
+            if (e.target.checked) ensureCfg(aid).follow = true; else delete ensureCfg(aid).follow;
+            changed(); rerender();
+          } }), ' ' + t('Seguir o interior nas instâncias')),
+        h('p', { class: 'muted small' }, t('As atividades interiores passam a ter estado, entregáveis, prazos e responsáveis próprios; o sub-processo conclui-se quando o interior termina.'))];
+
+      // Um sub-processo seguido não é uma tarefa: só tem prazo
+      if (follow) {
+        fill(box, followBox,
+          h('h3', null, t('Prazo')),
+          deadlineBox(),
+          h('p', { class: 'muted small' }, t('Os entregáveis, departamentos e responsáveis deste sub-processo não são usados enquanto for seguido; ficam guardados.')));
+        return;
+      }
+
       fill(box,
+        followBox,
         h('h3', null, t('Prazo')),
         deadlineBox(),
         h('h3', null, t('Departamentos')),
@@ -452,7 +502,14 @@
       var byAct = {}, acts = {};
       Object.keys(graph.nodes).forEach(function (nid) {
         var n = graph.nodes[nid];
-        if (n.kind === 'activity') { byAct[nid] = n.dataInputs; if (wf.activities[nid]) acts[nid] = Object.assign({}, wf.activities[nid], { name: n.name }); }
+        if (n.kind === 'activity') {
+          var cfg = wf.activities[nid];
+          byAct[nid] = n.follow ? [] : n.dataInputs;
+          if (cfg) acts[nid] = Object.assign({}, cfg, { name: n.name }, n.follow && { inputs: [] });
+          if (n.follow && model.effectiveInputs(cfg, n.dataInputs).length) {
+            warnings.push({ element: nid, message: t('O sub-processo «{name}» é seguido: os entregáveis guardados nele não são usados.', { name: n.name || nid }) });
+          }
+        }
         if (n.kind === 'xor' && n.outgoing.length > 1 && n.outgoing.some(function (f) { return !graph.flows[f].name; })) {
           warnings.push({ element: nid, message: n.name ? t('As saídas do gateway «{name}» devem ter nome, para a decisão nas instâncias.', { name: n.name }) : t('As saídas do gateway {name} devem ter nome, para a decisão nas instâncias.', { name: nid }) });
         }
@@ -464,7 +521,7 @@
         h('ul', null, warnings.map(function (w) {
           var target = w.element && registry.get(w.element);
           return h('li', null, target
-            ? h('a', { href: 'javascript:void 0', onclick: function () { if (selection) selection.select(target); else show(target.id); canvas.scrollToElement(target); } }, w.message)
+            ? h('a', { href: 'javascript:void 0', onclick: function () { reveal(target); } }, w.message)
             : w.message);
         }))]);
       return warnings;
