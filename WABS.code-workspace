@@ -2,16 +2,24 @@
 	"folders": [
 		{
 			"path": "."
+		},
+		{
+			"path": "../ContractMgr2"
+		},
+		{
+			"path": "../../Work/WorkflowsMNE"
 		}
 	],
 	"settings": {
 		"files.readonlyInclude": {
 			"**/*.csv": true,
-			"/Users/abs/Work/WorkflowsMNE/**": true
+			"/Users/abs/Work/WorkflowsMNE/**": true,
+			"/Users/abs/Projects/ContractMgr2/**": true
 		},
 		"readonlyPaths.patterns": [
 			"**/*.csv",
-			"/Users/abs/Work/WorkflowsMNE/**"
+			"/Users/abs/Work/WorkflowsMNE/**",
+			"/Users/abs/Projects/ContractMgr2/**"
 		],
 		"files.readonlyExclude": {}
 	}
