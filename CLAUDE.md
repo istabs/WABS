@@ -31,3 +31,13 @@ Regras:
 - Mensagens de commit em português, no imperativo ou descritivas, curtas na primeira linha.
 - Correr `npm test` antes do merge; só fundir se passar.
 - Commit, merge e push só quando o utilizador o pedir (ou pelo comando `patch`/`minor`/`major`).
+
+## Planos
+
+Qualquer plano (em resposta, em modo de plano ou em ficheiro) termina sempre com uma tabela que indica, para cada fase, o modelo e o esforço aconselhados:
+
+| Fase | Modelo aconselhado | Esforço aconselhado |
+|---|---|---|
+| 1. … | Fable / Opus / Sonnet / Haiku | low / medium / high / xhigh / max |
+
+Uma linha por fase do plano, pela mesma ordem; a tabela é a última coisa do plano.
