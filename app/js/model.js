@@ -112,16 +112,22 @@
       if (lo !== null) o.min = lo;
       if (hi !== null) o.max = hi;
     }
+    // limites de dinheiro: obrigatórios (por omissão) ou só aviso
+    if (src && limitsWarn({ type: o.type, limits: src.limits })) o.limits = 'warn';
     return o;
   }
 
-  // Valor canónico (número/dinheiro) dentro dos limites do entregável? -> mensagem de erro ou ''
+  // Só o dinheiro pode ter limites que apenas avisam (o valor fora deles é aceite)
+  function limitsWarn(inp) { return inp.type === 'money' && inp.limits === 'warn'; }
+
+  // Valor canónico (número/dinheiro) dentro dos limites do entregável? -> mensagem (erro ou aviso) ou ''
   function checkRange(inp, canon) {
     if (!isNumeric(inp.type) || canon === '' || canon == null) return '';
     var v = parseFloat(canon), f = function (n) { return inp.type === 'money' ? formatMoney(n.toFixed(2)) : formatNumber(String(n)); };
     var lo = cleanLimit(inp.min), hi = cleanLimit(inp.max);
-    if (lo !== null && v < lo) return t('O valor tem de ser pelo menos {min}.', { min: f(lo) });
-    if (hi !== null && v > hi) return t('O valor tem de ser no máximo {max}.', { max: f(hi) });
+    var soft = limitsWarn(inp);
+    if (lo !== null && v < lo) return soft ? t('Atenção: valor abaixo do mínimo de {min}.', { min: f(lo) }) : t('O valor tem de ser pelo menos {min}.', { min: f(lo) });
+    if (hi !== null && v > hi) return soft ? t('Atenção: valor acima do máximo de {max}.', { max: f(hi) }) : t('O valor tem de ser no máximo {max}.', { max: f(hi) });
     return '';
   }
 
@@ -364,6 +370,7 @@
     checkRange: checkRange,
     cleanOptions: cleanOptions,
     formatMoney: formatMoney,
+    limitsWarn: limitsWarn,
     formatNumber: formatNumber,
     displayValue: displayValue,
     effectiveInputs: effectiveInputs,

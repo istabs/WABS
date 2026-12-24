@@ -63,7 +63,8 @@ the activity can only be completed when all required deliverables are ticked.
 |---|---|
 | Text | a tick box and a free-text field |
 | Date, Date (today) | a date; *Date (today)* is pre-filled with the instance's creation date |
-| Integer, Real number, Money | a number, with optional **Minimum** and **Maximum** (`min`/`max`); values outside the limits are rejected |
+| Integer, Real number | a number, with optional **Minimum** and **Maximum** (`min`/`max`); values outside the limits are rejected |
+| Money | an amount, with optional **Minimum** and **Maximum**; **Limits** says whether they are **Mandatory** (the default: values outside are rejected) or **Warning only** (`limits = "warn"`: values are accepted and a warning is shown) |
 | List, Checklist | one option, or several, from a list you define |
 | Label | just the tick box |
 

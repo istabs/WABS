@@ -116,6 +116,7 @@
         if (last.type === 'number' || last.type === 'real' || last.type === 'money') {
           ['min', 'max'].forEach(function (k) { if (typeof i[k] === 'number' && isFinite(i[k])) last[k] = i[k]; });
         }
+        if (last.type === 'money' && i.limits === 'warn') last.limits = 'warn';
         if (last.type === 'list' || last.type === 'checklist') last.options = (Array.isArray(i.options) ? i.options : []).map(str).filter(Boolean);
       });
       if (a.follow === true) act.follow = true;   // sub-processo: seguir o interior
@@ -251,6 +252,7 @@
       if (typeof i.min === 'number') p.push(kv('min', String(i.min)));
       if (typeof i.max === 'number') p.push(kv('max', String(i.max)));
     }
+    if (i.type === 'money' && i.limits === 'warn') p.push(kv('limits', q(i.limits)));
     if (i.variable) p.push(kv('var', q(i.variable)));
     if (i.formula) p.push(kv('formula', q(i.formula)));
     if (i.required === false) p.push('required = false');

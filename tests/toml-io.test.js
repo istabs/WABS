@@ -162,6 +162,17 @@ test('limites min/max fazem round-trip', () => {
   assert.deepEqual(io.parseWorkflow(io.serializeWorkflow(wf)), wf);
 });
 
+test('limites só de aviso fazem round-trip (apenas em dinheiro)', () => {
+  const io = require('../app/js/toml-io.js');
+  const wf = { schema: 1, id: 'x', name: 'X', description: '', updated: '2026-01-02T03:04:05Z', notes: '', activities: { A: { name: 'A',
+    inputs: [{ id: 'n', label: 'N', uri: '', link: false, type: 'money', max: 99.5, limits: 'warn', required: true, dataObject: false }] } } };
+  const text = io.serializeWorkflow(wf);
+  assert.match(text, /limits = "warn"/);
+  assert.deepEqual(io.parseWorkflow(text), wf);
+  const other = io.parseWorkflow(text.replace('type = "money"', 'type = "number"'));
+  assert.equal(other.activities.A.inputs[0].limits, undefined);
+});
+
 test('variável e fórmula fazem round-trip', () => {
   const io = require('../app/js/toml-io.js');
   const wf = { schema: 1, id: 'x', name: 'X', description: '', updated: '2026-01-02T03:04:05Z', notes: '', activities: { A: { name: 'A',

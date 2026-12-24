@@ -584,6 +584,14 @@ test('setCheckValue respeita os limites de número/dinheiro', () => {
   assert.equal(i.activities.A.checks.m.value, '50.00');
 });
 
+test('setCheckValue aceita dinheiro fora dos limites quando só avisam', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const w = wf({ A: { name: 'A', inputs: [{ id: 'm', label: 'M', uri: '', link: false, type: 'money', min: 10, max: 100, limits: 'warn', required: true, dataObject: false }] } });
+  assert.equal(run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'm', value: '5' }).activities.A.checks.m.value, '5.00');
+  assert.equal(run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'm', value: '100,01' }).activities.A.checks.m.value, '100.01');
+  assert.throws(() => run(g, w, inst(), 'setCheckValue', { activity: 'A', input: 'm', value: 'abc' }), /inválido|Invalid/i);
+});
+
 test('fórmulas: valor calculado a partir de variáveis, encadeado e substituível à mão', () => {
   const g = gr('S:s A:a B:a', 'S>A A>B');
   const inp = (id, o) => Object.assign({ id, label: id, uri: '', link: false, type: 'date', required: false, dataObject: false }, o);

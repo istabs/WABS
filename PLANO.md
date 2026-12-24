@@ -328,6 +328,8 @@ Entregáveis ad hoc só de uma instância; saídas de atividades (`dataOutputAss
 
 Cada entrada do workflow tem `type` (`text` por omissão, `date` AAAA-MM-DD, `money` `#.##0,00 €`, `number` inteiro `#.##0`, `real` `#.##0,####`, `bool` = «Label»: rótulo com caixa de validação e link opcional, sem campo de texto; `label` lê-se como `bool`) e `link = true` opcional (só então há URI de referência no workflow e URI da instância). `date`/`money`/`number` guardam `value` canónico na instância (`2026-12-02`, `1234.50`); `text` usa o campo `note`; `bool` não tem campo de texto. Entregáveis antigas com `uri` e sem `link` são lidas como `link = true`.
 
+Os tipos numéricos aceitam limites `min`/`max`. Em `money`, `limits = "warn"` torna-os só de aviso: o valor fora deles é aceite e a instância mostra um aviso; sem essa chave são obrigatórios e o valor é recusado. Um valor calculado por fórmula (ou gravado antes de os limites mudarem) fora de limites é assinalado, mas não impede concluir a atividade.
+
 Tipos `list` (escolha de uma opção) e `checklist` (várias): as opções definem-se no workflow (`options = ["a", "b"]`, uma por linha no desenhador). Na instância, `list` guarda `value` e `checklist` guarda `values = [...]` (pela ordem das opções). Opções entretanto removidas do workflow continuam visíveis, marcadas "(removida)".
 
 ### Seguir o interior de sub-processos (adenda — implementado)
