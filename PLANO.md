@@ -324,3 +324,135 @@ Entregáveis ad hoc só de uma instância; saídas de atividades (`dataOutputAss
 Cada entrada do workflow tem `type` (`text` por omissão, `date` AAAA-MM-DD, `money` `#.##0,00 €`, `number` inteiro `#.##0`, `real` `#.##0,####`, `bool` = «Label»: rótulo com caixa de validação e link opcional, sem campo de texto; `label` lê-se como `bool`) e `link = true` opcional (só então há URI de referência no workflow e URI da instância). `date`/`money`/`number` guardam `value` canónico na instância (`2026-12-02`, `1234.50`); `text` usa o campo `note`; `bool` não tem campo de texto. Entregáveis antigas com `uri` e sem `link` são lidas como `link = true`.
 
 Tipos `list` (escolha de uma opção) e `checklist` (várias): as opções definem-se no workflow (`options = ["a", "b"]`, uma por linha no desenhador). Na instância, `list` guarda `value` e `checklist` guarda `values = [...]` (pela ordem das opções). Opções entretanto removidas do workflow continuam visíveis, marcadas "(removida)".
+
+### Seguir o interior de sub-processos (adenda — plano, por implementar)
+
+**Objetivo.** Um sub-processo pode ser acompanhado por dentro nas instâncias: as atividades interiores têm estado, entregáveis, prazos e responsáveis próprios, e o sub-processo conclui-se sozinho quando o interior termina. É uma opção por sub-processo, desligada por omissão: sem ela, tudo fica como hoje (uma só atividade, com aviso).
+
+Caso de referência: «Preparação e autorização» em `ccp-ajuste-direto` e `consulta-previa` (sub-processo recolhido, com plano próprio no `.bpmn`; início → tarefa → paralelo com duas tarefas → duas tarefas em série → evento intermédio final, **sem evento de fim**; sem eventos de fronteira).
+
+#### Decisões
+
+1. **Opção no `.toml` do workflow**, não no diagrama: `follow = true` na tabela da atividade. Só para `subProcess` simples com nós no interior; não para `adHocSubProcess` (sem ordem), `callActivity` (sem interior), nem sub-processos de evento (`triggeredByEvent`). `transaction` conta como `subProcess`.
+2. **O sub-processo seguido não tem checklist nem «Concluir».** Os entregáveis que tiver configurados ficam guardados no `.toml` mas não são usados (aviso no desenhador); desligar a opção recupera-os.
+3. **Fim do interior** = nada ativo nem à espera lá dentro **e** pelo menos um nó sem saídas disparou (evento de fim ou qualquer outro nó terminal). É a regra BPMN de «não restam tokens» e cobre o diagrama de referência.
+4. **Início do interior** = eventos de início do sub-processo; se não houver, os nós sem entradas (aviso no desenhador).
+5. **A conclusão é derivada, não gravada.** A instância continua a guardar só factos; a data de conclusão do sub-processo é a maior data `done` das atividades interiores (recursivo; sem nenhuma, a data de início do sub-processo).
+6. **Um facto `done` no próprio sub-processo fecha-o por inteiro** (forçado, saltado, interrompido por evento de fronteira, ou concluído antes de a opção ser ligada): o fluxo segue como hoje e o interior não é executado. É a mesma regra que trata as instâncias existentes.
+7. **Nada é apagado automaticamente** ao ligar/desligar a opção: o que deixa de ter correspondência fica órfão, como nas restantes alterações ao workflow.
+8. Sub-processos dentro de sub-processos: cada um tem a sua opção; o interior de um não seguido é podado com tudo o que contém.
+
+#### Formato
+
+```toml
+[activities.Activity_0nwpbec]
+name = "Preparação e autorização"
+follow = true                        # seguir o interior nas instâncias (omitido = false)
+```
+
+Atividades interiores têm a sua tabela `[activities.<id>]` normal (os ids BPMN são únicos no ficheiro). A instância não ganha campos novos. No `log`, `stamp` passa a registar também `complete` (conclusão derivada de um sub-processo seguido) e `interrupt` para atividades interiores que estavam em curso quando o sub-processo foi fechado por facto.
+
+#### Grafo (`bpmn-graph.js`)
+
+- `fromDocument` passa a percorrer recursivamente `process` e sub-processos: cada nó interior leva `parent = <id do sub-processo>`; os fluxos interiores entram em `flows`. O sub-processo é emitido antes dos seus filhos (a ordem do documento dá o agrupamento na UI). Deixa de emitir o aviso «interior ignorado».
+- `assemble` aceita e preserva `parent`; cada sub-processo com filhos fica com `children: [ids]`.
+- Nova função pura `scope(graph, activities)` → grafo efetivo: para cada sub-processo com filhos, se `activities[id].follow` marca `follow = true` no nó; senão remove todos os descendentes e respetivos fluxos e acrescenta o aviso «interior ignorado» (com a indicação de que a opção existe). Avisos novos para sub-processo seguido: sem início explícito; sem nenhum nó terminal (nunca termina).
+- Quem chama `fromXml` passa a aplicar `scope` com a configuração do workflow: `repo.loadWorkflow`, e `validate`/`save` do desenhador. Todos os consumidores continuam a ver um grafo plano; só `parent`/`children`/`follow` são novos.
+
+#### Motor (`engine.js`)
+
+Derivação — acrescentos ao algoritmo atual (mesma fila, mesmo `fired`):
+
+```
+evaluate(S seguido):
+  com facto done → como hoje (fire, ou interrompido); âmbito fechado
+  sem facto      → estado = active; entered += S; fire de cada início interior
+quando a fila esvazia, até não haver alterações:
+  para cada S em entered ainda não disparado:
+    se nenhum filho está active/waiting e algum filho sem saídas (não fronteira) disparou:
+      S.done = data derivada; S.auto = true; fire(S)          # e a fila volta a correr
+no fim:
+  S entered, não concluído e sem nenhum filho active → S.status = waiting + aviso (interior bloqueado)
+  filhos de um S fechado por facto: com done → done (sem ahead); os outros → pending
+```
+
+- Estado de `S` seguido: `follow: true`, `inputs = []`, `innerDone`/`innerTotal` (atividades-folha do interior, recursivo), `auto` quando a conclusão é derivada.
+- `summary` (contagens e `active`) e `tasks()` só contam atividades-folha; cada tarefa leva `parent`/`parentName`.
+- Prazos: `computeDeadlines` passa a correr depois da travessia e usa a data de conclusão efetiva (derivada para `S`), para `after = S` com base real, atrasos e timers de fronteira em `S`.
+- Alcançáveis (alertas): ao chegar a um `S` seguido ainda não entrado, desce aos inícios interiores.
+- Órfãos: vistos (`checks`) gravados num `S` seguido são órfãos; o facto `done` de `S` não é.
+
+Ações:
+
+| Ação | Num sub-processo seguido `S` |
+|---|---|
+| `complete(S)`, `setDone(S)` | Erro: conclui-se pelo interior. |
+| `force(S)` / `skip(S)` | Permitido enquanto não concluído; grava o facto e fecha o âmbito. |
+| `reopen(S)` | Com facto: apaga-o e o interior retoma onde estava. Conclusão derivada: erro a indicar que se reabre uma atividade interior. |
+| `reopen(interior)` | Como hoje; `S` volta a ativo por derivação e o que está a jusante fica «concluído antecipadamente». |
+| `decide` com retrabalho | Ciclo dentro de `S`: como hoje. Ciclo exterior que contém `S`: além do facto de `S`, limpa o interior (recursivo) — `done`/`forced`/`skipped`/`started` das atividades, decisões e datas dos gateways, eventos de fronteira; mantém os vistos. |
+| `fireBoundary` em `S` | Como hoje; se interrompente, o facto fecha o âmbito. |
+| `stamp` | `start` de `S` como hoje; `complete` quando a conclusão derivada acontece com segmento aberto; `interrupt` nos segmentos interiores abertos quando `S` é fechado por facto. |
+
+#### Instâncias existentes
+
+| Situação quando a opção é ligada | Efeito |
+|---|---|
+| `S` ainda não alcançado | Nada muda até o fluxo lá chegar. |
+| `S` ativo | Passam a ativas as primeiras atividades interiores; os vistos já feitos em `S` ficam órfãos. |
+| `S` concluído | Continua concluído (decisão 6); interior pendente, só de leitura; vistos de `S` órfãos. |
+
+Desligar a opção: os factos das atividades interiores ficam órfãos e `S` volta a ser uma atividade simples. O resumo de impacto ao gravar já mostra estas mudanças sem alterações (`impact` compara derivações). Hoje só uma instância (de teste) regista este sub-processo.
+
+#### Interface
+
+Desenhador (`designer.js`):
+- Painel de um sub-processo elegível: caixa «Seguir o interior nas instâncias». Ligada: esconde o editor de entregáveis (nota a explicar; aviso de validação se existirem entregáveis guardados); mantém nome e prazo.
+- Elemento interior de um sub-processo **não** seguido: em vez do formulário, indicação para ligar a opção no sub-processo (hoje a configuração seria descartada ao gravar).
+- `model.rebuildActivities` preserva `follow` e os entregáveis guardados; `toml-io` lê e escreve `follow`.
+- Avisos que apontam para elementos interiores mudam primeiro de plano (`canvas.setRootElement(canvas.findRoot(id))`).
+
+Instância (`instance.js`) e listas:
+- O viewer incluído já tem *drilldown* (bpmn-js 18): confirmar que marcadores e etiquetas funcionam no plano interior e repintar ao mudar de plano (`root.set`).
+- Etiqueta de `S` no diagrama: `innerDone/innerTotal`.
+- Painel: o cartão de `S` é um grupo — cabeçalho (nome, estado, progresso, prazo, eventos de fronteira, Forçar/Saltar, Reabrir se fechado por facto, «Ver interior») e os cartões interiores indentados por baixo; âmbito fechado → cartões interiores só de leitura.
+- Clicar num cartão ou elemento de outro plano muda o diagrama para esse plano.
+- Cronograma: linha de `S` seguida das interiores, indentadas.
+- Página de tarefas e colunas «ativas»: «`S` › atividade».
+
+#### Fases
+
+Um ramo `feature/seguir-subprocessos`, um commit por fase; a app continua utilizável entre fases porque a opção nasce desligada. No fim, `minor`.
+
+**Fase 1 — Formato e grafo.** `follow` em `toml-io` e `model.rebuildActivities`; travessia recursiva, `parent`/`children` e `scope()` em `bpmn-graph`; `repo.loadWorkflow` e desenhador a aplicar `scope`.
+*Critérios:* `npm test` verde com testes novos — ida e volta do `.toml` com `follow`; `scope` a podar/manter (incluindo aninhados) e os avisos novos; sem `follow`, o grafo efetivo e os avisos dos workflows de exemplo são iguais aos de hoje. `tests/graph.html` com um caso de XML aninhado.
+
+**Fase 2 — Motor.** Tudo o que está em «Motor» e «Instâncias existentes».
+*Critérios:* testes com grafos em objetos simples (`gr()` com `parent`) a cobrir: entrada e conclusão derivada; interior com paralelo; terminal que não é evento de fim; aninhado; interior bloqueado; forçar/saltar/reabrir `S`; reabrir uma atividade interior depois de `S` concluído; retrabalho dentro de `S` e retrabalho exterior que contém `S`; evento de fronteira interrompente em `S` e num filho; prazo `after = S` com base real; `tasks`, `summary`, órfãos; as três linhas da tabela de instâncias existentes e o desligar da opção; `stamp`/cronograma. Todos os testes atuais continuam verdes sem alterações.
+
+**Fase 3 — Desenhador.** Pontos de «Desenhador».
+*Critérios:* em `?demo`, ligar a opção num sub-processo, configurar entregáveis e prazo numa atividade interior, gravar, recarregar e encontrar tudo igual; desligar e voltar a ligar não perde os entregáveis do sub-processo; o resumo de impacto aparece quando há instâncias afetadas; chaves `t()` novas traduzidas (teste de i18n verde).
+
+**Fase 4 — Instância e listas.** Pontos de «Instância e listas».
+*Critérios:* em `?demo`, percorrer um sub-processo seguido do início ao fim: abrir o interior, concluir as atividades (incluindo o ramo paralelo), ver `S` concluir-se e o fluxo exterior avançar; forçar `S` a meio; reabrir uma atividade interior; marcadores, etiquetas e painel coincidem nos dois planos; tarefas e listas mostram «`S` › atividade».
+
+**Fase 5 — Exemplo, documentação e verificação.** Um workflow de `exemplo/` ganha um sub-processo seguido e uma instância a meio (regenerar `exemplo.js`); README e as secções «Grafo e motor»/«Formato dos dados» deste plano atualizados; verificação ponta a ponta em Chrome (`?demo` e pasta real) e modo só de leitura.
+*Critérios:* `npm test` verde; consola sem erros; os dois fluxos de trabalho de referência abrem sem avisos novos com a opção desligada.
+
+Depois de publicar (manual, na app, fora das fases): ligar a opção em `ccp-ajuste-direto` e `consulta-previa`, recriar os quatro entregáveis de «Preparação e autorização» nas atividades interiores e atribuir-lhes departamentos.
+
+#### Fora de âmbito
+
+Sub-processos ad hoc e de evento; `callActivity` para outro workflow; evento de fim «terminate»; mover entregáveis do sub-processo para o interior preservando os vistos das instâncias; herança de responsáveis/departamentos do sub-processo para o interior.
+
+#### Modelo e esforço por fase
+
+Se a fase 2 falhar os critérios à segunda tentativa, repeti-la com Fable em *high*; nas restantes, subir para Opus.
+
+| Fase | Modelo aconselhado | Esforço aconselhado |
+|---|---|---|
+| 1. Formato e grafo | Sonnet | medium |
+| 2. Motor | Opus | high |
+| 3. Desenhador | Sonnet | medium |
+| 4. Instância e listas | Sonnet | high |
+| 5. Exemplo, documentação e verificação | Sonnet | medium |
