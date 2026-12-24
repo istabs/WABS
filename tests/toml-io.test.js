@@ -7,6 +7,18 @@ const io = require('../app/js/toml-io.js');
 
 const EX = path.join(__dirname, '..', 'exemplo');
 const read = (...p) => fs.readFileSync(path.join(EX, ...p), 'utf8');
+const model = require('../app/js/model.js');
+
+test('departamentos fazem round-trip em users.toml e nas atividades do workflow', () => {
+  const users = [{ id: 'a', name: 'A' }], deps = [{ id: 'd', name: 'Dep', members: ['a'] }];
+  const text = io.serializeUsers(users, deps);
+  assert.deepEqual(io.parseUsers(text), users);
+  assert.deepEqual(io.parseDepartments(text), deps);
+  const wf = io.parseWorkflow('schema = 1\nid = "w"\n[activities.A]\ndepartments = ["d", "d", ""]\n');
+  assert.deepEqual(wf.activities.A.departments, ['d']);
+  assert.deepEqual(io.parseWorkflow(io.serializeWorkflow(wf)).activities.A.departments, ['d']);
+  assert.deepEqual(model.rebuildActivities(wf.activities, [{ id: 'A', name: 'x', dataInputs: [] }]).A.departments, ['d']);
+});
 
 test('workflow de exemplo: serialize(parse(f)) === f', () => {
   const f = read('workflows', 'admissao.toml');

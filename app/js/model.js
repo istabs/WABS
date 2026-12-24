@@ -228,6 +228,7 @@
       if (!cfg && !(n.dataInputs || []).length) return;
       var a = { name: n.name || '' };
       if (cfg && cfg.deadline) a.deadline = Object.assign({}, cfg.deadline);
+      if (cfg && cfg.departments && cfg.departments.length) a.departments = cfg.departments.slice();
       if (cfg && cfg.assignees && cfg.assignees.length) a.assignees = cfg.assignees.slice();
       a.inputs = storedInputs(cfg, n.dataInputs);
       out[n.id] = a;

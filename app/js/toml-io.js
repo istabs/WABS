@@ -120,6 +120,8 @@
       });
       var dl = a.deadline === undefined ? null : parseDeadline(a.deadline);
       if (dl) act.deadline = dl;
+      var deps = idList(a.departments);
+      if (deps && deps.length) act.departments = deps;
       var asg = idList(a.assignees);   // responsáveis habituais (ids de users.toml)
       if (asg && asg.length) act.assignees = asg;
       wf.activities[aid] = act;
@@ -205,6 +207,16 @@
     }).map(function (u) { return { id: str(u.id), name: str(u.name) || str(u.id) }; });
   }
 
+  // users.toml -> [{id, name, members: [ids de utilizadores]}]
+  function parseDepartments(text) {
+    var raw = T.parse(text), seen = Object.create(null);
+    return (Array.isArray(raw.departments) ? raw.departments : []).map(obj).filter(function (d) {
+      var id = str(d.id);
+      if (!id || seen[id]) return false;
+      return (seen[id] = true);
+    }).map(function (d) { return { id: str(d.id), name: str(d.name) || str(d.id), members: idList(d.members) || [] }; });
+  }
+
   /* ------------------------------ escrita ------------------------------ */
 
   var ESC = { '\\': '\\\\', '"': '\\"', '\b': '\\b', '\t': '\\t', '\n': '\\n', '\f': '\\f', '\r': '\\r' };
@@ -256,9 +268,11 @@
 
   function assigneesLine(ids) { return 'assignees = [' + ids.map(q).join(', ') + ']'; }
 
-  function serializeUsers(users) {
+  function serializeUsers(users, departments) {
     return ['schema = 1'].concat((users || []).map(function (u) {
       return ['[[users]]', kv('id', q(u.id)), kv('name', q(u.name || u.id))].join('\n');
+    }), (departments || []).map(function (d) {
+      return ['[[departments]]', kv('id', q(d.id)), kv('name', q(d.name || d.id)), 'members = [' + (d.members || []).map(q).join(', ') + ']'].join('\n');
     })).join('\n\n') + '\n';
   }
 
@@ -275,6 +289,7 @@
       var l = ['[activities.' + key(aid) + ']'];
       if (a.name) l.push(kv('name', q(a.name)));
       if (a.deadline) l.push(deadlineLine(a.deadline));
+      if (a.departments && a.departments.length) l.push('departments = [' + a.departments.map(q).join(', ') + ']');
       if (a.assignees && a.assignees.length) l.push(assigneesLine(a.assignees));
       if (a.inputs && a.inputs.length) {
         l.push('inputs = [');
@@ -351,6 +366,7 @@
     parseWorkflow: parseWorkflow,
     parseInstance: parseInstance,
     parseUsers: parseUsers,
+    parseDepartments: parseDepartments,
     serializeUsers: serializeUsers,
     serializeWorkflow: serializeWorkflow,
     serializeInstance: serializeInstance

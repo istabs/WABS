@@ -285,6 +285,20 @@
         h('p', { class: 'muted small' }, t('Depois de vencido, o evento fica em destaque na instância (a atividade passa a amarela, ou a vermelha se o evento a interrompe); o disparo continua a ser manual.')));
     }
 
+    function departmentChecks(ids, onchange) {
+      var cur = (ids || []).slice();
+      var all = ui.people.departments().map(function (d) { return d.id; });
+      all = all.concat(cur.filter(function (x) { return all.indexOf(x) < 0; }));
+      if (!all.length) return h('p', { class: 'muted small' }, t('Ainda não há departamentos nesta pasta.') + ' ', h('a', { href: ui.router.href('users') }, t('Gerir utilizadores')));
+      return h('div', { class: 'people-checks' }, all.map(function (dep) {
+        return h('label', null, h('input', { type: 'checkbox', value: dep, 'data-department': dep, checked: cur.indexOf(dep) >= 0, disabled: ro, onchange: function (e) {
+          cur = cur.filter(function (x) { return x !== dep; });
+          if (e.target.checked) cur.push(dep);
+          onchange(cur.slice());
+        } }), ui.people.departmentName(dep));
+      }));
+    }
+
     function renderActivityConfig(element) {
       var box = panelEl.querySelector('[data-role=activity]');
       if (!box) return;
@@ -406,11 +420,16 @@
       fill(box,
         h('h3', null, t('Prazo')),
         deadlineBox(),
+        h('h3', null, t('Departamentos')),
+        departmentChecks(cfg && cfg.departments, function (ids) {
+          if (ids.length) ensureCfg(aid).departments = ids; else delete ensureCfg(aid).departments;
+          changed(); rerender();
+        }),
         h('h3', null, t('Responsáveis')),
         ui.people.checks(cfg && cfg.assignees, ro, function (ids) {
           if (ids.length) ensureCfg(aid).assignees = ids; else delete ensureCfg(aid).assignees;
           changed();
-        }),
+        }, cfg && cfg.departments),
         h('p', { class: 'muted small' }, t('Responsáveis habituais; podem ser trocados em cada instância.')),
         h('h3', null, t('Entregáveis') + ' ', h('span', { class: 'muted' }, '(' + inputs.length + ')')),
         inputs.length ? list : h('p', { class: 'muted small' }, t('Sem entregáveis.')),

@@ -134,6 +134,10 @@ so changing a deadline in the workflow updates every case at once. Deadlines hav
 **Users.** The **Users** tab keeps the list of people of the data folder (`users.toml`). Each person has a name and a fixed identifier.
 Removing someone does not change existing assignments: they show "*id* (removed)" until you change them.
 
+**Departments.** The same tab groups users into departments. In the editor, an activity can have one or several departments:
+then only their members are offered as assignees, both in the workflow and in each instance. People already assigned who are
+not members stay assigned, marked "outside the departments". An activity without departments offers everyone.
+
 **Assignees.** In the editor, select an activity and tick its usual **Assignees** (one or several). Every instance follows the workflow,
 so changing an assignee there updates all the cases at once. On the instance page, **Change…** assigns other people, or nobody, in that case only;
 **Restore from workflow** undoes it. These changes are kept in the history. Any assignee, or anyone else, can complete the activity.
@@ -272,6 +276,11 @@ schema = 1
 [[users]]
 id = "ana-costa"                                # used in `assignees`; never changes
 name = "Ana Costa"
+
+[[departments]]
+id = "financeira"                               # used in `departments` of a workflow activity
+name = "Financeira"
+members = ["ana-costa"]
 ```
 
 ## Links to documents

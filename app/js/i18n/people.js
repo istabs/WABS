@@ -3,6 +3,22 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Departamentos': { en: 'Departments', fr: 'Services', de: 'Abteilungen' },
+    'Novo departamento': { en: 'New department', fr: 'Nouveau service', de: 'Neue Abteilung' },
+    'Departamento criado.': { en: 'Department created.', fr: 'Service créé.', de: 'Abteilung erstellt.' },
+    'Departamento removido.': { en: 'Department removed.', fr: 'Service retiré.', de: 'Abteilung entfernt.' },
+    'Remover departamento': { en: 'Remove department', fr: 'Retirer le service', de: 'Abteilung entfernen' },
+    'Já existe um departamento com este nome.': { en: 'There is already a department with this name.', fr: 'Il existe déjà un service avec ce nom.', de: 'Es gibt bereits eine Abteilung mit diesem Namen.' },
+    'Membros': { en: 'Members', fr: 'Membres', de: 'Mitglieder' },
+    'Membros…': { en: 'Members…', fr: 'Membres…', de: 'Mitglieder…' },
+    'Membros de «{name}»': { en: 'Members of "{name}"', fr: 'Membres de « {name} »', de: 'Mitglieder von „{name}“' },
+    'Membros alterados.': { en: 'Members changed.', fr: 'Membres modifiés.', de: 'Mitglieder geändert.' },
+    'Sem membros': { en: 'No members', fr: 'Aucun membre', de: 'Keine Mitglieder' },
+    'Ainda não há departamentos nesta pasta.': { en: 'There are no departments in this folder yet.', fr: 'Il n\'y a pas encore de services dans ce dossier.', de: 'In diesem Ordner gibt es noch keine Abteilungen.' },
+    'Os departamentos desta atividade não têm utilizadores.': { en: 'The departments of this activity have no users.', fr: 'Les services de cette activité n\'ont pas d\'utilisateurs.', de: 'Die Abteilungen dieser Aktivität haben keine Benutzer.' },
+    '(fora dos departamentos)': { en: '(outside the departments)', fr: '(hors des services)', de: '(außerhalb der Abteilungen)' },
+    'Grupos de utilizadores. Numa atividade com departamentos, só os seus membros podem ser escolhidos como responsáveis.': { en: 'Groups of users. In an activity with departments, only their members can be chosen as assignees.', fr: 'Groupes d\'utilisateurs. Dans une activité avec des services, seuls leurs membres peuvent être choisis comme responsables.', de: 'Benutzergruppen. In einer Aktivität mit Abteilungen können nur deren Mitglieder als Zuständige gewählt werden.' },
+    'Remover «{name}»? Os utilizadores mantêm-se. As atividades que o indicam passam a mostrar «{id} (removido)».': { en: 'Remove "{name}"? The users are kept. Activities that list it will show "{id} (removed)".', fr: 'Retirer « {name} » ? Les utilisateurs sont conservés. Les activités qui l\'indiquent afficheront « {id} (retiré) ».', de: '„{name}“ entfernen? Die Benutzer bleiben erhalten. Aktivitäten, die sie angeben, zeigen dann „{id} (entfernt)“.' },
     'utilizadores: versão de esquema não suportada ({s})': { en: 'users: unsupported schema version ({s})', fr: 'utilisateurs : version de schéma non prise en charge ({s})', de: 'Benutzer: nicht unterstützte Schemaversion ({s})' },
     '{id} (removido)': { en: '{id} (removed)', fr: '{id} (retiré)', de: '{id} (entfernt)' },
     'Sem responsável': { en: 'Unassigned', fr: 'Sans responsable', de: 'Nicht zugewiesen' },
