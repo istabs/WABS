@@ -77,8 +77,14 @@
     var r = await this._read(USERS);
     return r ? io.parseUsers(r.text) : [];
   };
+  // Departamentos (grupos de utilizadores), no mesmo ficheiro
+  Repo.prototype.loadDepartments = async function () {
+    var r = await this._read(USERS);
+    return r ? io.parseDepartments(r.text) : [];
+  };
+  // Grava o ficheiro inteiro: `opts.departments` tem de trazer os departamentos a manter
   Repo.prototype.saveUsers = async function (users, opts) {
-    await this._write(USERS, io.serializeUsers(users), !!(opts && opts.force));
+    await this._write(USERS, io.serializeUsers(users, opts && opts.departments), !!(opts && opts.force));
     return users;
   };
 

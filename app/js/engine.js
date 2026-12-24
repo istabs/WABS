@@ -164,6 +164,7 @@
         s.deadline = deadlines[id] || null;
         s.reachable = false;
         // responsáveis: os da instância, se definidos ([] = ninguém), senão os habituais do workflow
+        s.departments = ((cfg && cfg.departments) || []).slice();
         s.assigneesOverridden = Array.isArray(f.assignees);
         s.assignees = (s.assigneesOverridden ? f.assignees : (cfg && cfg.assignees) || []).slice();
       }

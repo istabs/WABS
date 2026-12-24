@@ -293,11 +293,13 @@
 
     // Responsáveis da atividade: os do workflow, ou os trocados nesta instância
     function peopleLine(n) {
-      return h('div', { class: 'note-line people-line' }, t('Responsáveis') + ': ', ui.people.tags(n.assignees),
+      return h('div', { class: 'note-line people-line' },
+        n.departments.length > 0 && h('div', null, t('Departamentos') + ': ' + ui.people.departmentNames(n.departments)),
+        t('Responsáveis') + ': ', ui.people.tags(n.assignees),
         can() && h('button', { type: 'button', class: 'link small', 'data-act': 'assign', onclick: async function () {
           var next = n.assignees;
           var ok = await ui.confirm({ title: t('Responsáveis de «{name}»', { name: n.name || n.id }), ok: t('Guardar'),
-            body: ui.people.checks(n.assignees, false, function (ids) { next = ids; }) });
+            body: ui.people.checks(n.assignees, false, function (ids) { next = ids; }, n.departments) });
           if (ok) act('setAssignees', { activity: n.id, assignees: next });
         } }, t('Alterar…')),
         can() && n.assigneesOverridden && h('button', { type: 'button', class: 'link small', 'data-act': 'unassign', onclick: function () {
