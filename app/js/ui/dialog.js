@@ -42,6 +42,23 @@
     canvas.viewbox({ x: x, y: inner.y - FIT_PAD, width: outer.width, height: outer.height });
   };
 
+  var ZOOM_STEP = 1.25, ZOOM_MIN = 0.2, ZOOM_MAX = 4;
+
+  /* Botões de aproximar/afastar, centrados na vista; `getCanvas` porque o diagrama carrega depois. */
+  ui.zoomButtons = function (getCanvas) {
+    function zoomBy(factor) {
+      var canvas = getCanvas();
+      if (!canvas) return;
+      var outer = canvas.viewbox().outer;
+      var scale = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, canvas.zoom() * factor));
+      canvas.zoom(scale, { x: outer.width / 2, y: outer.height / 2 });
+    }
+    return [
+      h('button', { type: 'button', class: 'fit-btn fit-btn-2', title: t('Aproximar'), 'aria-label': t('Aproximar'), onclick: function () { zoomBy(ZOOM_STEP); } }, '+'),
+      h('button', { type: 'button', class: 'fit-btn fit-btn-3', title: t('Afastar'), 'aria-label': t('Afastar'), onclick: function () { zoomBy(1 / ZOOM_STEP); } }, '−')
+    ];
+  };
+
   // Divisória arrastável à esquerda de um painel lateral; a largura fica guardada entre visitas.
   ui.splitter = function (panel, onResize) {
     var key = 'wabs.panelWidth', min = 260;
