@@ -602,7 +602,7 @@
         var norm = model.normalizeValue(inp.type, v, inp.options);
         if (norm === null) throw new Error(inp.type === 'date' || inp.type === 'today' ? t('Data inválida (use AAAA-MM-DD).') : inp.type === 'list' ? t('Opção inválida.') : (inp.type === 'money' ? t('Valor inválido (use o formato 1.234,50 €).') : inp.type === 'real' ? t('Número real inválido (use o formato 1.234,56).') : t('Número inteiro inválido (use o formato 1.234).')));
         var bad = model.checkRange(inp, norm);
-        if (bad) throw new Error(bad);
+        if (bad && !model.limitsWarn(inp)) throw new Error(bad);
         v = norm;
       }
       if (c[field] === v) return instance;

@@ -270,6 +270,23 @@
         onclick: function () { act('setCheckValue', { activity: n.id, input: i.id, value: '' }); } }, t('↺ calculado'));
     }
 
+    // Valor (registado ou calculado) fora dos limites: aviso, ou erro se os limites são obrigatórios
+    function rangeMsg(i, canon) {
+      var msg = WF.model.checkRange(i, canon);
+      return msg ? h('span', { class: 'range-msg ' + (WF.model.limitsWarn(i) ? 'warn' : 'bad'), role: 'status' }, msg) : null;
+    }
+
+    // Valor recusado por limites obrigatórios: fica no campo para se corrigir, assinalado como não gravado
+    function markRejected(i, input) {
+      var extra = input.parentNode, old = extra.querySelector('.range-msg');
+      if (old) old.remove();
+      input.removeAttribute('aria-invalid');
+      var canon = WF.model.normalizeValue(i.type, input.value);
+      if (i.type !== 'money' || canon === null || WF.model.limitsWarn(i) || !WF.model.checkRange(i, canon)) return;
+      input.setAttribute('aria-invalid', 'true');
+      extra.insertBefore(rangeMsg(i, canon), input.nextSibling);
+    }
+
     function checklist(n, editable) {
       return h('ul', { class: 'checklist' }, n.inputs.map(function (i) {
         var c = n.checks[i.id] || { checked: false, uri: '', note: '', value: '' };
@@ -287,8 +304,9 @@
               onchange: function (e) { act('setCheckValue', { activity: n.id, input: i.id, value: e.target.value }, { quiet: true }); } }),
             (i.type === 'money' || i.type === 'number' || i.type === 'real') && h('input', { type: 'text', class: 'value', inputmode: i.type === 'number' ? 'numeric' : 'decimal', placeholder: i.type === 'money' ? '0,00 €' : i.type === 'number' ? '0' : '0,0',
               value: WF.model.displayValue(i.type, c.value || (n.calc && n.calc[i.id]) || ''), title: calcTitle(n, i, c), disabled: !editable,
-              onchange: function (e) { act('setCheckValue', { activity: n.id, input: i.id, value: e.target.value }); } }),
+              onchange: function (e) { markRejected(i, e.target); act('setCheckValue', { activity: n.id, input: i.id, value: e.target.value }); } }),
             (i.type === 'date' || i.type === 'today' || i.type === 'money' || i.type === 'number' || i.type === 'real') && resetCalc(n, i, c),
+            i.type === 'money' && rangeMsg(i, c.value || (n.calc && n.calc[i.id]) || ''),
             i.type === 'list' && listSelect(n, i, c, editable),
             i.type === 'checklist' && multiBox(n, i, c, editable),
             i.type !== 'bool' && !(n.done && !c.note) && h('input', { type: 'text', class: 'note', placeholder: i.type === 'text' ? t('Texto') : t('Nota'), value: c.note || '', disabled: !editable,
@@ -562,6 +580,7 @@
           rows.push(h('li', null,
             h('strong', null, (c.uri && link(c.uri, i.label || t('(sem nome)'), 'doc-link')) || i.label || t('(sem nome)')),
             val && h('span', { class: 'deliv-val' }, ': ' + val),
+            i.type === 'money' && rangeMsg(i, eff),
             c.note && h('span', { class: 'muted' }, ' — ' + c.note),
             null));
         });

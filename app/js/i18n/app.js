@@ -20,6 +20,8 @@
     'Ciclo entre fórmulas: {path}': { en: 'Formula cycle: {path}', fr: 'Cycle entre formules : {path}', de: 'Zyklus zwischen Formeln: {path}' },
     'O valor tem de ser pelo menos {min}.': { en: 'The value must be at least {min}.', fr: 'La valeur doit être au moins {min}.', de: 'Der Wert muss mindestens {min} betragen.' },
     'O valor tem de ser no máximo {max}.': { en: 'The value must be at most {max}.', fr: 'La valeur doit être au plus {max}.', de: 'Der Wert darf höchstens {max} betragen.' },
+    'Atenção: valor abaixo do mínimo de {min}.': { en: 'Warning: value below the minimum of {min}.', fr: 'Attention : valeur inférieure au minimum de {min}.', de: 'Achtung: Wert unter dem Minimum von {min}.' },
+    'Atenção: valor acima do máximo de {max}.': { en: 'Warning: value above the maximum of {max}.', fr: 'Attention : valeur supérieure au maximum de {max}.', de: 'Achtung: Wert über dem Maximum von {max}.' },
     'O entregável «{name}» da atividade «{label}» tem o mínimo maior que o máximo.': { en: 'Deliverable "{name}" of activity "{label}" has a minimum greater than its maximum.', fr: 'Le deliverable «{name}» de l\'activité «{label}» a un minimum supérieur à son maximum.', de: 'Das Deliverable „{name}“ der Aktivität „{label}“ hat ein Minimum größer als das Maximum.' },
     'Data': { en: 'Date', fr: 'Date', de: 'Datum' },
     'Data de criação da instância': { en: 'Instance creation date', fr: 'Date de création de l\'instance', de: 'Erstellungsdatum der Instanz' },

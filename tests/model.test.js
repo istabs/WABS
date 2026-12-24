@@ -121,6 +121,16 @@ test('tipos número (inteiro) e real', () => {
   assert.equal(m.displayValue('money', '1234.50'), '1.234,50 €');
 });
 
+test('limites de dinheiro que só avisam', () => {
+  const r = m.effectiveInputs({ inputs: [{ id: 'a', label: 'A', type: 'money', min: 10, max: 100, limits: 'warn' },
+    { id: 'b', label: 'B', type: 'money', max: 100 }, { id: 'c', label: 'C', type: 'number', max: 100, limits: 'warn' }] }, []);
+  assert.deepEqual(r.map(i => i.limits), ['warn', undefined, undefined]);
+  assert.match(m.checkRange(r[0], '5.00'), /abaixo do mínimo|below the minimum/);
+  assert.match(m.checkRange(r[0], '100.01'), /acima do máximo|above the maximum/);
+  assert.equal(m.checkRange(r[0], '50.00'), '');
+  assert.match(m.checkRange(r[1], '100.01'), /no máximo|at most/);
+});
+
 test('limites min/max em número e dinheiro', () => {
   const cfg = { inputs: [{ id: 'n', label: 'N', type: 'real', min: 1, max: 10 }, { id: 't', label: 'T', type: 'text', min: 5 }] };
   const r = m.storedInputs(cfg, []);
