@@ -182,6 +182,7 @@
         s.ruleOk = ruleOk(reqChecked, req.length);
         s.ruleText = ruleText(reqChecked, req.length);
         s.done = f.done || '';
+        s.doneDayOnly = !!(f.done && f.doneDayOnly);   // só o dia foi indicado (hora assumida: 12:00)
         s.forced = !!(f.done && f.forced);
         s.skipped = !!(f.done && f.skipped);
         s.ahead = false;
@@ -285,6 +286,7 @@
       entered.slice().forEach(function (sid) {
         if (fired[sid] || !innerFinished(sid)) return;
         st[sid].done = innerDoneAt(sid);
+        st[sid].doneDayOnly = graph.nodes[sid].children.some(function (k) { return st[k].doneDayOnly && st[k].done === st[sid].done; });
         st[sid].auto = true;
         boundariesOf(sid).forEach(function (b) { st[b].armed = false; });
         fire(sid, graph.nodes[sid].outgoing);
@@ -543,7 +545,7 @@
   // Apaga a conclusão de uma atividade (mantém os vistos); num sub-processo seguido, também a de todo o interior
   function resetActivity(graph, inst, aid) {
     var a = inst.activities[aid], follow = graph.nodes[aid].follow;
-    if (a) { a.done = ''; a.forced = false; a.skipped = false; a.started = ''; }
+    if (a) { a.done = ''; a.forced = false; a.skipped = false; a.started = ''; delete a.doneDayOnly; delete a.startedDayOnly; }
     if (a || follow) clearBoundaries(graph, inst, aid);
     prune(inst, aid);
     if (follow) graph.nodes[aid].children.forEach(function (k) {
@@ -619,7 +621,7 @@
     if (!s.ruleOk) throw new Error(t('A condição dos entregáveis não está cumprida ({rule}).', { rule: s.ruleText }));
     var ctx = begin(instance, args);
     var a = factsOf(ctx.inst, args.activity);
-    a.done = ctx.now; a.forced = false; a.skipped = false;
+    a.done = ctx.now; a.forced = false; a.skipped = false; delete a.doneDayOnly;
     return finish(ctx, 'complete', args.activity, args.note);
   }
 
@@ -632,7 +634,7 @@
       if (!note) throw new Error(t('É obrigatório indicar uma justificação.'));
       var ctx = begin(instance, args);
       var a = factsOf(ctx.inst, args.activity);
-      a.done = ctx.now; a.forced = true; a.skipped = skipped;
+      a.done = ctx.now; a.forced = true; a.skipped = skipped; delete a.doneDayOnly;
       return finish(ctx, skipped ? 'skip' : 'force', args.activity, note);
     };
   }
@@ -645,41 +647,54 @@
     var ctx = begin(instance, args);
     var a = factsOf(ctx.inst, args.activity);
     a.done = ''; a.forced = false; a.skipped = false; a.started = '';
+    delete a.doneDayOnly; delete a.startedDayOnly;
     clearBoundaries(graph, ctx.inst, args.activity);
     prune(ctx.inst, args.activity);
     return finish(ctx, 'reopen', args.activity, args.note);
   }
 
-  // Edita a data/hora de conclusão de uma atividade concluída. args: {activity, at: ISO UTC, note?}
+  // `a` anterior a `b`? Se um deles só tem o dia, comparam-se os dias (as 12:00 assumidas não contam).
+  function earlier(a, b, dayOnly) { return dayOnly ? util.localDate(a) < util.localDate(b) : Date.parse(a) < Date.parse(b); }
+
+  // Edita a data de conclusão de uma atividade concluída.
+  // args: {activity, at: ISO UTC, dayOnly?: só o dia foi indicado (`at` são as 12:00 locais), note?}
   function setDone(graph, workflow, instance, args) {
     notCancelled(instance);
     var s = activityState(graph, workflow, instance, args.activity);
     notFollowed(graph, args.activity);
     if (!s.done) throw new Error(t('A atividade não está concluída.'));
     var at = String(args.at || '');
-    var ms = Date.parse(at);
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(ms)) throw new Error(t('Data/hora inválida.'));
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error(t('Data/hora inválida.'));
     var st = startOf(instance, args.activity);
-    if (st && ms < Date.parse(st)) throw new Error(t('A conclusão não pode ser anterior ao início da atividade.'));
-    if (at === s.done) return instance;
+    var dayOnly = !!args.dayOnly, f = instance.activities[args.activity] || {};
+    if (st && earlier(at, st, dayOnly || !!f.startedDayOnly)) throw new Error(t('A conclusão não pode ser anterior ao início da atividade.'));
+    if (at === s.done && dayOnly === !!f.doneDayOnly) return instance;
     var ctx = begin(instance, args);
-    ctx.inst.activities[args.activity].done = at;
-    return finish(ctx, 'redate', args.activity, s.done + ' → ' + at);
+    var a = ctx.inst.activities[args.activity];
+    a.done = at;
+    if (dayOnly) a.doneDayOnly = true; else delete a.doneDayOnly;
+    return finish(ctx, 'redate', args.activity, logDate(s.done, f.doneDayOnly) + ' → ' + logDate(at, dayOnly));
   }
 
-  // Edita a data/hora de início de uma atividade ativa ou concluída. args: {activity, at: ISO UTC}
+  // No histórico, uma data sem hora fica 'AAAA-MM-DD'
+  function logDate(iso, dayOnly) { return dayOnly ? util.localDate(iso) : iso; }
+
+  // Edita a data de início de uma atividade ativa ou concluída. args: {activity, at: ISO UTC, dayOnly?}
   function setStart(graph, workflow, instance, args) {
     notCancelled(instance);
     var s = activityState(graph, workflow, instance, args.activity);
     if (s.status !== 'active' && !s.done) throw new Error(t('Só é possível editar o início de uma atividade ativa ou concluída.'));
     var at = String(args.at || '');
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error(t('Data/hora inválida.'));
-    if (s.done && Date.parse(at) > Date.parse(s.done)) throw new Error(t('O início não pode ser posterior à conclusão.'));
+    var dayOnly = !!args.dayOnly, f = (instance.activities || {})[args.activity] || {};
+    if (s.done && earlier(s.done, at, dayOnly || s.doneDayOnly)) throw new Error(t('O início não pode ser posterior à conclusão.'));
     var old = startOf(instance, args.activity);
-    if (at === old) return instance;
+    if (at === old && dayOnly === !!f.startedDayOnly) return instance;
     var ctx = begin(instance, args);
-    factsOf(ctx.inst, args.activity).started = at;
-    return finish(ctx, 'redate_start', args.activity, (old || '—') + ' → ' + at);
+    var a = factsOf(ctx.inst, args.activity);
+    a.started = at;
+    if (dayOnly) a.startedDayOnly = true; else delete a.startedDayOnly;
+    return finish(ctx, 'redate_start', args.activity, (old ? logDate(old, f.startedDayOnly) : '—') + ' → ' + logDate(at, dayOnly));
   }
 
   // Disparo manual de um evento de fronteira (ex.: temporizador «1/3 prazo») de uma atividade ativa.
@@ -696,7 +711,7 @@
     ctx.inst.boundaries[b.id] = ctx.now;
     if (b.interrupting) {
       var a = factsOf(ctx.inst, b.attachedTo);
-      a.done = ctx.now; a.forced = true; a.skipped = false;
+      a.done = ctx.now; a.forced = true; a.skipped = false; delete a.doneDayOnly;
       ctx.inst.log.push({ at: ctx.now, event: 'interrupt', element: b.attachedTo, note: b.id });
     }
     return finish(ctx, 'boundary', b.id, args.note);
@@ -878,8 +893,8 @@
     out.forEach(function (g) { lastOf[g.id] = g; });
     Object.keys(lastOf).forEach(function (id) {
       var g = lastOf[id], f = (instance.activities || {})[id];
-      if (g.end && f && f.done) g.end = f.done;
-      if (f && f.started) g.start = f.started;
+      if (g.end && f && f.done) { g.end = f.done; if (f.doneDayOnly) g.endDayOnly = true; }
+      if (f && f.started) { g.start = f.started; if (f.startedDayOnly) g.startDayOnly = true; }
     });
     return out;
   }

@@ -330,6 +330,8 @@ Cada entrada do workflow tem `type` (`text` por omissão, `date` AAAA-MM-DD, `mo
 
 Os tipos numéricos aceitam limites `min`/`max`. Em `money`, `limits = "warn"` torna-os só de aviso: o valor fora deles é aceite e a instância mostra um aviso; sem essa chave são obrigatórios e o valor é recusado. Um valor calculado por fórmula (ou gravado antes de os limites mudarem) fora de limites é assinalado, mas não impede concluir a atividade.
 
+No início e na conclusão de uma atividade basta indicar o dia; sem hora assumem-se as 12:00 locais para cálculos, a hora não é mostrada e a instância guarda `started_day_only`/`done_day_only`. Quando um dos dois só tem o dia, a ordem início/conclusão é verificada por dias.
+
 Tipos `list` (escolha de uma opção) e `checklist` (várias): as opções definem-se no workflow (`options = ["a", "b"]`, uma por linha no desenhador). Na instância, `list` guarda `value` e `checklist` guarda `values = [...]` (pela ordem das opções). Opções entretanto removidas do workflow continuam visíveis, marcadas "(removida)".
 
 ### Seguir o interior de sub-processos (adenda — implementado)

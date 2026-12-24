@@ -93,6 +93,8 @@
     'AAAA-MM-DD HH:MM (hora local)': { en: 'YYYY-MM-DD HH:MM (local time)', fr: 'AAAA-MM-JJ HH:MM (heure locale)', de: 'JJJJ-MM-TT HH:MM (Ortszeit)' },
     'Guardar': { en: 'Save', fr: 'Enregistrer', de: 'Speichern' },
     'Data/hora inválida (use AAAA-MM-DD HH:MM).': { en: 'Invalid date/time (use YYYY-MM-DD HH:MM).', fr: 'Date/heure invalide (utilisez AAAA-MM-JJ HH:MM).', de: 'Ungültiges Datum/Uhrzeit (verwenden Sie JJJJ-MM-TT HH:MM).' },
+    'AAAA-MM-DD, com HH:MM opcional (hora local)': { en: 'YYYY-MM-DD, HH:MM optional (local time)', fr: 'AAAA-MM-JJ, HH:MM facultatif (heure locale)', de: 'JJJJ-MM-TT, HH:MM optional (Ortszeit)' },
+    'Data inválida (use AAAA-MM-DD, com HH:MM opcional).': { en: 'Invalid date (use YYYY-MM-DD, HH:MM optional).', fr: 'Date invalide (utilisez AAAA-MM-JJ, HH:MM facultatif).', de: 'Ungültiges Datum (verwenden Sie JJJJ-MM-TT, HH:MM optional).' },
     'Editar início': { en: 'Edit start', fr: 'Modifier le début', de: 'Start bearbeiten' },
     'Interrompe a atividade e segue o fluxo do evento': { en: 'Interrupts the activity and follows the event flow', fr: 'Interrompt l\'activité et suit le flux de l\'événement', de: 'Unterbricht die Aktivität und folgt dem Ereignisfluss' },
     'Segue o fluxo do evento sem interromper a atividade': { en: 'Follows the event flow without interrupting the activity', fr: 'Suit le flux de l\'événement sans interrompre l\'activité', de: 'Folgt dem Ereignisfluss, ohne die Aktivität zu unterbrechen' },
