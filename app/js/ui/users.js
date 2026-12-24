@@ -96,9 +96,11 @@
             return h('tr', { 'data-department': d.id },
               h('td', null, d.name),
               h('td', null, h('code', null, d.id)),
-              h('td', null, d.members.length ? ui.people.names(d.members) : h('span', { class: 'muted' }, t('Sem membros'))),
+              h('td', null, h('div', { class: 'cell-edit-box' },
+                d.members.length ? h('span', null, ui.people.names(d.members)) : h('span', { class: 'muted' }, '—'),
+                !ctx.readOnly && h('button', { type: 'button', class: 'link cell-edit', 'data-act': 'members', title: t('Editar membros'), 'aria-label': t('Editar membros'),
+                  onclick: function () { editMembers(d); } }, '✎'))),
               h('td', { class: 'actions' }, !ctx.readOnly && [
-                h('button', { class: 'link', 'data-act': 'members', onclick: function () { editMembers(d); } }, t('Membros…')), ' ',
                 h('button', { class: 'link', onclick: function () { renameDepartment(d); } }, t('Mudar o nome')), ' ',
                 h('button', { class: 'link danger', onclick: function () { removeDepartment(d); } }, t('Remover'))]));
           }))) : h('p', { class: 'empty' }, t('Ainda não há departamentos nesta pasta.'))];

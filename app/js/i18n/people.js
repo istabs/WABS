@@ -3,6 +3,7 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Editar membros': { en: 'Edit members', fr: 'Modifier les membres', de: 'Mitglieder bearbeiten' },
     'Departamentos de «{name}»': { en: 'Departments of "{name}"', fr: 'Services de « {name} »', de: 'Abteilungen von „{name}“' },
     'Departamentos alterados.': { en: 'Departments changed.', fr: 'Services modifiés.', de: 'Abteilungen geändert.' },
     'Editar departamentos': { en: 'Edit departments', fr: 'Modifier les services', de: 'Abteilungen bearbeiten' },
@@ -13,10 +14,8 @@
     'Remover departamento': { en: 'Remove department', fr: 'Retirer le service', de: 'Abteilung entfernen' },
     'Já existe um departamento com este nome.': { en: 'There is already a department with this name.', fr: 'Il existe déjà un service avec ce nom.', de: 'Es gibt bereits eine Abteilung mit diesem Namen.' },
     'Membros': { en: 'Members', fr: 'Membres', de: 'Mitglieder' },
-    'Membros…': { en: 'Members…', fr: 'Membres…', de: 'Mitglieder…' },
     'Membros de «{name}»': { en: 'Members of "{name}"', fr: 'Membres de « {name} »', de: 'Mitglieder von „{name}“' },
     'Membros alterados.': { en: 'Members changed.', fr: 'Membres modifiés.', de: 'Mitglieder geändert.' },
-    'Sem membros': { en: 'No members', fr: 'Aucun membre', de: 'Keine Mitglieder' },
     'Ainda não há departamentos nesta pasta.': { en: 'There are no departments in this folder yet.', fr: 'Il n\'y a pas encore de services dans ce dossier.', de: 'In diesem Ordner gibt es noch keine Abteilungen.' },
     'Os departamentos desta atividade não têm utilizadores.': { en: 'The departments of this activity have no users.', fr: 'Les services de cette activité n\'ont pas d\'utilisateurs.', de: 'Die Abteilungen dieser Aktivität haben keine Benutzer.' },
     '(fora dos departamentos)': { en: '(outside the departments)', fr: '(hors des services)', de: '(außerhalb der Abteilungen)' },
