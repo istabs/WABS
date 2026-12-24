@@ -116,7 +116,7 @@
         if (!inner.some(function (k) { return k.kind === 'start'; })) {
           extra.push({ element: id, message: t('O sub-processo {label} não tem evento de início; começa pelos elementos sem entradas.', { label: label(n) }) });
         }
-        if (!inner.some(function (k) { return k.kind !== 'boundary' && !k.outgoing.length; })) {
+        if (!inner.some(function (k) { return k.kind !== 'boundary' && !k.eventTriggered && !k.outgoing.length; })) {
           extra.push({ element: id, message: t('O sub-processo {label} não tem nenhum elemento sem saídas; nunca termina.', { label: label(n) }) });
         }
       } else {

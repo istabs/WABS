@@ -337,7 +337,7 @@ Caso de referência: «Preparação e autorização» em `ccp-ajuste-direto` e `
 2. **O sub-processo seguido não tem checklist nem «Concluir».** Os entregáveis que tiver configurados ficam guardados no `.toml` mas não são usados (aviso no desenhador); desligar a opção recupera-os.
 3. **Fim do interior** = nada ativo nem à espera lá dentro **e** pelo menos um nó sem saídas disparou (evento de fim ou qualquer outro nó terminal). É a regra BPMN de «não restam tokens» e cobre o diagrama de referência.
 4. **Início do interior** = eventos de início do sub-processo; se não houver, os nós sem entradas (aviso no desenhador).
-5. **A conclusão é derivada, não gravada.** A instância continua a guardar só factos; a data de conclusão do sub-processo é a maior data `done` das atividades interiores (recursivo; sem nenhuma, a data de início do sub-processo).
+5. **A conclusão é derivada, não gravada.** A instância continua a guardar só factos; a data de conclusão do sub-processo é a da última conclusão ou decisão de gateway no interior (recursivo), nunca anterior ao início do sub-processo.
 6. **Um facto `done` no próprio sub-processo fecha-o por inteiro** (forçado, saltado, interrompido por evento de fronteira, ou concluído antes de a opção ser ligada): o fluxo segue como hoje e o interior não é executado. É a mesma regra que trata as instâncias existentes.
 7. **Nada é apagado automaticamente** ao ligar/desligar a opção: o que deixa de ter correspondência fica órfão, como nas restantes alterações ao workflow.
 8. Sub-processos dentro de sub-processos: cada um tem a sua opção; o interior de um não seguido é podado com tudo o que contém.
@@ -389,6 +389,7 @@ Ações:
 | `complete(S)`, `setDone(S)` | Erro: conclui-se pelo interior. |
 | `force(S)` / `skip(S)` | Permitido enquanto não concluído; grava o facto e fecha o âmbito. |
 | `reopen(S)` | Com facto: apaga-o e o interior retoma onde estava. Conclusão derivada: erro a indicar que se reabre uma atividade interior. |
+| Qualquer ação num nó interior de `S` fechado | Erro: reabrir `S` primeiro (nós com `closedBy = <id de S>`). |
 | `reopen(interior)` | Como hoje; `S` volta a ativo por derivação e o que está a jusante fica «concluído antecipadamente». |
 | `decide` com retrabalho | Ciclo dentro de `S`: como hoje. Ciclo exterior que contém `S`: além do facto de `S`, limpa o interior (recursivo) — `done`/`forced`/`skipped`/`started` das atividades, decisões e datas dos gateways, eventos de fronteira; mantém os vistos. |
 | `fireBoundary` em `S` | Como hoje; se interrompente, o facto fecha o âmbito. |
@@ -402,7 +403,7 @@ Ações:
 | `S` ativo | Passam a ativas as primeiras atividades interiores; os vistos já feitos em `S` ficam órfãos. |
 | `S` concluído | Continua concluído (decisão 6); interior pendente, só de leitura; vistos de `S` órfãos. |
 
-Desligar a opção: os factos das atividades interiores ficam órfãos e `S` volta a ser uma atividade simples. O resumo de impacto ao gravar já mostra estas mudanças sem alterações (`impact` compara derivações). Hoje só uma instância (de teste) regista este sub-processo.
+Desligar a opção: os factos das atividades interiores ficam órfãos e `S` volta a ser uma atividade simples. O resumo de impacto ao gravar já mostra estas mudanças (`impact` compara derivações). Hoje só uma instância (de teste) regista este sub-processo.
 
 #### Interface
 
