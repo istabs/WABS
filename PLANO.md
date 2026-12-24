@@ -110,6 +110,10 @@ inputs = [
   { id = "in_k3f9aq", label = "Cartão de cidadão", required = false, uri = "https://exemplo.pt/modelos/cc.pdf" },
   { id = "DataObjectReference_0x7", dataObject = true },
 ]
+
+[activities.SubProcess_4d5e6f]
+name = "Preparar posto de trabalho"
+follow = true                        # seguir o interior (ver a adenda sobre sub-processos)
 ```
 
 - `inputs[].id` de entregáveis manuais: aleatório (`in_` + 6 caracteres), nunca reutilizado, estável quando o rótulo muda. `uri` é o link de referência (opcional).
@@ -179,7 +183,7 @@ Eventos de `log`: `create`, `check`, `uncheck`, `complete`, `force`, `skip`, `re
 | `and` | `parallelGateway` |
 | `pass` | eventos intermédios e qualquer outro nó de fluxo |
 
-- Só o nível de topo de cada `process`; o interior de sub-processos é ignorado (aviso). Pools/lanes são apenas visuais; `messageFlow` é ignorado. `inclusiveGateway` e `eventBasedGateway` geram aviso (tratados como `xor`). Eventos de fronteira (`boundaryEvent`) são **disparados manualmente** na instância enquanto a atividade está ativa: facto `[boundaries] <id> = <data>`, eventos de log `boundary` e `interrupt`; interrompentes (por omissão em BPMN) terminam a atividade sem seguir o fluxo normal, os de `cancelActivity="false"` seguem em paralelo. Reabrir a atividade rearma o evento.
+- Os sub-processos são percorridos recursivamente (`parent`/`children`), mas `scope()` só mantém o interior dos que têm `follow`; o dos outros é ignorado (aviso). Pools/lanes são apenas visuais; `messageFlow` é ignorado. `inclusiveGateway` e `eventBasedGateway` geram aviso (tratados como `xor`). Eventos de fronteira (`boundaryEvent`) são **disparados manualmente** na instância enquanto a atividade está ativa: facto `[boundaries] <id> = <data>`, eventos de log `boundary` e `interrupt`; interrompentes (por omissão em BPMN) terminam a atividade sem seguir o fluxo normal, os de `cancelActivity="false"` seguem em paralelo. Reabrir a atividade rearma o evento.
 - `dataInputs` de uma atividade: para cada `dataInputAssociation` filho, o `sourceRef` aponta para um `dataObjectReference`/`dataStoreReference` — recolher `id` e `name`.
 
 ### `engine.js` — derivação (função pura)
@@ -202,6 +206,7 @@ fire(n, fluxos = n.outgoing):  fired += n; estado = done; para cada fluxo: arriv
 ```
 
 - `fired` impede re-disparo, logo ciclos no diagrama não criam ciclos infinitos. Implementar com fila explícita.
+- Sub-processo seguido (`follow`): ao ficar ativo, arrancam os seus nós de início; conclui sozinho quando nada no interior está `active`/`waiting` e foi alcançado um nó sem saída. Fechado por `force`/`skip`/interrupção, o interior fica só de leitura (`closedBy`). Só as atividades folha contam para o progresso e para as tarefas. Detalhe na adenda no fim.
 - Nós nunca alcançados: `pending`. Atividade com `done` mas não alcançada: `pending` com `ahead: true` ("concluída antecipadamente"); passa sozinha quando o fluxo lá chegar.
 - `NodeState` de atividade inclui: `status`, `reached`, `ahead`, `inputs` (lista efetiva), `checked`, `total`, `ruleOk`, `forced`, `skipped`, `stale` (= `done && !ruleOk && !forced` — concluída, mas a condição atual já não é cumprida).
 - Condição (`ruleOk`): todos os entregáveis com `required` estão marcados (sem obrigatórios ⇒ sempre cumprida; `requiredChecked`/`requiredTotal` no `NodeState`). Só contam checks de entregáveis que existem na lista efetiva.
@@ -301,7 +306,7 @@ Copiar este plano para `PLANO.md`. Descarregar `vendor/bpmn-js` e gerar `vendor/
 Resumo de impacto ao gravar um workflow (derivar todas as instâncias antes/depois e listar as que mudam de estado ou ganham órfãos, com confirmação); estados vazios e mensagens de erro; `README.md` (como abrir, formato dos ficheiros, como regenerar `vendor/`, limitações).
 
 ### Fora de âmbito na v1
-Entregáveis ad hoc só de uma instância; saídas de atividades (`dataOutputAssociation`); execução do interior de sub-processos; gateways inclusivos e baseados em eventos; temporizadores; multiutilizador/GitHub (a interface de `storage` já permite acrescentar um adaptador mais tarde).
+Entregáveis ad hoc só de uma instância; saídas de atividades (`dataOutputAssociation`); execução do interior de sub-processos (entretanto feita: ver a adenda no fim); gateways inclusivos e baseados em eventos; temporizadores; multiutilizador/GitHub (a interface de `storage` já permite acrescentar um adaptador mais tarde).
 
 ---
 
@@ -325,7 +330,7 @@ Cada entrada do workflow tem `type` (`text` por omissão, `date` AAAA-MM-DD, `mo
 
 Tipos `list` (escolha de uma opção) e `checklist` (várias): as opções definem-se no workflow (`options = ["a", "b"]`, uma por linha no desenhador). Na instância, `list` guarda `value` e `checklist` guarda `values = [...]` (pela ordem das opções). Opções entretanto removidas do workflow continuam visíveis, marcadas "(removida)".
 
-### Seguir o interior de sub-processos (adenda — plano, por implementar)
+### Seguir o interior de sub-processos (adenda — implementado)
 
 **Objetivo.** Um sub-processo pode ser acompanhado por dentro nas instâncias: as atividades interiores têm estado, entregáveis, prazos e responsáveis próprios, e o sub-processo conclui-se sozinho quando o interior termina. É uma opção por sub-processo, desligada por omissão: sem ela, tudo fica como hoje (uma só atividade, com aviso).
 

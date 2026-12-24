@@ -41,8 +41,8 @@ npm start                # opens http://localhost:8000 — then add ?demo to exp
    git clone https://github.com/istabs/WABS.git WABS && cd WABS
    npm start
    ```
-2. Open `http://localhost:8000/?demo`. The demo loads two sample workflows (*employee onboarding* and a *procurement procedure* with boundary timers)
-   into the browser's private storage, without touching any folder. `?demo=reset` restores it.
+2. Open `http://localhost:8000/?demo`. The demo loads sample workflows (among them *employee onboarding*, a *procurement procedure* with boundary timers and a
+   *holiday request* with a followed sub-process) into the browser's private storage, without touching any folder. `?demo=reset` restores it.
 3. Open an instance. Tick a deliverable, complete an activity, take a decision at a gateway and watch the diagram follow.
 4. Click **Design** on a workflow, select an activity and look at its **Deadline** and **Deliverables**.
 5. When you are ready for real data, leave the demo and choose a **data folder** (new and empty is fine).
@@ -75,6 +75,17 @@ a hyphen between letters is part of the name, so **subtract with spaces** (`$a -
 The calculated value pre-fills the field in the instance; if you change it by hand, your value prevails and a "↺ calculated" button restores it.
 Formulas can be chained; if a variable is missing, there is no calculated value. In the `.toml`: `var = "…"`, `formula = "…"`.
 
+**Sub-processes.** By default a sub-process counts as **one activity**, and what is drawn inside it is only documentation. Select it and tick
+**Follow the inside in instances** (`follow = true` in the `.toml`) to track its inner steps: each inner activity then has its own status,
+deliverables, deadline and assignees. This applies to plain sub-processes and transactions, not to ad hoc or event sub-processes,
+nor to call activities. Nested sub-processes have their own tick.
+
+- The inside starts at its start events (or, without one, at the elements with no incoming flow). The sub-process **completes by itself** when
+  nothing inside is active or waiting and an element with no outgoing flow has been reached; only then does the outer flow continue.
+- It has no deliverables or **Complete** button of its own (deliverables already listed on it are kept, but unused). Its deadline and boundary events still apply.
+- **Force…**, **Skip…** or an interrupting boundary event close it as a whole: the inside becomes read-only until you reopen the sub-process.
+  Once it has completed by itself, reopen an inner activity instead.
+
 ### 2. Run a case
 
 **New instance** (on the workflow page) creates a case to track. The instance page shows the diagram on the left, coloured by state,
@@ -89,6 +100,9 @@ and the work to do on the right:
 - boundary events (e.g. a timer) are triggered by hand on the activity card;
 - **Change…**, next to the assignees, gives the activity to other people in this instance only;
 - **Cancel instance** stops a case without deleting it, and it can be reactivated later.
+
+A followed sub-process appears as a card with its progress (e.g. 2/3) and the cards of its inner activities below it. Choosing an inner activity
+opens the sub-process in the diagram; the breadcrumb at the top of the diagram goes back. In the lists and in **Tasks**, inner activities show as *sub-process › activity*.
 
 Below the cards you find the list of all activities, the **Completed deliverables**, the **Timeline**, free **Notes** and the full **History**.
 
@@ -164,6 +178,8 @@ completed…) is always **calculated** from the current workflow and those facts
 | Deadline added or changed | Recalculated in every instance; colours follow at once |
 | Assignees changed | They change in every instance, except where they were changed for that instance |
 | Rename, move, change the task type | No effect (the ids are kept) |
+| Sub-process set to be followed | Where it is active, its first inner activities become active; where it was already completed, it stays completed. Ticks made on it become orphans |
+| Sub-process no longer followed | It is a single activity again; facts of the inner activities become orphans |
 | Delete and recreate an element | New id: the old one's state becomes orphaned |
 
 Orphans are **never deleted automatically**: if you undo the change to the workflow, the state comes back.
@@ -231,6 +247,10 @@ inputs = [
 name = "Create user account"
 # 3 days after Activity_Docs is actually completed
 deadline = { amount = 3, unit = "days", after = "Activity_Docs", basis = "actual", warn = 1 }
+
+[activities.SubProcess_Setup]
+name = "Set up workstation"
+follow = true                       # sub-process: track the activities inside it
 
 [timers.Event_Reminder]             # id of a boundary timer event in the diagram
 amount = 5

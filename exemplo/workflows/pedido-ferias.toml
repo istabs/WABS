@@ -5,7 +5,7 @@ description = "Pedido, validação e registo de férias de um colaborador"
 path = "Recursos Humanos"
 updated = 2026-12-19T02:12:08Z
 notes = """
-Exemplo simples: uma decisão e prazos curtos encadeados pela conclusão real de cada passo.
+Exemplo simples: uma decisão, um sub-processo seguido por dentro (registo no RH) e prazos curtos encadeados pela conclusão real de cada passo.
 """
 
 [activities.Activity_Submeter]
@@ -27,11 +27,29 @@ inputs = [
 
 [activities.Activity_RH]
 name = "Registar no sistema de RH"
+follow = true
 deadline = { amount = 2, unit = "days", after = "Activity_Validar", basis = "actual", warn = 1 }
+
+[activities.Activity_RH_Saldo]
+name = "Confirmar saldo de dias"
+assignees = ["beatriz-lopes"]
+inputs = [
+  { id = "in_saldo_de_dias_confirmado", label = "Saldo de dias confirmado", type = "bool" },
+]
+
+[activities.Activity_RH_Registo]
+name = "Registar as férias"
 assignees = ["beatriz-lopes"]
 inputs = [
   { id = "in_registo_efetuado_no_sist", label = "Registo efetuado no sistema", type = "bool" },
   { id = "in_dias_de_ferias_descontad", label = "Dias de férias descontados", type = "number", min = 1, max = 30 },
+]
+
+[activities.Activity_RH_Mapa]
+name = "Atualizar o mapa de férias"
+assignees = ["beatriz-lopes"]
+inputs = [
+  { id = "in_mapa_da_equipa_atualizado", label = "Mapa da equipa atualizado", type = "bool" },
 ]
 
 [activities.Activity_Informar]
