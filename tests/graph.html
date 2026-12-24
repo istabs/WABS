@@ -103,14 +103,21 @@
   var NS = 'xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"';
   function wrap(body) { return '<bpmn:definitions ' + NS + ' id="D"><bpmn:process id="P">' + body + '</bpmn:process></bpmn:definitions>'; }
 
-  t('sub-processo: interior ignorado com aviso', function () {
-    var x = G.fromXml(wrap(
-      '<bpmn:startEvent id="S"/><bpmn:subProcess id="SP" name="Sub"><bpmn:startEvent id="S2"/><bpmn:task id="T2"/>' +
-      '<bpmn:sequenceFlow id="f2" sourceRef="S2" targetRef="T2"/></bpmn:subProcess>' +
+  t('sub-processo: interior ignorado com aviso, ou seguido (aninhado)', function () {
+    var full = G.fromXml(wrap(
+      '<bpmn:startEvent id="S"/><bpmn:subProcess id="SP" name="Sub"><bpmn:incoming>f1</bpmn:incoming><bpmn:startEvent id="S2"/>' +
+      '<bpmn:subProcess id="SP2"><bpmn:incoming>f2</bpmn:incoming><bpmn:task id="T3"/></bpmn:subProcess>' +
+      '<bpmn:sequenceFlow id="f2" sourceRef="S2" targetRef="SP2"/></bpmn:subProcess>' +
       '<bpmn:sequenceFlow id="f1" sourceRef="S" targetRef="SP"/>'));
+    assertEq(Object.keys(full.nodes), ['S', 'SP', 'S2', 'SP2', 'T3']);
+    assertEq([full.nodes.SP.children, full.nodes.T3.parent], [['S2', 'SP2'], 'SP2']);
+    var x = G.scope(full, {});
     assertEq(Object.keys(x.nodes), ['S', 'SP']);
-    assertEq(x.nodes.SP.kind, 'activity');
+    assertEq(Object.keys(x.flows), ['f1']);
     assert(x.warnings.some(function (w) { return w.element === 'SP'; }), 'aviso do sub-processo');
+    var y = G.scope(full, { SP: { follow: true } });
+    assertEq(Object.keys(y.nodes), ['S', 'SP', 'S2', 'SP2']);
+    assertEq(Object.keys(y.flows), ['f2', 'f1']);
   });
 
   t('gateways não suportados tratados como exclusivos, com aviso', function () {

@@ -227,6 +227,7 @@
       var cfg = (acts || {})[n.id];
       if (!cfg && !(n.dataInputs || []).length) return;
       var a = { name: n.name || '' };
+      if (cfg && cfg.follow) a.follow = true;
       if (cfg && cfg.deadline) a.deadline = Object.assign({}, cfg.deadline);
       if (cfg && cfg.departments && cfg.departments.length) a.departments = cfg.departments.slice();
       if (cfg && cfg.assignees && cfg.assignees.length) a.assignees = cfg.assignees.slice();

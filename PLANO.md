@@ -357,7 +357,7 @@ Atividades interiores têm a sua tabela `[activities.<id>]` normal (os ids BPMN 
 - `fromDocument` passa a percorrer recursivamente `process` e sub-processos: cada nó interior leva `parent = <id do sub-processo>`; os fluxos interiores entram em `flows`. O sub-processo é emitido antes dos seus filhos (a ordem do documento dá o agrupamento na UI). Deixa de emitir o aviso «interior ignorado».
 - `assemble` aceita e preserva `parent`; cada sub-processo com filhos fica com `children: [ids]`.
 - Nova função pura `scope(graph, activities)` → grafo efetivo: para cada sub-processo com filhos, se `activities[id].follow` marca `follow = true` no nó; senão remove todos os descendentes e respetivos fluxos e acrescenta o aviso «interior ignorado» (com a indicação de que a opção existe). Avisos novos para sub-processo seguido: sem início explícito; sem nenhum nó terminal (nunca termina).
-- Quem chama `fromXml` passa a aplicar `scope` com a configuração do workflow: `repo.loadWorkflow`, e `validate`/`save` do desenhador. Todos os consumidores continuam a ver um grafo plano; só `parent`/`children`/`follow` são novos.
+- Quem chama `fromXml` passa a aplicar `scope` com a configuração do workflow: `repo.loadWorkflow`, e `validate`/`save` do desenhador. Exceção: ao gravar, `rebuildActivities` e `rebuildTimers` usam o grafo completo, para não apagar a configuração das atividades interiores quando a opção está desligada. Todos os consumidores continuam a ver um grafo plano; só `parent`/`children`/`follow` são novos.
 
 #### Motor (`engine.js`)
 

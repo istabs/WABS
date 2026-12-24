@@ -447,7 +447,7 @@
     async function validate() {
       var xml;
       try { xml = (await modeler.saveXML()).xml; } catch (e) { return; }
-      var graph = WF.bpmnGraph.fromXml(xml);
+      var graph = WF.bpmnGraph.scope(WF.bpmnGraph.fromXml(xml), wf.activities);
       var warnings = graph.warnings.slice();
       var byAct = {}, acts = {};
       Object.keys(graph.nodes).forEach(function (nid) {
@@ -503,9 +503,11 @@
 
     async function save() {
       var xml = (await modeler.saveXML({ format: true })).xml;
-      var graph = WF.bpmnGraph.fromXml(xml);
-      var nodes = Object.keys(graph.nodes).map(function (k) { return graph.nodes[k]; }).filter(function (n) { return n.kind === 'activity'; });
-      var out = Object.assign({}, wf, { activities: model.rebuildActivities(wf.activities, nodes), timers: model.rebuildTimers(wf.timers, graph) });
+      // a configuração é reconstruída sobre o diagrama completo, para não perder a do interior não seguido
+      var full = WF.bpmnGraph.fromXml(xml);
+      var nodes = Object.keys(full.nodes).map(function (k) { return full.nodes[k]; }).filter(function (n) { return n.kind === 'activity'; });
+      var out = Object.assign({}, wf, { activities: model.rebuildActivities(wf.activities, nodes), timers: model.rebuildTimers(wf.timers, full) });
+      var graph = WF.bpmnGraph.scope(full, out.activities);
 
       // Resumo de impacto: que instâncias mudam de estado com esta gravação?
       if (saved.graph && !loaded.missingDiagram) {

@@ -118,6 +118,7 @@
         }
         if (last.type === 'list' || last.type === 'checklist') last.options = (Array.isArray(i.options) ? i.options : []).map(str).filter(Boolean);
       });
+      if (a.follow === true) act.follow = true;   // sub-processo: seguir o interior
       var dl = a.deadline === undefined ? null : parseDeadline(a.deadline);
       if (dl) act.deadline = dl;
       var deps = idList(a.departments);
@@ -288,6 +289,7 @@
       var a = wf.activities[aid];
       var l = ['[activities.' + key(aid) + ']'];
       if (a.name) l.push(kv('name', q(a.name)));
+      if (a.follow) l.push(kv('follow', 'true'));
       if (a.deadline) l.push(deadlineLine(a.deadline));
       if (a.departments && a.departments.length) l.push('departments = [' + a.departments.map(q).join(', ') + ']');
       if (a.assignees && a.assignees.length) l.push(assigneesLine(a.assignees));
