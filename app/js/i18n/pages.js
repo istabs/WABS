@@ -91,6 +91,8 @@
     'Substituir o diagrama por um ficheiro .bpmn': { en: 'Replace the diagram with a .bpmn file', fr: 'Remplacer le diagramme par un fichier .bpmn', de: 'Das Diagramm durch eine .bpmn-Datei ersetzen' },
     'Importar .bpmn…': { en: 'Import .bpmn…', fr: 'Importer .bpmn…', de: '.bpmn importieren…' },
     'Tamanho original (100%)': { en: 'Original size (100%)', fr: 'Taille originale (100 %)', de: 'Originalgröße (100 %)' },
+    'Aproximar': { en: 'Zoom in', fr: 'Zoom avant', de: 'Vergrößern' },
+    'Afastar': { en: 'Zoom out', fr: 'Zoom arrière', de: 'Verkleinern' },
     'Ajustar o diagrama à janela': { en: 'Fit diagram to window', fr: 'Ajuster le diagramme à la fenêtre', de: 'Diagramm an Fenster anpassen' },
     'Arrastar para ajustar a largura do painel': { en: 'Drag to resize the panel', fr: 'Faire glisser pour redimensionner le panneau', de: 'Ziehen, um die Panelbreite anzupassen' },
     'Descarregar .bpmn': { en: 'Download .bpmn', fr: 'Télécharger .bpmn', de: '.bpmn herunterladen' },
