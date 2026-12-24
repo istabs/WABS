@@ -64,6 +64,21 @@
     }));
   };
 
+  // Caixas de seleção dos departamentos; ids desconhecidos continuam visíveis, para poderem ser retirados
+  P.departmentChecks = function (ids, disabled, onchange) {
+    var cur = (ids || []).slice();
+    var all = deps.map(function (d) { return d.id; });
+    all = all.concat(cur.filter(function (x) { return all.indexOf(x) < 0; }));
+    if (!all.length) return h('p', { class: 'muted small' }, t('Ainda não há departamentos nesta pasta.') + ' ', h('a', { href: ui.router.href('users') }, t('Gerir utilizadores')));
+    return h('div', { class: 'people-checks' }, all.map(function (dep) {
+      return h('label', null, h('input', { type: 'checkbox', value: dep, 'data-department': dep, checked: cur.indexOf(dep) >= 0, disabled: !!disabled, onchange: function (e) {
+        cur = cur.filter(function (x) { return x !== dep; });
+        if (e.target.checked) cur.push(dep);
+        onchange(cur.slice());
+      } }), P.departmentName(dep));
+    }));
+  };
+
   // Filtro por pessoa: '' (todos), 'me', 'none' (sem responsável) ou 'u:<id>'
   P.options = function (selected) {
     var me = P.me(), o = [['', t('Todas as pessoas')]];

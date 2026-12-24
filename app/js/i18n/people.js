@@ -3,6 +3,9 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Departamentos de «{name}»': { en: 'Departments of "{name}"', fr: 'Services de « {name} »', de: 'Abteilungen von „{name}“' },
+    'Departamentos alterados.': { en: 'Departments changed.', fr: 'Services modifiés.', de: 'Abteilungen geändert.' },
+    'Editar departamentos': { en: 'Edit departments', fr: 'Modifier les services', de: 'Abteilungen bearbeiten' },
     'Departamentos': { en: 'Departments', fr: 'Services', de: 'Abteilungen' },
     'Novo departamento': { en: 'New department', fr: 'Nouveau service', de: 'Neue Abteilung' },
     'Departamento criado.': { en: 'Department created.', fr: 'Service créé.', de: 'Abteilung erstellt.' },

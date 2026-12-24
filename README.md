@@ -134,7 +134,8 @@ so changing a deadline in the workflow updates every case at once. Deadlines hav
 **Users.** The **Users** tab keeps the list of people of the data folder (`users.toml`). Each person has a name and a fixed identifier.
 Removing someone does not change existing assignments: they show "*id* (removed)" until you change them.
 
-**Departments.** The same tab groups users into departments. In the editor, an activity can have one or several departments:
+**Departments.** The same tab groups users into departments: the list of users shows each person's departments, with a button
+to change them, and the list of departments shows their members. In the editor, an activity can have one or several departments:
 then only their members are offered as assignees, both in the workflow and in each instance. People already assigned who are
 not members stay assigned, marked "outside the departments". An activity without departments offers everyone.
 

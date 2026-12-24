@@ -71,6 +71,19 @@
         message: t('Remover «{name}»? Os utilizadores mantêm-se. As atividades que o indicam passam a mostrar «{id} (removido)».', { name: d.name, id: d.id }) });
       if (ok) await save(users, t('Departamento removido.'), departments.filter(function (x) { return x.id !== d.id; }));
     }
+    function departmentsOf(u) { return departments.filter(function (d) { return d.members.indexOf(u.id) >= 0; }).map(function (d) { return d.id; }); }
+    async function editUserDepartments(u) {
+      var next = departmentsOf(u);
+      ui.people.set(users, departments);
+      var ok = await ui.confirm({ title: t('Departamentos de «{name}»', { name: u.name }), ok: t('Guardar'),
+        body: ui.people.departmentChecks(next, false, function (ids) { next = ids; }) });
+      if (!ok) return;
+      await save(users, t('Departamentos alterados.'), departments.map(function (d) {
+        var members = d.members.filter(function (m) { return m !== u.id; }), was = members.length !== d.members.length, is = next.indexOf(d.id) >= 0;
+        if (was === is) return d;   // sem mudança: mantém a ordem dos membros
+        return Object.assign({}, d, { members: is ? members.concat(u.id) : members });
+      }));
+    }
     function departmentsSection() {
       var sortedDeps = departments.slice().sort(function (a, b) { return WF.util.compareValues(a.name, b.name); });
       return [
@@ -99,11 +112,15 @@
         !ctx.readOnly && h('button', { class: 'primary', 'data-act': 'add-user', onclick: add }, t('Novo utilizador'))),
       h('p', { class: 'muted' }, t('Pessoas a quem se podem atribuir atividades. Não há autenticação: qualquer pessoa com acesso à pasta vê e altera tudo.')),
       users.length ? h('table', { class: 'list' },
-        h('thead', null, h('tr', null, h('th', null, t('Nome')), h('th', null, t('Identificador')), h('th'))),
+        h('thead', null, h('tr', null, h('th', null, t('Nome')), h('th', null, t('Identificador')), h('th', null, t('Departamentos')), h('th'))),
         h('tbody', null, sorted.map(function (u) {
           return h('tr', { 'data-user': u.id },
             h('td', null, u.name, u.id === me && h('span', { class: 'person me' }, t('Eu'))),
             h('td', null, h('code', null, u.id)),
+            h('td', null, h('div', { class: 'cell-edit-box' },
+              departmentsOf(u).length ? h('span', null, ui.people.departmentNames(departmentsOf(u))) : h('span', { class: 'muted' }, '—'),
+              !ctx.readOnly && h('button', { type: 'button', class: 'link cell-edit', 'data-act': 'user-departments', title: t('Editar departamentos'), 'aria-label': t('Editar departamentos'),
+                onclick: function () { editUserDepartments(u); } }, '✎'))),
             h('td', { class: 'actions' },
               !ctx.readOnly && h('button', { class: 'link', onclick: function () { rename(u); } }, t('Mudar o nome')), ' ',
               !ctx.readOnly && h('button', { class: 'link danger', onclick: function () { remove(u); } }, t('Remover'))));
