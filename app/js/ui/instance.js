@@ -328,6 +328,21 @@
       return WF.util.nowIso(d);
     }
 
+    // Início/conclusão: basta o dia ('AAAA-MM-DD'); sem hora assumem-se as 12:00 locais. -> {at, dayOnly} ou null
+    function parseWhen(v) {
+      var day = String(v).trim(), dayOnly = /^\d{4}-\d{2}-\d{2}$/.test(day);
+      var at = parseLocal(dayOnly ? day + ' 12:00' : day);
+      return at ? { at: at, dayOnly: dayOnly } : null;
+    }
+    async function editWhen(action, id, title, iso, dayOnly) {
+      var v = await ui.prompt({ title: title, label: t('AAAA-MM-DD, com HH:MM opcional (hora local)'),
+        value: !iso ? '' : dayOnly ? WF.util.localDate(iso) : localStr(iso), ok: t('Guardar') });
+      if (v == null) return;
+      var when = parseWhen(v);
+      if (!when) { ui.toast(t('Data inválida (use AAAA-MM-DD, com HH:MM opcional).'), 'error'); return; }
+      act(action, { activity: id, at: when.at, dayOnly: when.dayOnly });
+    }
+
     // Texto do prazo de uma atividade: «Prazo: 11/12/26 (estimado) — faltam 3 dias» / «… — 2 dias de atraso»
     function deadlineText(n) {
       var dl = n.deadline;
@@ -392,16 +407,12 @@
           : t('Evento «{name}» disparado em {date}.', { name: b.name || b.id, date: ui.fmtDate(b.firedAt) })));
       });
       var buttons = [], startAt = (n.status === 'active' || n.done) ? E.startOf(inst, n.id) : '';
+      var startDayOnly = !!((inst.activities || {})[n.id] || {}).startedDayOnly;
       var inner = n.follow && innerPlaneElement(n.id);
       if (inner) buttons.push(h('button', { 'data-act': 'inner', onclick: function () { showPlane(inner); } }, t('Ver interior')));
       if (canAct(n) && (n.status === 'active' || n.done || (n.follow && n.status === 'waiting'))) {
-        buttons.push(h('button', { 'data-act': 'redate-start', onclick: async function () {
-          var v = await ui.prompt({ title: t('Data de início de «{name}»', { name: n.name || n.id }), label: t('AAAA-MM-DD HH:MM (hora local)'),
-            value: startAt ? localStr(startAt) : '', ok: t('Guardar') });
-          if (v == null) return;
-          var iso = parseLocal(v);
-          if (!iso) { ui.toast(t('Data/hora inválida (use AAAA-MM-DD HH:MM).'), 'error'); return; }
-          act('setStart', { activity: n.id, at: iso });
+        buttons.push(h('button', { 'data-act': 'redate-start', onclick: function () {
+          editWhen('setStart', n.id, t('Data de início de «{name}»', { name: n.name || n.id }), startAt, startDayOnly);
         } }, t('Editar início')));
       }
       if (canAct(n)) {
@@ -427,13 +438,8 @@
             if (note) act('skip', { activity: n.id, note: note });
           } }, t('Saltar…')));
         } else {
-          if (!n.follow) buttons.push(h('button', { 'data-act': 'redate', onclick: async function () {
-            var v = await ui.prompt({ title: t('Data de conclusão de «{name}»', { name: n.name || n.id }), label: t('AAAA-MM-DD HH:MM (hora local)'),
-              value: localStr(n.done), ok: t('Guardar') });
-            if (v == null) return;
-            var iso = parseLocal(v);
-            if (!iso) { ui.toast(t('Data/hora inválida (use AAAA-MM-DD HH:MM).'), 'error'); return; }
-            act('setDone', { activity: n.id, at: iso });
+          if (!n.follow) buttons.push(h('button', { 'data-act': 'redate', onclick: function () {
+            editWhen('setDone', n.id, t('Data de conclusão de «{name}»', { name: n.name || n.id }), n.done, n.doneDayOnly);
           } }, t('Editar data')));
           // a conclusão derivada desfaz-se reabrindo uma atividade interior
           if (!n.auto) buttons.push(h('button', { 'data-act': 'reopen', onclick: function () { act('reopen', { activity: n.id }); } }, t('Reabrir')));
@@ -442,8 +448,8 @@
       return h('section', { class: 'card st-' + n.status + (n.follow ? ' subprocess' : '') + (al.byId[n.id] ? ' al-' + al.byId[n.id] : '') + (selected === n.id ? ' selected' : ''), 'data-activity': n.id, onclick: pickCard(n.id) },
         h('div', { class: 'card-head' }, h('h3', null, n.name || n.id), stateBadge(n)),
         !n.follow && peopleLine(n),
-        startAt && h('div', { class: 'note-line' }, t('Iniciada em {date}', { date: ui.fmtDate(startAt) })),
-        n.done && h('div', { class: 'note-line' }, t('Concluída em {date}', { date: ui.fmtDate(n.done) })),
+        startAt && h('div', { class: 'note-line' }, t('Iniciada em {date}', { date: ui.fmtWhen(startAt, startDayOnly) })),
+        n.done && h('div', { class: 'note-line' }, t('Concluída em {date}', { date: ui.fmtWhen(n.done, n.doneDayOnly) })),
         meta, !n.follow && (n.inputs.length ? checklist(n, editable) : h('p', { class: 'muted small' }, t('Sem entregáveis.'))),
         buttons.length > 0 && h('div', { class: 'card-actions' }, buttons),
         children && children.length > 0 && h('div', { class: 'card-children' }, children));
@@ -546,7 +552,10 @@
             note = !e.note || e.note === '—' ? t('Sem responsável') : ui.people.names(e.note.split(', '));
           } else if (e.event === 'redate' || e.event === 'redate_start') {
             var pr = /^(\S+) → (\S+)$/.exec(String(e.note || ''));
-            if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) note = ui.fmtDate(pr[1]) + ' → ' + ui.fmtDate(pr[2]);
+            if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) {
+              var when = function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) ? ui.fmtDay(s) : ui.fmtDate(s); };
+              note = when(pr[1]) + ' → ' + when(pr[2]);
+            }
           }
           return h('li', null, h('span', { class: 'muted' }, ui.fmtDate(e.at)), ' ', h('strong', null, eventLabel(e.event)),
             who && (' — ' + who), note && (': ' + note));
@@ -605,7 +614,7 @@
             h('div', { class: 'gantt-track' }, r.segments.map(function (g) {
               var end = g.end || (inst.cancelled ? inst.updated : now);
               var l = pct(g.start), w = Math.max(pct(end) - l, 0.8);
-              var tip = r.name + ' — ' + kindLabel(g.kind) + '\n' + ui.fmtDate(g.start) + ' → ' + (g.end ? ui.fmtDate(g.end) : t('agora')) +
+              var tip = r.name + ' — ' + kindLabel(g.kind) + '\n' + ui.fmtWhen(g.start, g.startDayOnly) + ' → ' + (g.end ? ui.fmtWhen(g.end, g.endDayOnly) : t('agora')) +
                 '\n' + fmtDur(Date.parse(end) - Date.parse(g.start));
               return h('div', { class: 'gantt-bar k-' + (g.kind || 'open'), title: tip, style: 'left:' + l + '%;width:' + w + '%' });
             })));

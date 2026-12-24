@@ -30,6 +30,8 @@
     return isNaN(d) ? iso : d.toLocaleString(WF.i18n.locale(), { dateStyle: 'short', timeStyle: 'short' });
   }
   ui.fmtDate = fmt;
+  // Instante em que só o dia foi indicado: sem hora
+  ui.fmtWhen = function (iso, dayOnly) { return dayOnly ? ui.fmtDay(WF.util.localDate(iso)) : fmt(iso); };
   // Dia 'AAAA-MM-DD' (sem hora) na língua atual
   ui.fmtDay = function (ymd) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || '');

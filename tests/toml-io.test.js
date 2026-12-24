@@ -173,6 +173,13 @@ test('limites só de aviso fazem round-trip (apenas em dinheiro)', () => {
   assert.equal(other.activities.A.inputs[0].limits, undefined);
 });
 
+test('início e conclusão só com o dia fazem round-trip', () => {
+  const io = require('../app/js/toml-io.js');
+  const i = { schema: 1, id: 'i', workflow: 'x', title: 't', created: '2026-01-02T03:04:05Z', updated: '2026-01-02T03:04:05Z', cancelled: false, notes: '', gateways: {}, log: [],
+    activities: { A: { started: '2026-01-02T12:00:00Z', startedDayOnly: true, done: '2026-01-03T12:00:00Z', doneDayOnly: true, forced: false, skipped: false, checks: {} } } };
+  assert.deepEqual(io.parseInstance(io.serializeInstance(i)), i);
+});
+
 test('variável e fórmula fazem round-trip', () => {
   const io = require('../app/js/toml-io.js');
   const wf = { schema: 1, id: 'x', name: 'X', description: '', updated: '2026-01-02T03:04:05Z', notes: '', activities: { A: { name: 'A',

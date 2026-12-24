@@ -508,6 +508,31 @@ test('setDone edita a data de conclusão, regista e atualiza o cronograma', () =
   assert.throws(() => run(g, w, i, 'setDone', { activity: 'A', at: 'ontem' }), /inválida/);
 });
 
+test('início e conclusão só com o dia: compara por dias e guarda a marca', () => {
+  const g = gr('S:s A:a', 'S>A');
+  const w = wf({});
+  const noon = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).toISOString().replace('.000Z', 'Z');
+  const local = h => new Date(2026, 11, 10, h).toISOString().replace('.000Z', 'Z');
+  const day = noon(new Date(2026, 11, 10));
+  let i = run(g, w, inst(), 'complete', { activity: 'A' });
+  i = run(g, w, i, 'setStart', { activity: 'A', at: '2025-01-01T09:00:00Z' });   // recuar o início
+  i = run(g, w, i, 'setDone', { activity: 'A', at: local(18) });
+  i = run(g, w, i, 'setStart', { activity: 'A', at: local(15) });
+  i = run(g, w, i, 'setDone', { activity: 'A', at: day, dayOnly: true });   // mesmo dia, 12:00 < 15:00: aceite
+  assert.equal(i.activities.A.done, day);
+  assert.equal(i.activities.A.doneDayOnly, true);
+  assert.equal(E.derive(g, w, i).nodes.A.doneDayOnly, true);
+  assert.match(i.log.filter(e => e.event === 'redate').pop().note, / → 2026-12-10$/);
+  const seg = E.segments(i).pop();
+  assert.equal(seg.endDayOnly, true);
+  assert.throws(() => run(g, w, i, 'setStart', { activity: 'A', at: noon(new Date(2026, 11, 11)), dayOnly: true }), /posterior|after/i);
+  i = run(g, w, i, 'setDone', { activity: 'A', at: local(16) });
+  assert.equal(i.activities.A.doneDayOnly, undefined, 'indicar a hora retira a marca');
+  i = run(g, w, i, 'setStart', { activity: 'A', at: day, dayOnly: true });
+  i = run(g, w, i, 'reopen', { activity: 'A' });
+  assert.equal((i.activities.A || {}).startedDayOnly, undefined);
+});
+
 test('setStart edita o início, regista e atualiza o cronograma', () => {
   const g = gr('S:s A:a E:e', 'S>A A>E');
   const w = wf({ A: act('none', []) });
