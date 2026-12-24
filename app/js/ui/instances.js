@@ -14,7 +14,7 @@
       if (r.error || !r.graph) return { wfId: r.wfId, wfName: wfName, wfPath: wfPath, id: r.id, folder: r.folder || [], error: r.error || r.wfError };
       var d = WF.engine.derive(r.graph, r.wf, r.inst);
       return {
-        wfId: r.wfId, wfName: wfName, wfPath: wfPath, id: r.id, folder: r.folder || [], inst: r.inst, status: d.status, d: d, al: WF.engine.alerts(d, today),
+        wfId: r.wfId, wfName: wfName, wfPath: wfPath, id: r.id, folder: r.folder || [], inst: r.inst, wf: r.wf, graph: r.graph, status: d.status, d: d, al: WF.engine.alerts(d, today),
         active: d.summary.active.map(function (a) { return d.nodes[a].name || a; })
       };
     });
@@ -24,6 +24,7 @@
       title: { label: function () { return t('Instância'); }, value: function (r) { return r.inst ? (r.inst.title || r.id) : r.id; } },
       wf: { label: function () { return t('Workflow'); }, value: function (r) { return r.wfName; } },
       wfpath: { label: function () { return t('Hierarquia de workflows'); }, value: function (r) { return r.wfPath; } },
+      description: { label: function () { return t('Descrição'); }, value: function (r) { return r.inst && r.inst.description; } },
       folder: { label: function () { return t('Pasta'); }, value: function (r) { return r.folder; } },
       status: { label: function () { return t('Estado'); }, value: function (r) { return r.status; } },
       active: { label: function () { return t('Atividades ativas'); }, value: function (r) { return r.active && r.active.join(', '); } },
@@ -42,8 +43,8 @@
     }
     function toggle(key) { if (collapsed[key]) delete collapsed[key]; else collapsed[key] = true; paint(); }
     function rowsOut(shown, rowFn) {
-      if (state.tree) return ui.treeRows(shown, 9, chain, collapsed, toggle, rowFn);
-      return ui.groupedRows(shown, 9, state.group, rowFn);
+      if (state.tree) return ui.treeRows(shown, 10, chain, collapsed, toggle, rowFn);
+      return ui.groupedRows(shown, 10, state.group, rowFn);
     }
 
     function paint() {
@@ -62,23 +63,24 @@
       filterBtn.classList.toggle('on', nHidden() > 0);
       if (sortBar) sortBar.refresh();
       count.textContent = t('{shown} de {total}', { shown: shown.length, total: rows.length });
-      var keys = ['title', 'wf', 'folder', 'status', 'active', 'deadline', 'done', 'updated'];
+      var keys = ['title', 'description', 'wf', 'folder', 'status', 'active', 'deadline', 'done', 'updated'];
       thead.replaceChildren(h('tr', null, keys.map(function (k) { return ui.sortHeader(columns, k, state.sort, paint, k === 'done' ? 'num' : ''); }), h('th')));
       tbody.replaceChildren.apply(tbody, shown.length ? rowsOut(shown, function (r, depth) {
         var wfLink = h('a', { href: ui.router.href('workflow', { wf: r.wfId }), onclick: function (e) { e.stopPropagation(); } }, r.wfName);
-        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, wfLink), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
+        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td'), h('td', null, wfLink), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
         var href = ui.router.href('instance', { wf: r.wfId, inst: r.id });
         return h('tr', { class: 'click' + (ui.alertLevel(r.al) ? ' al-' + ui.alertLevel(r.al) : ''), onclick: function () { location.hash = href; } },
-          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id), r.inst.description && h('div', { class: 'inst-desc muted small' }, r.inst.description)),
+          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id)),
+          ui.descriptionCell(ctx, r, r.wf, r.graph, paint),
           h('td', null, wfLink),
-          h('td', { class: 'folder' }, ui.folderText(r.folder)),
+          ui.folderCell(ctx, r, r.wfId, paint),
           h('td', null, h('span', { class: 'badge ' + r.status }, ui.STATUS[r.status])),
           h('td', null, ui.activeTags(h, r.d, r.al)),
           h('td', null, ui.deadlineCell(h, r.d, r.al)),
           h('td', { class: 'num' }, r.d.summary.done + '/' + r.d.summary.activities),
           h('td', null, ui.fmtDate(r.inst.updated)),
           h('td', { class: 'num' }, r.d.orphans.length ? h('span', { class: 'warn', title: t('Registos órfãos') }, '⚠ ' + r.d.orphans.length) : ''));
-      }) : [h('tr', null, h('td', { colspan: 9, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
+      }) : [h('tr', null, h('td', { colspan: 10, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
     }
 
     var sortBar = ui.sortBar(columns, state.sort, paint);

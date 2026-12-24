@@ -91,6 +91,37 @@
         doneLate > 0 && h('span', { class: 'muted' }, t('{n} concluída(s) com atraso', { n: doneLate }))));
   };
 
+  /* ---- edição direta nas listas: descrição e pasta, com um botão de edição na própria célula ---- */
+  function editButton(label, onEdit) {
+    return h('button', { type: 'button', class: 'link cell-edit', title: label, 'aria-label': label,
+      onclick: function (e) { e.stopPropagation(); onEdit(); } }, '✎');
+  }
+  // r: linha da listagem ({id, inst, folder}); `repaint` volta a pintar a tabela depois de gravar
+  ui.descriptionCell = function (ctx, r, wf, graph, repaint) {
+    return h('td', null, h('div', { class: 'cell-edit-box' },
+      h('span', { class: 'inst-desc' }, r.inst.description || ''),
+      !ctx.readOnly && !r.inst.cancelled && editButton(t('Editar descrição'), async function () {
+        var v = await ui.prompt({ title: t('Descrição de «{name}»', { name: r.inst.title || r.id }), label: t('Descrição'), value: r.inst.description || '', maxlength: 200, allowEmpty: true, ok: t('Guardar') });
+        if (v === null) return;
+        var next;
+        try { next = WF.engine.actions.setDescription(graph, wf, r.inst, { description: v }); }
+        catch (e) { ui.toast(e.message, 'error'); return; }
+        if (next === r.inst) return;
+        var saved = await ui.saveWithConflict(function (force) { return ctx.repo.saveInstance(next, { force: force }); }, ctx.refresh);
+        if (saved) { r.inst = next; repaint(); }
+      })));
+  };
+  ui.folderCell = function (ctx, r, wfId, repaint) {
+    return h('td', { class: 'folder' }, h('div', { class: 'cell-edit-box' },
+      h('span', null, ui.folderText(r.folder)),
+      !ctx.readOnly && editButton(t('Mudar de pasta'), async function () {
+        var f = await ui.askFolder(ctx.repo, wfId, { title: t('Mover instância'), ok: t('Mover'), value: r.folder.join('/') });
+        if (f == null) return;
+        try { r.folder = await ctx.repo.moveInstance(wfId, r.id, f); repaint(); ui.toast(t('Instância movida.')); }
+        catch (e) { ui.toast(e.message, 'error'); }
+      })));
+  };
+
   ui.workflow = async function (el, ctx, params) {
     var repo = ctx.repo, id = params.wf;
     var loaded = await repo.loadWorkflow(id);
@@ -108,6 +139,7 @@
     });
     var columns = {
       title: { label: function () { return t('Título'); }, value: function (r) { return r.inst ? (r.inst.title || r.id) : r.id; } },
+      description: { label: function () { return t('Descrição'); }, value: function (r) { return r.inst && r.inst.description; } },
       folder: { label: function () { return t('Pasta'); }, value: function (r) { return r.folder; } },
       status: { label: function () { return t('Estado'); }, value: function (r) { return r.status; } },
       active: { label: function () { return t('Atividades ativas'); }, value: function (r) { return r.active && r.active.join(', '); } },
@@ -141,21 +173,22 @@
       shown = WF.util.multiSort(shown, state.sort, columns);
       if (sortBar) sortBar.refresh();
       count.textContent = t('{shown} de {total}', { shown: shown.length, total: rows.length });
-      var keys = ['title', 'folder', 'status', 'active', 'deadline', 'done', 'updated'];
+      var keys = ['title', 'description', 'folder', 'status', 'active', 'deadline', 'done', 'updated'];
       thead.replaceChildren.apply(thead, [h('tr', null, keys.map(function (k) { return ui.sortHeader(columns, k, state.sort, paint, k === 'done' ? 'num' : ''); }).concat(h('th')))]);
-      tbody.replaceChildren.apply(tbody, shown.length ? ui.groupedRows(shown, 8, state.group, function (r, depth) {
+      tbody.replaceChildren.apply(tbody, shown.length ? ui.groupedRows(shown, 9, state.group, function (r, depth) {
         var href = ui.router.href('instance', { wf: id, inst: r.id });
-        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
+        if (r.error) return h('tr', { class: 'bad' }, h('td', null, r.id), h('td'), h('td', null, ui.folderText(r.folder)), h('td', { colspan: 6 }, t('Ficheiro inválido: {error}', { error: r.error })));
         return h('tr', { class: 'click' + (ui.alertLevel(r.al) ? ' al-' + ui.alertLevel(r.al) : ''), onclick: function () { location.hash = href; } },
-          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id), r.inst.description && h('div', { class: 'inst-desc muted small' }, r.inst.description)),
-          h('td', { class: 'folder' }, ui.folderText(r.folder)),
+          h('td', { style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null }, h('a', { href: href }, r.inst.title || r.id)),
+          ui.descriptionCell(ctx, r, wf, graph, paint),
+          ui.folderCell(ctx, r, id, paint),
           h('td', null, h('span', { class: 'badge ' + r.status }, STATUS[r.status])),
           h('td', null, ui.activeTags(h, r.d, r.al)),
           h('td', null, ui.deadlineCell(h, r.d, r.al)),
           h('td', { class: 'num' }, r.d.summary.done + '/' + r.d.summary.activities),
           h('td', null, fmt(r.inst.updated)),
           h('td', { class: 'num' }, r.d.orphans.length ? h('span', { class: 'warn', title: t('Registos órfãos') }, '⚠ ' + r.d.orphans.length) : ''));
-      }) : [h('tr', null, h('td', { colspan: 8, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
+      }) : [h('tr', null, h('td', { colspan: 9, class: 'empty' }, rows.length ? t('Nenhuma instância corresponde ao filtro.') : t('Ainda não há instâncias.')))]);
     }
 
     var sortBar = ui.sortBar(columns, state.sort, paint);

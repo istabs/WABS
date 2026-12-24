@@ -70,6 +70,7 @@
   ui.prompt = function (o) {
     var listId = o.suggestions && o.suggestions.length ? 'dl-' + Math.random().toString(36).slice(2) : '';
     var input = h('input', { type: 'text', value: o.value || '', placeholder: o.placeholder || '' });
+    if (o.maxlength) input.setAttribute('maxlength', o.maxlength);
     if (listId) input.setAttribute('list', listId);
     var body = h('label', null, o.label || '', input,
       listId && h('datalist', { id: listId }, o.suggestions.map(function (s) { return h('option', { value: s }); })));
