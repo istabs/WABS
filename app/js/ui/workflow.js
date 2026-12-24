@@ -57,6 +57,13 @@
     return [['', t('Todos os prazos')], ['alert', t('Em risco ou em atraso')], ['late', t('Em atraso')], ['risk', t('Em risco')], ['ok', t('Dentro do prazo')]]
       .map(function (o) { return h('option', { value: o[0], selected: selected === o[0] }, o[1]); });
   };
+  // Nome de uma atividade ou decisão derivada, precedido dos sub-processos que a contêm: «S › atividade»
+  ui.nodeName = function (d, id) {
+    var out = [];
+    for (var k = id; k; k = d.nodes[k].parent) out.unshift(d.nodes[k].name || k);
+    return out.join(' › ');
+  };
+
   /*
    * Atividades ativas de uma instância como etiquetas: nome + dias até ao prazo, com a cor do alerta
    * (vermelho = em atraso, amarelo = em risco, verde = dentro do prazo, neutro = sem prazo).
@@ -72,7 +79,7 @@
       if (n.assignees.length) tip.push(t('Responsáveis: {names}', { names: ui.people.names(n.assignees) }));
       if (timerOwner[id]) tip.push(t('Evento de fronteira vencido, por disparar'));
       return h('span', { class: 'act-tag' + (level ? ' al-' + level : ''), title: tip.join('\n') || null },
-        timerOwner[id] && '⏱ ', n.name || id,
+        timerOwner[id] && '⏱ ', ui.nodeName(d, id),
         dl && al.left[id] != null && h('span', { class: 'act-due' }, ' · ' + ui.dueText(al.left[id]) + (dl.estimated ? '*' : '')));
     });
   };
@@ -134,7 +141,7 @@
       var d = WF.engine.derive(graph, wf, r.inst);
       return {
         id: r.id, folder: r.folder || [], inst: r.inst, status: d.status, d: d, al: WF.engine.alerts(d, today),
-        active: d.summary.active.map(function (a) { return d.nodes[a].name || a; })
+        active: d.summary.active.map(function (a) { return ui.nodeName(d, a); })
       };
     });
     var columns = {

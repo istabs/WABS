@@ -15,7 +15,7 @@
       var d = WF.engine.derive(r.graph, r.wf, r.inst);
       return {
         wfId: r.wfId, wfName: wfName, wfPath: wfPath, id: r.id, folder: r.folder || [], inst: r.inst, wf: r.wf, graph: r.graph, status: d.status, d: d, al: WF.engine.alerts(d, today),
-        active: d.summary.active.map(function (a) { return d.nodes[a].name || a; })
+        active: d.summary.active.map(function (a) { return ui.nodeName(d, a); })
       };
     });
     var wfs = {}, wfInfo = {};
