@@ -211,6 +211,9 @@
     'Nova instância': { en: 'New instance', fr: 'Nouvelle instance', de: 'Neue Instanz' },
     'Título': { en: 'Title', fr: 'Titre', de: 'Titel' },
     'Descrição (opcional)': { en: 'Description (optional)', fr: 'Description (facultative)', de: 'Beschreibung (optional)' },
+    'Editar descrição': { en: 'Edit description', fr: 'Modifier la description', de: 'Beschreibung bearbeiten' },
+    'Descrição de «{name}»': { en: 'Description of "{name}"', fr: 'Description de « {name} »', de: 'Beschreibung von „{name}“' },
+    'Mudar de pasta': { en: 'Change folder', fr: 'Changer de dossier', de: 'Ordner ändern' },
     'Descrição alterada': { en: 'Description changed', fr: 'Description modifiée', de: 'Beschreibung geändert' }
   });
 });
