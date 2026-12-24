@@ -33,14 +33,28 @@ at = 2026-12-02T09:00:00Z
 checked = true
 at = 2026-12-02T09:00:00Z
 
-[activities.Activity_RH]
+[activities.Activity_RH_Saldo]
+done = 2026-12-02T11:00:00Z
+
+[activities.Activity_RH_Saldo.checks.in_saldo_de_dias_confirmado]
+checked = true
+at = 2026-12-02T11:00:00Z
+
+[activities.Activity_RH_Mapa]
+done = 2026-12-02T15:00:00Z
+
+[activities.Activity_RH_Mapa.checks.in_mapa_da_equipa_atualizado]
+checked = true
+at = 2026-12-02T15:00:00Z
+
+[activities.Activity_RH_Registo]
 done = 2026-12-03T09:00:00Z
 
-[activities.Activity_RH.checks.in_registo_efetuado_no_sist]
+[activities.Activity_RH_Registo.checks.in_registo_efetuado_no_sist]
 checked = true
 at = 2026-12-03T09:00:00Z
 
-[activities.Activity_RH.checks.in_dias_de_ferias_descontad]
+[activities.Activity_RH_Registo.checks.in_dias_de_ferias_descontad]
 checked = true
 at = 2026-12-03T09:00:00Z
 value = "8"
@@ -124,22 +138,64 @@ event = "start"
 element = "Activity_RH"
 
 [[log]]
+at = 2026-12-02T09:05:00Z
+event = "start"
+element = "Activity_RH_Saldo"
+
+[[log]]
+at = 2026-12-02T11:00:00Z
+event = "check"
+element = "Activity_RH_Saldo"
+note = "in_saldo_de_dias_confirmado"
+
+[[log]]
+at = 2026-12-02T11:00:00Z
+event = "complete"
+element = "Activity_RH_Saldo"
+
+[[log]]
+at = 2026-12-02T11:00:00Z
+event = "start"
+element = "Activity_RH_Registo"
+
+[[log]]
+at = 2026-12-02T11:00:00Z
+event = "start"
+element = "Activity_RH_Mapa"
+
+[[log]]
+at = 2026-12-02T15:00:00Z
+event = "check"
+element = "Activity_RH_Mapa"
+note = "in_mapa_da_equipa_atualizado"
+
+[[log]]
+at = 2026-12-02T15:00:00Z
+event = "complete"
+element = "Activity_RH_Mapa"
+
+[[log]]
 at = 2026-12-03T09:00:00Z
 event = "check"
-element = "Activity_RH"
+element = "Activity_RH_Registo"
 note = "in_registo_efetuado_no_sist"
 
 [[log]]
 at = 2026-12-03T09:00:00Z
 event = "value"
-element = "Activity_RH"
+element = "Activity_RH_Registo"
 note = "in_dias_de_ferias_descontad: 8"
 
 [[log]]
 at = 2026-12-03T09:00:00Z
 event = "check"
-element = "Activity_RH"
+element = "Activity_RH_Registo"
 note = "in_dias_de_ferias_descontad"
+
+[[log]]
+at = 2026-12-03T09:00:00Z
+event = "complete"
+element = "Activity_RH_Registo"
 
 [[log]]
 at = 2026-12-03T09:00:00Z

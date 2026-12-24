@@ -110,6 +110,10 @@ inputs = [
   { id = "in_k3f9aq", label = "Cartão de cidadão", required = false, uri = "https://exemplo.pt/modelos/cc.pdf" },
   { id = "DataObjectReference_0x7", dataObject = true },
 ]
+
+[activities.SubProcess_4d5e6f]
+name = "Preparar posto de trabalho"
+follow = true                        # seguir o interior (ver a adenda sobre sub-processos)
 ```
 
 - `inputs[].id` de entregáveis manuais: aleatório (`in_` + 6 caracteres), nunca reutilizado, estável quando o rótulo muda. `uri` é o link de referência (opcional).
@@ -179,7 +183,7 @@ Eventos de `log`: `create`, `check`, `uncheck`, `complete`, `force`, `skip`, `re
 | `and` | `parallelGateway` |
 | `pass` | eventos intermédios e qualquer outro nó de fluxo |
 
-- Só o nível de topo de cada `process`; o interior de sub-processos é ignorado (aviso). Pools/lanes são apenas visuais; `messageFlow` é ignorado. `inclusiveGateway` e `eventBasedGateway` geram aviso (tratados como `xor`). Eventos de fronteira (`boundaryEvent`) são **disparados manualmente** na instância enquanto a atividade está ativa: facto `[boundaries] <id> = <data>`, eventos de log `boundary` e `interrupt`; interrompentes (por omissão em BPMN) terminam a atividade sem seguir o fluxo normal, os de `cancelActivity="false"` seguem em paralelo. Reabrir a atividade rearma o evento.
+- Os sub-processos são percorridos recursivamente (`parent`/`children`), mas `scope()` só mantém o interior dos que têm `follow`; o dos outros é ignorado (aviso). Pools/lanes são apenas visuais; `messageFlow` é ignorado. `inclusiveGateway` e `eventBasedGateway` geram aviso (tratados como `xor`). Eventos de fronteira (`boundaryEvent`) são **disparados manualmente** na instância enquanto a atividade está ativa: facto `[boundaries] <id> = <data>`, eventos de log `boundary` e `interrupt`; interrompentes (por omissão em BPMN) terminam a atividade sem seguir o fluxo normal, os de `cancelActivity="false"` seguem em paralelo. Reabrir a atividade rearma o evento.
 - `dataInputs` de uma atividade: para cada `dataInputAssociation` filho, o `sourceRef` aponta para um `dataObjectReference`/`dataStoreReference` — recolher `id` e `name`.
 
 ### `engine.js` — derivação (função pura)
@@ -202,6 +206,7 @@ fire(n, fluxos = n.outgoing):  fired += n; estado = done; para cada fluxo: arriv
 ```
 
 - `fired` impede re-disparo, logo ciclos no diagrama não criam ciclos infinitos. Implementar com fila explícita.
+- Sub-processo seguido (`follow`): ao ficar ativo, arrancam os seus nós de início; conclui sozinho quando nada no interior está `active`/`waiting` e foi alcançado um nó sem saída. Fechado por `force`/`skip`/interrupção, o interior fica só de leitura (`closedBy`). Só as atividades folha contam para o progresso e para as tarefas. Detalhe na adenda no fim.
 - Nós nunca alcançados: `pending`. Atividade com `done` mas não alcançada: `pending` com `ahead: true` ("concluída antecipadamente"); passa sozinha quando o fluxo lá chegar.
 - `NodeState` de atividade inclui: `status`, `reached`, `ahead`, `inputs` (lista efetiva), `checked`, `total`, `ruleOk`, `forced`, `skipped`, `stale` (= `done && !ruleOk && !forced` — concluída, mas a condição atual já não é cumprida).
 - Condição (`ruleOk`): todos os entregáveis com `required` estão marcados (sem obrigatórios ⇒ sempre cumprida; `requiredChecked`/`requiredTotal` no `NodeState`). Só contam checks de entregáveis que existem na lista efetiva.
@@ -301,7 +306,7 @@ Copiar este plano para `PLANO.md`. Descarregar `vendor/bpmn-js` e gerar `vendor/
 Resumo de impacto ao gravar um workflow (derivar todas as instâncias antes/depois e listar as que mudam de estado ou ganham órfãos, com confirmação); estados vazios e mensagens de erro; `README.md` (como abrir, formato dos ficheiros, como regenerar `vendor/`, limitações).
 
 ### Fora de âmbito na v1
-Entregáveis ad hoc só de uma instância; saídas de atividades (`dataOutputAssociation`); execução do interior de sub-processos; gateways inclusivos e baseados em eventos; temporizadores; multiutilizador/GitHub (a interface de `storage` já permite acrescentar um adaptador mais tarde).
+Entregáveis ad hoc só de uma instância; saídas de atividades (`dataOutputAssociation`); execução do interior de sub-processos (entretanto feita: ver a adenda no fim); gateways inclusivos e baseados em eventos; temporizadores; multiutilizador/GitHub (a interface de `storage` já permite acrescentar um adaptador mais tarde).
 
 ---
 
@@ -325,7 +330,7 @@ Cada entrada do workflow tem `type` (`text` por omissão, `date` AAAA-MM-DD, `mo
 
 Tipos `list` (escolha de uma opção) e `checklist` (várias): as opções definem-se no workflow (`options = ["a", "b"]`, uma por linha no desenhador). Na instância, `list` guarda `value` e `checklist` guarda `values = [...]` (pela ordem das opções). Opções entretanto removidas do workflow continuam visíveis, marcadas "(removida)".
 
-### Seguir o interior de sub-processos (adenda — plano, por implementar)
+### Seguir o interior de sub-processos (adenda — implementado)
 
 **Objetivo.** Um sub-processo pode ser acompanhado por dentro nas instâncias: as atividades interiores têm estado, entregáveis, prazos e responsáveis próprios, e o sub-processo conclui-se sozinho quando o interior termina. É uma opção por sub-processo, desligada por omissão: sem ela, tudo fica como hoje (uma só atividade, com aviso).
 
@@ -337,7 +342,7 @@ Caso de referência: «Preparação e autorização» em `ccp-ajuste-direto` e `
 2. **O sub-processo seguido não tem checklist nem «Concluir».** Os entregáveis que tiver configurados ficam guardados no `.toml` mas não são usados (aviso no desenhador); desligar a opção recupera-os.
 3. **Fim do interior** = nada ativo nem à espera lá dentro **e** pelo menos um nó sem saídas disparou (evento de fim ou qualquer outro nó terminal). É a regra BPMN de «não restam tokens» e cobre o diagrama de referência.
 4. **Início do interior** = eventos de início do sub-processo; se não houver, os nós sem entradas (aviso no desenhador).
-5. **A conclusão é derivada, não gravada.** A instância continua a guardar só factos; a data de conclusão do sub-processo é a maior data `done` das atividades interiores (recursivo; sem nenhuma, a data de início do sub-processo).
+5. **A conclusão é derivada, não gravada.** A instância continua a guardar só factos; a data de conclusão do sub-processo é a da última conclusão ou decisão de gateway no interior (recursivo), nunca anterior ao início do sub-processo.
 6. **Um facto `done` no próprio sub-processo fecha-o por inteiro** (forçado, saltado, interrompido por evento de fronteira, ou concluído antes de a opção ser ligada): o fluxo segue como hoje e o interior não é executado. É a mesma regra que trata as instâncias existentes.
 7. **Nada é apagado automaticamente** ao ligar/desligar a opção: o que deixa de ter correspondência fica órfão, como nas restantes alterações ao workflow.
 8. Sub-processos dentro de sub-processos: cada um tem a sua opção; o interior de um não seguido é podado com tudo o que contém.
@@ -357,7 +362,7 @@ Atividades interiores têm a sua tabela `[activities.<id>]` normal (os ids BPMN 
 - `fromDocument` passa a percorrer recursivamente `process` e sub-processos: cada nó interior leva `parent = <id do sub-processo>`; os fluxos interiores entram em `flows`. O sub-processo é emitido antes dos seus filhos (a ordem do documento dá o agrupamento na UI). Deixa de emitir o aviso «interior ignorado».
 - `assemble` aceita e preserva `parent`; cada sub-processo com filhos fica com `children: [ids]`.
 - Nova função pura `scope(graph, activities)` → grafo efetivo: para cada sub-processo com filhos, se `activities[id].follow` marca `follow = true` no nó; senão remove todos os descendentes e respetivos fluxos e acrescenta o aviso «interior ignorado» (com a indicação de que a opção existe). Avisos novos para sub-processo seguido: sem início explícito; sem nenhum nó terminal (nunca termina).
-- Quem chama `fromXml` passa a aplicar `scope` com a configuração do workflow: `repo.loadWorkflow`, e `validate`/`save` do desenhador. Todos os consumidores continuam a ver um grafo plano; só `parent`/`children`/`follow` são novos.
+- Quem chama `fromXml` passa a aplicar `scope` com a configuração do workflow: `repo.loadWorkflow`, e `validate`/`save` do desenhador. Exceção: ao gravar, `rebuildActivities` e `rebuildTimers` usam o grafo completo, para não apagar a configuração das atividades interiores quando a opção está desligada. Todos os consumidores continuam a ver um grafo plano; só `parent`/`children`/`follow` são novos.
 
 #### Motor (`engine.js`)
 
@@ -389,6 +394,7 @@ Ações:
 | `complete(S)`, `setDone(S)` | Erro: conclui-se pelo interior. |
 | `force(S)` / `skip(S)` | Permitido enquanto não concluído; grava o facto e fecha o âmbito. |
 | `reopen(S)` | Com facto: apaga-o e o interior retoma onde estava. Conclusão derivada: erro a indicar que se reabre uma atividade interior. |
+| Qualquer ação num nó interior de `S` fechado | Erro: reabrir `S` primeiro (nós com `closedBy = <id de S>`). |
 | `reopen(interior)` | Como hoje; `S` volta a ativo por derivação e o que está a jusante fica «concluído antecipadamente». |
 | `decide` com retrabalho | Ciclo dentro de `S`: como hoje. Ciclo exterior que contém `S`: além do facto de `S`, limpa o interior (recursivo) — `done`/`forced`/`skipped`/`started` das atividades, decisões e datas dos gateways, eventos de fronteira; mantém os vistos. |
 | `fireBoundary` em `S` | Como hoje; se interrompente, o facto fecha o âmbito. |
@@ -402,7 +408,7 @@ Ações:
 | `S` ativo | Passam a ativas as primeiras atividades interiores; os vistos já feitos em `S` ficam órfãos. |
 | `S` concluído | Continua concluído (decisão 6); interior pendente, só de leitura; vistos de `S` órfãos. |
 
-Desligar a opção: os factos das atividades interiores ficam órfãos e `S` volta a ser uma atividade simples. O resumo de impacto ao gravar já mostra estas mudanças sem alterações (`impact` compara derivações). Hoje só uma instância (de teste) regista este sub-processo.
+Desligar a opção: os factos das atividades interiores ficam órfãos e `S` volta a ser uma atividade simples. O resumo de impacto ao gravar já mostra estas mudanças (`impact` compara derivações). Hoje só uma instância (de teste) regista este sub-processo.
 
 #### Interface
 

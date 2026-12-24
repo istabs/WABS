@@ -134,6 +134,8 @@ table.list .inst-desc:not(:empty) { min-width: 200px; }
 .card.st-active { border-color: #b4c9f7; box-shadow: 0 0 0 1px #eef3fe; }
 .card.st-done { background: #fafdfb; }
 .card.selected { outline: 2px solid var(--accent); }
+.card.subprocess { padding-bottom: 4px; }
+.card-children { border-left: 3px solid var(--line); margin-top: 10px; padding-left: 10px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .rule { font-size: 12px; color: var(--warn); margin: 6px 0; } .rule.ok { color: var(--ok); }

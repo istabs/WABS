@@ -3,7 +3,7 @@ id = "2026-12-09-filipe-gomes-ano-novo"
 workflow = "pedido-ferias"
 title = "Filipe Gomes — Ano Novo"
 created = 2026-12-09T09:00:00Z
-updated = 2026-12-10T09:05:00Z
+updated = 2026-12-11T10:00:00Z
 cancelled = false
 
 [gateways]
@@ -32,6 +32,13 @@ at = 2026-12-10T09:00:00Z
 [activities.Activity_Validar.checks.in_sem_conflitos_com_outros]
 checked = true
 at = 2026-12-10T09:00:00Z
+
+[activities.Activity_RH_Saldo]
+done = 2026-12-11T10:00:00Z
+
+[activities.Activity_RH_Saldo.checks.in_saldo_de_dias_confirmado]
+checked = true
+at = 2026-12-11T10:00:00Z
 
 [[log]]
 at = 2026-12-09T09:00:00Z
@@ -103,3 +110,29 @@ note = "Flow_Aprovado_RH"
 at = 2026-12-10T09:05:00Z
 event = "start"
 element = "Activity_RH"
+
+[[log]]
+at = 2026-12-10T09:05:00Z
+event = "start"
+element = "Activity_RH_Saldo"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "check"
+element = "Activity_RH_Saldo"
+note = "in_saldo_de_dias_confirmado"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "complete"
+element = "Activity_RH_Saldo"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "start"
+element = "Activity_RH_Registo"
+
+[[log]]
+at = 2026-12-11T10:00:00Z
+event = "start"
+element = "Activity_RH_Mapa"

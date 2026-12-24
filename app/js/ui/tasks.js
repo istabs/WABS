@@ -10,7 +10,9 @@
       var wfName = r.wf.name || r.wfId, d = WF.engine.derive(r.graph, r.wf, r.inst);
       WF.engine.tasks(d, WF.engine.alerts(d, today)).forEach(function (k) {
         wfs[r.wfId] = wfName;
-        rows.push({ task: k, name: k.name || (k.kind === 'decision' ? t('Decisão') : k.id), wfId: r.wfId, wfName: wfName, id: r.id, title: r.inst.title || r.id });
+        var name = k.name || (k.kind === 'decision' ? t('Decisão') : k.id);
+        if (k.parent) name = ui.nodeName(d, k.parent) + ' › ' + name;
+        rows.push({ task: k, name: name, wfId: r.wfId, wfName: wfName, id: r.id, title: r.inst.title || r.id });
       });
     });
 

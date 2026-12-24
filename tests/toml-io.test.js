@@ -253,3 +253,11 @@ test('users.toml: ida e volta, repetidos e sem id ignorados, nome em falta = id'
   assert.deepEqual(io.parseUsers('[[users]]\nid = "a"\n[[users]]\nid = "a"\nname = "B"\n[[users]]\nname = "C"\n'), [{ id: 'a', name: 'a' }]);
   assert.throws(() => io.parseUsers('schema = 2'), /não suportada/);
 });
+
+test('follow (sub-processo) faz round-trip; omitido quando falso', () => {
+  const w = { schema: 1, id: 'w', name: 'W', description: '', updated: '', notes: '', activities: { SP: { name: 'Sub', follow: true, inputs: [] } } };
+  const text = io.serializeWorkflow(w);
+  assert.match(text, /\[activities\.SP\]\nname = "Sub"\nfollow = true/);
+  assert.equal(io.parseWorkflow(text).activities.SP.follow, true);
+  assert.doesNotMatch(io.serializeWorkflow(io.parseWorkflow(text.replace('follow = true', 'follow = false'))), /follow/);
+});

@@ -7,10 +7,11 @@
 (function (root, factory) {
   var node = typeof require === 'function' && typeof module === 'object';
   var api = factory(node ? require('./util.js') : root.WF.util, node ? require('./toml-io.js') : root.WF.tomlIo,
-    node ? require('./model.js') : root.WF.model, root, node ? require('./engine.js') : null, node ? require('./i18n.js') : root.WF.i18n);
+    node ? require('./model.js') : root.WF.model, root, node ? require('./engine.js') : null, node ? require('./i18n.js') : root.WF.i18n,
+    node ? require('./bpmn-graph.js') : root.WF.bpmnGraph);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.WF = root.WF || {}).repo = api;
-})(typeof self !== 'undefined' ? self : globalThis, function (util, io, model, root, engineNode, i18n) {
+})(typeof self !== 'undefined' ? self : globalThis, function (util, io, model, root, engineNode, i18n, bpmnGraph) {
   var t = i18n.t;
   function eng() { return engineNode || root.WF.engine; }
 
@@ -150,7 +151,7 @@
     var d = await this._read(this.diagramPath(id));
     var xml = d ? d.text : model.minimalBpmn(id);
     var graph = null;
-    if (this.graphFn) graph = this.graphFn(xml);
+    if (this.graphFn) graph = bpmnGraph.scope(this.graphFn(xml), wf.activities);
     return { wf: wf, xml: xml, graph: graph, missingDiagram: !d };
   };
 

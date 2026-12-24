@@ -17,10 +17,45 @@
       <bpmn:outgoing>Flow_Aprovado_RH</bpmn:outgoing>
       <bpmn:outgoing>Flow_Aprovado_Informar</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="Activity_RH" name="Registar no sistema de RH">
+    <bpmn:subProcess id="Activity_RH" name="Registar no sistema de RH">
       <bpmn:incoming>Flow_Aprovado_RH</bpmn:incoming>
       <bpmn:outgoing>Flow_RH_Informar</bpmn:outgoing>
-    </bpmn:userTask>
+      <bpmn:startEvent id="Event_RH_Inicio">
+        <bpmn:outgoing>Flow_RH_1</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:userTask id="Activity_RH_Saldo" name="Confirmar saldo de dias">
+        <bpmn:incoming>Flow_RH_1</bpmn:incoming>
+        <bpmn:outgoing>Flow_RH_2</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:parallelGateway id="Gateway_RH_Fork">
+        <bpmn:incoming>Flow_RH_2</bpmn:incoming>
+        <bpmn:outgoing>Flow_RH_3</bpmn:outgoing>
+        <bpmn:outgoing>Flow_RH_4</bpmn:outgoing>
+      </bpmn:parallelGateway>
+      <bpmn:userTask id="Activity_RH_Registo" name="Registar as férias">
+        <bpmn:incoming>Flow_RH_3</bpmn:incoming>
+        <bpmn:outgoing>Flow_RH_5</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:userTask id="Activity_RH_Mapa" name="Atualizar o mapa de férias">
+        <bpmn:incoming>Flow_RH_4</bpmn:incoming>
+        <bpmn:outgoing>Flow_RH_6</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:parallelGateway id="Gateway_RH_Join">
+        <bpmn:incoming>Flow_RH_5</bpmn:incoming>
+        <bpmn:incoming>Flow_RH_6</bpmn:incoming>
+        <bpmn:outgoing>Flow_RH_7</bpmn:outgoing>
+      </bpmn:parallelGateway>
+      <bpmn:endEvent id="Event_RH_Fim">
+        <bpmn:incoming>Flow_RH_7</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_RH_1" sourceRef="Event_RH_Inicio" targetRef="Activity_RH_Saldo" />
+      <bpmn:sequenceFlow id="Flow_RH_2" sourceRef="Activity_RH_Saldo" targetRef="Gateway_RH_Fork" />
+      <bpmn:sequenceFlow id="Flow_RH_3" sourceRef="Gateway_RH_Fork" targetRef="Activity_RH_Registo" />
+      <bpmn:sequenceFlow id="Flow_RH_4" sourceRef="Gateway_RH_Fork" targetRef="Activity_RH_Mapa" />
+      <bpmn:sequenceFlow id="Flow_RH_5" sourceRef="Activity_RH_Registo" targetRef="Gateway_RH_Join" />
+      <bpmn:sequenceFlow id="Flow_RH_6" sourceRef="Activity_RH_Mapa" targetRef="Gateway_RH_Join" />
+      <bpmn:sequenceFlow id="Flow_RH_7" sourceRef="Gateway_RH_Join" targetRef="Event_RH_Fim" />
+    </bpmn:subProcess>
     <bpmn:userTask id="Activity_Informar" name="Informar o colaborador">
       <bpmn:incoming>Flow_0ulyvch</bpmn:incoming>
       <bpmn:outgoing>Flow_Informar_1</bpmn:outgoing>
@@ -74,7 +109,7 @@
       <bpmndi:BPMNShape id="Gateway_1g6sydx_di" bpmnElement="Gateway_1g6sydx" isMarkerVisible="true">
         <dc:Bounds x="795" y="205" width="50" height="50" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_RH_di" bpmnElement="Activity_RH">
+      <bpmndi:BPMNShape id="Activity_RH_di" bpmnElement="Activity_RH" isExpanded="false">
         <dc:Bounds x="650" y="60" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_Submeter_di" bpmnElement="Flow_1_Submeter">
@@ -116,6 +151,61 @@
       <bpmndi:BPMNEdge id="Flow_0ulyvch_di" bpmnElement="Flow_0ulyvch">
         <di:waypoint x="845" y="230" />
         <di:waypoint x="900" y="230" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_RH">
+    <bpmndi:BPMNPlane id="BPMNPlane_RH" bpmnElement="Activity_RH">
+      <bpmndi:BPMNShape id="Event_RH_Inicio_di" bpmnElement="Event_RH_Inicio">
+        <dc:Bounds x="160" y="212" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_RH_Saldo_di" bpmnElement="Activity_RH_Saldo">
+        <dc:Bounds x="246" y="190" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_RH_Fork_di" bpmnElement="Gateway_RH_Fork">
+        <dc:Bounds x="396" y="205" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_RH_Registo_di" bpmnElement="Activity_RH_Registo">
+        <dc:Bounds x="496" y="190" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_RH_Mapa_di" bpmnElement="Activity_RH_Mapa">
+        <dc:Bounds x="496" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_RH_Join_di" bpmnElement="Gateway_RH_Join">
+        <dc:Bounds x="646" y="205" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_RH_Fim_di" bpmnElement="Event_RH_Fim">
+        <dc:Bounds x="746" y="212" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_RH_1_di" bpmnElement="Flow_RH_1">
+        <di:waypoint x="196" y="230" />
+        <di:waypoint x="246" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RH_2_di" bpmnElement="Flow_RH_2">
+        <di:waypoint x="346" y="230" />
+        <di:waypoint x="396" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RH_3_di" bpmnElement="Flow_RH_3">
+        <di:waypoint x="446" y="230" />
+        <di:waypoint x="496" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RH_4_di" bpmnElement="Flow_RH_4">
+        <di:waypoint x="421" y="255" />
+        <di:waypoint x="421" y="360" />
+        <di:waypoint x="496" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RH_5_di" bpmnElement="Flow_RH_5">
+        <di:waypoint x="596" y="230" />
+        <di:waypoint x="646" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RH_6_di" bpmnElement="Flow_RH_6">
+        <di:waypoint x="596" y="360" />
+        <di:waypoint x="671" y="360" />
+        <di:waypoint x="671" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RH_7_di" bpmnElement="Flow_RH_7">
+        <di:waypoint x="696" y="230" />
+        <di:waypoint x="746" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

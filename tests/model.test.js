@@ -188,3 +188,8 @@ test('rebuildActivities conserva os responsáveis e apaga os de atividades que j
   assert.deepEqual(out, { A: { name: 'Novo', assignees: ['ana'], inputs: [] } });
   assert.notEqual(out.A.assignees, acts.A.assignees);
 });
+
+test('rebuildActivities preserva follow', () => {
+  const r = m.rebuildActivities({ SP: { name: '', follow: true, inputs: [] } }, [{ id: 'SP', name: 'Sub', dataInputs: [] }]);
+  assert.deepEqual(r.SP, { name: 'Sub', follow: true, inputs: [] });
+});
