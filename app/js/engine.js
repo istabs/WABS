@@ -932,11 +932,47 @@
     return inst;
   }
 
-  // Dados para o gráfico de Gantt: uma linha por atividade (ordem do diagrama), com os respetivos segmentos
+  // Ids dos nós pela sequência do fluxo (ordem topológica; os ciclos são cortados). Um ramo fica junto, a junção
+  // vem depois de todos os ramos, o fluxo de um evento de fronteira depois do fluxo normal, e o interior de um
+  // sub-processo logo a seguir a ele.
+  function flowOrder(graph) {
+    var scopes = {};
+    Object.keys(graph.nodes).forEach(function (id) {
+      var p = graph.nodes[id].parent || '';
+      (scopes[p] = scopes[p] || []).push(id);
+    });
+    function next(id) {
+      var out = graph.nodes[id].outgoing.map(function (f) { return graph.flows[f].target; });
+      return out.concat(Object.keys(graph.nodes).filter(function (b) { return graph.nodes[b].attachedTo === id; }));
+    }
+    function sorted(ids) {
+      var seen = {}, post = [];
+      function visit(id) {
+        if (seen[id]) return;
+        seen[id] = true;
+        next(id).reverse().forEach(visit);
+        post.push(id);
+      }
+      // raízes: eventos de início, depois o que não tem entradas, por fim o que sobrar (ciclos soltos)
+      function rank(id) {
+        var n = graph.nodes[id];
+        return n.kind === 'start' ? 0 : !n.incoming.length && n.kind !== 'boundary' ? 1 : 2;
+      }
+      ids.slice().sort(function (a, b) { return rank(a) - rank(b) || ids.indexOf(a) - ids.indexOf(b); }).reverse().forEach(visit);
+      return post.reverse();
+    }
+    var out = [];
+    (function add(parent) {
+      sorted(scopes[parent] || []).forEach(function (id) { out.push(id); add(id); });
+    })('');
+    return out;
+  }
+
+  // Dados para o gráfico de Gantt: uma linha por atividade (sequência do fluxo), com os respetivos segmentos
   function timeline(graph, workflow, instance, now) {
     var segs = segments(instance), d = derive(graph, workflow, instance);
     var t0 = instance.created || '', end = now || util.nowIso();
-    var rows = Object.keys(graph.nodes).filter(function (id) { return graph.nodes[id].kind === 'activity'; }).map(function (id) {
+    var rows = flowOrder(graph).filter(function (id) { return graph.nodes[id].kind === 'activity'; }).map(function (id) {
       var mine = segs.filter(function (g) { return g.id === id; }), last = mine[mine.length - 1];
       if (d.nodes[id].auto && last && last.end) last.end = d.nodes[id].done;
       var row = { id: id, name: graph.nodes[id].name || id, status: d.nodes[id].status, segments: mine };

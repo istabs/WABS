@@ -533,6 +533,14 @@ test('início e conclusão só com o dia: compara por dias e guarda a marca', ()
   assert.equal((i.activities.A || {}).startedDayOnly, undefined);
 });
 
+test('cronograma ordenado pela sequência do fluxo, não pela ordem do documento', () => {
+  // documento: C, B, D, A; fluxo: A, depois os ramos B e C, depois D (com um ciclo de D para A)
+  const g = gr('S:s C:a B:a D:a P:p J:p A:a', 'S>A A>P P>B P>C B>J C>J J>D D>A');
+  let i = inst();
+  ['A', 'B', 'C', 'D'].forEach(id => { i = run(g, wf({}), i, 'complete', { activity: id }); });
+  assert.deepEqual(E.timeline(g, wf({}), i, LATER).rows.map(r => r.id), ['A', 'B', 'C', 'D']);
+});
+
 test('setStart edita o início, regista e atualiza o cronograma', () => {
   const g = gr('S:s A:a E:e', 'S>A A>E');
   const w = wf({ A: act('none', []) });
