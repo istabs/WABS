@@ -16,6 +16,8 @@
 <ol id="out"></ol>
 
 <script src="../vendor/smol-toml/smol-toml.js"></script>
+<script src="../app/js/i18n.js"></script>
+<script>WF.i18n.setLang('pt');</script>
 <script src="../app/js/util.js"></script>
 <script src="../app/js/formula.js"></script>
 <script src="../app/js/model.js"></script>
@@ -89,7 +91,7 @@
     assertEq(d.status, 'active');
     assertEq(d.orphans, []);
     assertEq(d.nodes.Activity_Conta.ruleOk, true);
-    assertEq(d.nodes.Activity_Docs.ruleText, 'Pelo menos 2 — 2/3 marcadas');
+    assertEq(d.nodes.Activity_Docs.ruleText, 'Obrigatórios: 2/2 marcados');
     assertEq(d.nodes.Activity_Docs.inputs[2].label, 'Formulário de admissão');
   });
 
@@ -123,7 +125,7 @@
   t('gateways não suportados tratados como exclusivos, com aviso', function () {
     var x = G.fromXml(wrap('<bpmn:startEvent id="S"/><bpmn:inclusiveGateway id="I"/><bpmn:eventBasedGateway id="EB"/>' +
       '<bpmn:boundaryEvent id="BE" attachedToRef="S"/>'));
-    assertEq([x.nodes.I.kind, x.nodes.EB.kind, x.nodes.BE.kind], ['xor', 'xor', 'pass']);
+    assertEq([x.nodes.I.kind, x.nodes.EB.kind, x.nodes.BE.kind], ['xor', 'xor', 'boundary']);
     assertEq(x.warnings.map(function (w) { return w.element; }), ['I', 'EB', 'BE']);
   });
 
