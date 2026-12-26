@@ -45,24 +45,54 @@
   var ZOOM_STEP = 1.25, ZOOM_MIN = 0.2, ZOOM_MAX = 4;
 
   var PAN_STEP = 2 / 3;   // fração da largura visível
+  var PAN_MS = 450;       // duração de uma deslocação
 
-  /* Desloca a vista na horizontal (dir: -1 esquerda, 1 direita), sem passar os limites do diagrama. */
+  /*
+   * Desloca a vista na horizontal (dir: -1 esquerda, 1 direita), sem passar os limites do diagrama,
+   * a acelerar no arranque e a travar na chegada. Um clique a meio soma um passo ao destino e mantém
+   * a velocidade; se a vista for mexida entretanto (arrasto, zoom, ajuste), a animação desiste.
+   */
   ui.pan = function (canvas, dir) {
     var vb = canvas.viewbox(), inner = vb.inner;
     if (!inner || !inner.width) return;
+    var run = canvas.wfPan;
+    if (run && Math.abs(vb.x - run.x) > 0.5) run = null;
     var pad = FIT_PAD / vb.scale;
     var min = inner.x - pad, max = inner.x + inner.width + pad - vb.width;
-    var x = vb.x + dir * PAN_STEP * vb.width;
+    var from = run ? run.to : vb.x;
+    var to = from + dir * PAN_STEP * vb.width;
     // nunca anda para o lado contrário (vista já para lá do limite, ou diagrama todo visível)
-    x = dir < 0 ? Math.min(vb.x, Math.max(x, min)) : Math.max(vb.x, Math.min(x, max));
-    if (x !== vb.x) canvas.scroll({ dx: (vb.x - x) * vb.scale, dy: 0 });
+    to = dir < 0 ? Math.min(from, Math.max(to, min)) : Math.max(from, Math.min(to, max));
+    if (to === from) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      canvas.scroll({ dx: (vb.x - to) * vb.scale, dy: 0 });
+      return;
+    }
+    var dist = to - vb.x;
+    // velocidade inicial (por duração): a que já levava, se for no mesmo sentido; até 3×dist não ultrapassa o destino
+    var v = run && run.v * dist > 0 ? Math.sign(dist) * Math.min(Math.abs(run.v), 3 * Math.abs(dist)) : 0;
+    var next = canvas.wfPan = { x: vb.x, to: to, v: v };
+    var x0 = vb.x, start = performance.now();
+    requestAnimationFrame(function frame(now) {
+      if (canvas.wfPan !== next || !canvas.getContainer().isConnected) return;
+      var cur = canvas.viewbox();
+      if (Math.abs(cur.x - next.x) > 0.5) { canvas.wfPan = null; return; }
+      var s = Math.min(1, Math.max(0, (now - start) / PAN_MS));
+      // cúbica de Hermite: parte de x0 com velocidade v e chega a `to` parada
+      var x = x0 + dist * s * s * (3 - 2 * s) + v * s * (1 - s) * (1 - s);
+      next.v = dist * 6 * s * (1 - s) + v * (1 - s) * (1 - 3 * s);
+      canvas.scroll({ dx: (cur.x - x) * cur.scale, dy: 0 });
+      next.x = x;
+      if (s < 1) requestAnimationFrame(frame);
+      else canvas.wfPan = null;
+    });
   };
 
   function triangle(points) {
     return '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><polygon points="' + points + '"/></svg>';
   }
 
-  /* Botões de aproximar/afastar (centrados na vista) e de deslocar; `getCanvas` porque o diagrama carrega depois. `getCanvas` porque o diagrama carrega depois. */
+  /* Botões de aproximar/afastar (centrados na vista) e de deslocar; `getCanvas` porque o diagrama carrega depois. */
   ui.zoomButtons = function (getCanvas) {
     function zoomBy(factor) {
       var canvas = getCanvas();
