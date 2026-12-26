@@ -70,6 +70,9 @@
     'Alterações por gravar': { en: 'Unsaved changes', fr: 'Modifications non enregistrées', de: 'Nicht gespeicherte Änderungen' },
     'Há alterações ao workflow que não foram gravadas. Sair sem gravar?': { en: 'The workflow has changes that have not been saved. Leave without saving?', fr: 'Le workflow contient des modifications non enregistrées. Quitter sans enregistrer ?', de: 'Der Workflow hat nicht gespeicherte Änderungen. Ohne Speichern verlassen?' },
     'Sair sem gravar': { en: 'Leave without saving', fr: 'Quitter sans enregistrer', de: 'Ohne Speichern verlassen' },
-    'Ficheiros alterados no disco; vista atualizada.': { en: 'Files changed on disk; view updated.', fr: 'Fichiers modifiés sur le disque ; vue actualisée.', de: 'Dateien auf dem Datenträger geändert; Ansicht aktualisiert.' }
+    'Ficheiros alterados no disco; vista atualizada.': { en: 'Files changed on disk; view updated.', fr: 'Fichiers modifiés sur le disque ; vue actualisée.', de: 'Dateien auf dem Datenträger geändert; Ansicht aktualisiert.' },
+    'Há uma nova versão da aplicação.': { en: 'A new version of the app is ready.', fr: 'Une nouvelle version de l\'application est prête.', de: 'Eine neue Version der Anwendung ist bereit.' },
+    'Recarregue a página para a usar.': { en: 'Reload the page to use it.', fr: 'Rechargez la page pour l\'utiliser.', de: 'Laden Sie die Seite neu, um sie zu verwenden.' },
+    'Recarregar': { en: 'Reload', fr: 'Recharger', de: 'Neu laden' }
   });
 });

@@ -1,4 +1,5 @@
-// Sobe a versão em package.json e app/js/version.js.
+// Sobe a versão em package.json e app/js/version.js e escreve a nova impressão digital dos ficheiros da aplicação
+// em sw.js e app/js/build.js (tools/stamp.js): version.js é um desses ficheiros, por isso a impressão muda com a versão.
 // Uso: npm run bump -- patch|minor|major   (ou um valor explícito: npm run bump -- 1.2.3)
 //
 // Segue o SemVer (MAJOR.MINOR.PATCH):
@@ -37,4 +38,4 @@ const ver = fs.readFileSync(verFile, 'utf8');
 if (!/return '\d+\.\d+\.\d+';/.test(ver)) { console.error('Não encontrei a versão em ' + verFile); process.exit(1); }
 fs.writeFileSync(verFile, ver.replace(/return '\d+\.\d+\.\d+';/, "return '" + next + "';"));
 fs.writeFileSync(pkgFile, fs.readFileSync(pkgFile, 'utf8').replace(/("version":\s*")[^"]+/, '$1' + next));
-console.log(pkg.version + ' → ' + next);
+console.log(pkg.version + ' → ' + next + ', impressão digital ' + require('./stamp.js').stamp().value);

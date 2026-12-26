@@ -211,8 +211,14 @@ in the repository; the `.github/workflows/pages.yml` workflow runs the tests and
 The site lives at `https://<user>.github.io/<repository>/`. After the first visit it works offline
 (`sw.js`), and the data stay in the folder you choose, never on the server.
 
+**Start-up and updates.** The page asks for all its scripts at once, and after the first visit it starts from the
+service worker's own copy of the app, without waiting for the network (about 0.2 s, online or offline). The app still
+checks for a new version each time it is opened, when its window becomes visible again and every hour. When one is
+published, the first opening still runs the version before; a moment later the page says *A new version of the app is ready*
+with a **Reload** button (on the start screen, with no folder open, it simply reloads by itself).
+
 The app is static and ships all its dependencies in the `vendor/` folder, so it behaves the same on macOS, Windows and Linux.
-Updating on another machine: `git pull` (or, in the installed app, just reopen it while online).
+Updating on another machine: `git pull` (or, in the installed app, just reopen it while online and press **Reload** when it offers to).
 
 ## Files
 
@@ -371,7 +377,7 @@ The app follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`)
 - **PATCH**: bug fixes, security fixes and documentation.
 
 The version is shown in the header, next to the icon. It lives in `app/js/version.js` and must equal `version` in `package.json`
-(a test enforces this). To release: bump both (`npm run bump -- patch|minor|major`), run `npm test`, commit, and tag it (`git tag vX.Y.Z && git push --tags`).
+(a test enforces this). To release: bump both (`npm run bump -- patch|minor|major`, which also writes the new fingerprint, below), run `npm test`, commit, and tag it (`git tag vX.Y.Z && git push --tags`).
 
 ## Development
 
@@ -384,8 +390,22 @@ app/css/     app.css
 vendor/      bpmn-js 18.33.1 and smol-toml 1.9.1 (pinned versions, copied into the project)
 exemplo/     sample data; app/js/exemplo.js is generated from it
 tests/       tests
-tools/       gen-exemplo.js, bump.js
+tools/       gen-exemplo.js, bump.js, stamp.js
 ```
+
+**Fingerprint.** `sw.js` lists every file of the page (`FILES`) and carries a fingerprint of their content (`BUILD`, also in
+`app/js/build.js`); that fingerprint names the service worker's cache and is how an installed app learns of a new version.
+So, after changing any file of the app (`index.html`, `app/`, `vendor/`, `assets/`, the manifest), run
+
+```
+npm run stamp                    # writes the new fingerprint into sw.js and app/js/build.js
+```
+
+A test fails while the fingerprint is stale, so a stale one is never published. A new script, stylesheet or image of the page
+is added to `index.html` **and** to `FILES` in `sw.js` (a test checks both). While developing on `http://localhost:8000` the
+page runs the worker's copy: after an edit, either `npm run stamp` and reload (then **Reload** in the notice), or reload
+bypassing the worker (Shift-reload; in DevTools, *Application → Service workers → Bypass for network*). Opened by double click
+(`file://`) there is no worker and the page always runs the files on disk.
 
 **Tests**
 
@@ -591,7 +611,7 @@ and must meet the CRA yourself:
 | Data minimisation and confidentiality | Local-first; no telemetry; no data leaves the device (see *GDPR*). Data at rest is **not encrypted** by the app. |
 | Integrity | Pinned vendored dependencies; tests run in CI before publishing; file-change detection prevents silent overwrite. |
 | Vulnerability handling | Private reporting channel and manual dependency-update process (see *NIS2*). |
-| Security updates | Delivered by `git pull`, or automatically by the service worker when the installed app is reopened online. |
+| Security updates | Delivered by `git pull`, or by the service worker: an installed app reopened online is told that a new version is ready and offers to reload. |
 | Transparency | Open source, with the source code, dependency versions and build steps documented in this README. |
 
 **Known gaps** for anyone who needs to comply as a manufacturer: no formal SBOM file (the two runtime components and their
