@@ -732,6 +732,13 @@ test('alerts: risco e atraso nos limites do dia; concluídas não ficam colorida
   assert.equal(a2.next, '2026-12-21');
 });
 
+test('alerts: um gateway de junção (uma só saída) atravessa-se', () => {
+  const g = gr('S:s A:a J:x B:a E:e', 'S>A A>J J>B B>E');
+  const d = E.derive(g, wf({ B: withDl({ amount: 1 }) }), instN());
+  assert.equal(d.nodes.B.reachable, true);
+  assert.deepEqual(E.alerts(d, '2026-12-10').byId, { B: 'late' });
+});
+
 test('alerts: pendentes num ramo afastado por uma decisão não contam', () => {
   const g = gr('S:s X:x A:a B:a C:a E:e', 'S>X X>A=sim X>B=não A>C B>C C>E');
   const w = wf({ A: withDl({ amount: 1 }), B: withDl({ amount: 1 }), C: withDl({ amount: 2 }) });
