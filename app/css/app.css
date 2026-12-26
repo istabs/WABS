@@ -97,6 +97,8 @@ table.list td .act-tag { white-space: normal; }
 .fit-btn-1 { left: 52px; font-size: 12px; font-weight: 600; }
 .fit-btn-2 { left: 92px; }
 .fit-btn-3 { left: 132px; }
+.fit-btn-4 { left: 172px; }
+.fit-btn-5 { left: 212px; }
 .splitter { width: 6px; margin: 0 -3px; flex: none; cursor: col-resize; position: relative; z-index: 11; touch-action: none; }
 .splitter:hover, .splitter.dragging { background: var(--accent, #8aa4d6); opacity: .5; }
 .designer-panel { flex: none; width: 380px; border-left: 1px solid var(--line); overflow: auto; padding: 12px 16px; background: #fcfcfd; }

@@ -44,7 +44,25 @@
 
   var ZOOM_STEP = 1.25, ZOOM_MIN = 0.2, ZOOM_MAX = 4;
 
-  /* Botões de aproximar/afastar, centrados na vista; `getCanvas` porque o diagrama carrega depois. */
+  var PAN_STEP = 2 / 3;   // fração da largura visível
+
+  /* Desloca a vista na horizontal (dir: -1 esquerda, 1 direita), sem passar os limites do diagrama. */
+  ui.pan = function (canvas, dir) {
+    var vb = canvas.viewbox(), inner = vb.inner;
+    if (!inner || !inner.width) return;
+    var pad = FIT_PAD / vb.scale;
+    var min = inner.x - pad, max = inner.x + inner.width + pad - vb.width;
+    var x = vb.x + dir * PAN_STEP * vb.width;
+    // nunca anda para o lado contrário (vista já para lá do limite, ou diagrama todo visível)
+    x = dir < 0 ? Math.min(vb.x, Math.max(x, min)) : Math.max(vb.x, Math.min(x, max));
+    if (x !== vb.x) canvas.scroll({ dx: (vb.x - x) * vb.scale, dy: 0 });
+  };
+
+  function triangle(points) {
+    return '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><polygon points="' + points + '"/></svg>';
+  }
+
+  /* Botões de aproximar/afastar (centrados na vista) e de deslocar; `getCanvas` porque o diagrama carrega depois. `getCanvas` porque o diagrama carrega depois. */
   ui.zoomButtons = function (getCanvas) {
     function zoomBy(factor) {
       var canvas = getCanvas();
@@ -53,9 +71,15 @@
       var scale = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, canvas.zoom() * factor));
       canvas.zoom(scale, { x: outer.width / 2, y: outer.height / 2 });
     }
+    function panBy(dir) {
+      var canvas = getCanvas();
+      if (canvas) ui.pan(canvas, dir);
+    }
     return [
       h('button', { type: 'button', class: 'fit-btn fit-btn-2', title: t('Aproximar'), 'aria-label': t('Aproximar'), onclick: function () { zoomBy(ZOOM_STEP); } }, '+'),
-      h('button', { type: 'button', class: 'fit-btn fit-btn-3', title: t('Afastar'), 'aria-label': t('Afastar'), onclick: function () { zoomBy(1 / ZOOM_STEP); } }, '−')
+      h('button', { type: 'button', class: 'fit-btn fit-btn-3', title: t('Afastar'), 'aria-label': t('Afastar'), onclick: function () { zoomBy(1 / ZOOM_STEP); } }, '−'),
+      h('button', { type: 'button', class: 'fit-btn fit-btn-4', title: t('Deslocar para a esquerda'), 'aria-label': t('Deslocar para a esquerda'), innerHTML: triangle('2,7 11,2 11,12'), onclick: function () { panBy(-1); } }),
+      h('button', { type: 'button', class: 'fit-btn fit-btn-5', title: t('Deslocar para a direita'), 'aria-label': t('Deslocar para a direita'), innerHTML: triangle('12,7 3,2 3,12'), onclick: function () { panBy(1); } })
     ];
   };
 
