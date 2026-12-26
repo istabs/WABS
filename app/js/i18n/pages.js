@@ -104,6 +104,8 @@
     'Tamanho original (100%)': { en: 'Original size (100%)', fr: 'Taille originale (100 %)', de: 'Originalgröße (100 %)' },
     'Aproximar': { en: 'Zoom in', fr: 'Zoom avant', de: 'Vergrößern' },
     'Afastar': { en: 'Zoom out', fr: 'Zoom arrière', de: 'Verkleinern' },
+    'Deslocar para a esquerda': { en: 'Pan left', fr: 'Déplacer vers la gauche', de: 'Nach links verschieben' },
+    'Deslocar para a direita': { en: 'Pan right', fr: 'Déplacer vers la droite', de: 'Nach rechts verschieben' },
     'Ajustar o diagrama à janela': { en: 'Fit diagram to window', fr: 'Ajuster le diagramme à la fenêtre', de: 'Diagramm an Fenster anpassen' },
     'Arrastar para ajustar a largura do painel': { en: 'Drag to resize the panel', fr: 'Faire glisser pour redimensionner le panneau', de: 'Ziehen, um die Panelbreite anzupassen' },
     'Descarregar .bpmn': { en: 'Download .bpmn', fr: 'Télécharger .bpmn', de: '.bpmn herunterladen' },
