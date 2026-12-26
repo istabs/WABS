@@ -15,7 +15,7 @@
   function langSelect() {
     var sel = h('select', { class: 'lang', title: t('Língua'), 'aria-label': t('Língua'), onchange: function (e) {
       i18n.setLang(e.target.value);
-      paintHeader();
+      paintHeader(); paintUpdate();
       if (ctx.repo) ctx.refresh(); else gate(lastPending);
     } }, i18n.LANGS.map(function (l) { return h('option', { value: l[0] }, l[1]); }));
     sel.value = i18n.getLang();
@@ -146,6 +146,23 @@
     try {
       if (await ctx.repo.changedOnDisk()) { ui.toast(t('Ficheiros alterados no disco; vista atualizada.')); route(); }
     } catch (e) { /* ignora */ }
+  });
+
+  /* Nova versão da aplicação: boot/sw-register.js avisa (evento `wf-update`) quando o service worker traz outra versão.
+   * No ecrã de entrada, sem pasta aberta, a página recarrega logo (uma vez por versão, para nunca entrar em ciclo).
+   * Com uma pasta aberta mostra um aviso com «Recarregar»; o `beforeunload` acima protege alterações por gravar. */
+  var updateBox = document.getElementById('update'), updateReady = false;
+  function paintUpdate() {
+    if (!updateReady || !updateBox) return;
+    WF.util.fill(updateBox, h('p', { class: 'banner update', role: 'status' },
+      h('strong', null, t('Há uma nova versão da aplicação.')), ' ', t('Recarregue a página para a usar.'), ' ',
+      h('button', { onclick: function () { location.reload(); } }, t('Recarregar'))));
+  }
+  document.addEventListener('wf-update', function (e) {
+    var build = (e.detail && e.detail.build) || '', seen = '';
+    try { seen = sessionStorage.getItem('wf.update'); sessionStorage.setItem('wf.update', build); } catch (err) { seen = build; }
+    if (!ctx.repo && seen !== build && !document.querySelector('dialog[open]')) { location.reload(); return; }
+    updateReady = true; paintUpdate();
   });
 
   (async function start() {

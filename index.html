@@ -17,46 +17,50 @@
 </head>
 <body>
 <header id="hdr"></header>
+<div id="update"></div>
 <main id="app"><p class="empty">Loading…</p></main>
 <footer id="src-link"><a href="https://github.com/istabs/WABS" target="_blank" rel="noopener noreferrer">Source on GitHub</a> · EUPL-1.2</footer>
 
+<!-- `defer`: os scripts são pedidos todos de uma vez e executados por esta ordem depois de lida a página. Sem ele,
+     cada um só era pedido depois de o anterior chegar (uma ida ao servidor por script). -->
 <!-- bpmn-js: os dois UMD definem window.BpmnJS; guardar cada um com nome próprio -->
-<script src="vendor/bpmn-js/bpmn-navigated-viewer.production.min.js"></script>
-<script src="app/js/boot/alias-viewer.js"></script>
-<script src="vendor/bpmn-js/bpmn-modeler.production.min.js"></script>
-<script src="app/js/boot/alias-modeler.js"></script>
-<script src="vendor/smol-toml/smol-toml.js"></script>
+<script src="vendor/bpmn-js/bpmn-navigated-viewer.production.min.js" defer></script>
+<script src="app/js/boot/alias-viewer.js" defer></script>
+<script src="vendor/bpmn-js/bpmn-modeler.production.min.js" defer></script>
+<script src="app/js/boot/alias-modeler.js" defer></script>
+<script src="vendor/smol-toml/smol-toml.js" defer></script>
 
-<script src="app/js/version.js"></script>
-<script src="app/js/i18n.js"></script>
-<script src="app/js/i18n/engine.js"></script>
-<script src="app/js/i18n/app.js"></script>
-<script src="app/js/i18n/pages.js"></script>
-<script src="app/js/i18n/instance.js"></script>
-<script src="app/js/i18n/people.js"></script>
-<script src="app/js/util.js"></script>
-<script src="app/js/toml-io.js"></script>
-<script src="app/js/formula.js"></script>
-<script src="app/js/model.js"></script>
-<script src="app/js/bpmn-graph.js"></script>
-<script src="app/js/engine.js"></script>
-<script src="app/js/exemplo.js"></script>
-<script src="app/js/storage.js"></script>
-<script src="app/js/repo.js"></script>
-<script src="app/js/ui/dialog.js"></script>
-<script src="app/js/ui/preview.js"></script>
-<script src="app/js/ui/docs.js"></script>
-<script src="app/js/ui/router.js"></script>
-<script src="app/js/ui/people.js"></script>
-<script src="app/js/ui/users.js"></script>
-<script src="app/js/ui/tasks.js"></script>
-<script src="app/js/ui/home.js"></script>
-<script src="app/js/ui/table.js"></script>
-<script src="app/js/ui/instances.js"></script>
-<script src="app/js/ui/workflow.js"></script>
-<script src="app/js/ui/designer.js"></script>
-<script src="app/js/ui/instance.js"></script>
-<script src="app/js/main.js"></script>
-<script src="app/js/boot/sw-register.js"></script>
+<script src="app/js/version.js" defer></script>
+<script src="app/js/build.js" defer></script>
+<script src="app/js/i18n.js" defer></script>
+<script src="app/js/i18n/engine.js" defer></script>
+<script src="app/js/i18n/app.js" defer></script>
+<script src="app/js/i18n/pages.js" defer></script>
+<script src="app/js/i18n/instance.js" defer></script>
+<script src="app/js/i18n/people.js" defer></script>
+<script src="app/js/util.js" defer></script>
+<script src="app/js/toml-io.js" defer></script>
+<script src="app/js/formula.js" defer></script>
+<script src="app/js/model.js" defer></script>
+<script src="app/js/bpmn-graph.js" defer></script>
+<script src="app/js/engine.js" defer></script>
+<script src="app/js/exemplo.js" defer></script>
+<script src="app/js/storage.js" defer></script>
+<script src="app/js/repo.js" defer></script>
+<script src="app/js/ui/dialog.js" defer></script>
+<script src="app/js/ui/preview.js" defer></script>
+<script src="app/js/ui/docs.js" defer></script>
+<script src="app/js/ui/router.js" defer></script>
+<script src="app/js/ui/people.js" defer></script>
+<script src="app/js/ui/users.js" defer></script>
+<script src="app/js/ui/tasks.js" defer></script>
+<script src="app/js/ui/home.js" defer></script>
+<script src="app/js/ui/table.js" defer></script>
+<script src="app/js/ui/instances.js" defer></script>
+<script src="app/js/ui/workflow.js" defer></script>
+<script src="app/js/ui/designer.js" defer></script>
+<script src="app/js/ui/instance.js" defer></script>
+<script src="app/js/main.js" defer></script>
+<script src="app/js/boot/sw-register.js" defer></script>
 </body>
 </html>
