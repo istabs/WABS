@@ -335,7 +335,7 @@
     });
     while (stack.length) {
       var cur = stack.pop(), gn = graph.nodes[cur], outs = gn.outgoing;
-      if (gn.kind === 'xor') {
+      if (gn.kind === 'xor' && outs.length > 1) { // com uma só saída é uma junção: não há nada a decidir
         if (!(st[cur].decision && outs.indexOf(st[cur].decision) >= 0)) outs = [];
         else outs = [st[cur].decision];
       }
