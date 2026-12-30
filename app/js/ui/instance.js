@@ -289,7 +289,9 @@
 
     // Ligações de um entregável, à vista: o documento desta instância e o modelo do workflow
     function itemLinks(i, c) {
-      var links = [c.uri && link(c.uri, t('↗ documento')), i.uri && link(i.uri, t('↗ modelo'))].filter(Boolean);
+      // o que não dá para abrir (ex.: C:\\… ou \\\\servidor\\…) mostra-se como texto para copiar, em vez de desaparecer
+      var show = function (uri, text) { return uri && (link(uri, text) || localLink(uri, text)); };
+      var links = [show(c.uri, t('↗ documento')), show(i.uri, t('↗ modelo'))].filter(Boolean);
       return links.length ? h('div', { class: 'item-links' }, links) : null;
     }
 
