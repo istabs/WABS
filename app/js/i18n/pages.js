@@ -3,6 +3,7 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'antes de': { en: 'before', fr: 'avant', de: 'vor' },
     'Conclusão de uma atividade': { en: 'Completion of an activity', fr: 'Achèvement d\'une activité', de: 'Abschluss einer Aktivität' },
     'Data de um entregável': { en: 'Date of a deliverable', fr: 'Date d\'un livrable', de: 'Datum eines Deliverables' },
     'Pré-visualizar documento externo': { en: 'Preview external document', fr: 'Aperçu d\'un document externe', de: 'Externes Dokument in der Vorschau anzeigen' },

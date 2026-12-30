@@ -287,7 +287,7 @@
             warnings.push({ activity: aid, message: t('O prazo da atividade «{label}» conta a partir da data prevista de «{ref}», que não tem prazo.', { label: nm(aid), ref: nm(d.after) }) });
         }
       }
-      if (!byDate && d.warn > 0 && approxDays(d.warn, d.warnUnit) > approxDays(d.amount, d.unit))
+      if (!byDate && !d.before && d.warn > 0 && approxDays(d.warn, d.warnUnit) > approxDays(d.amount, d.unit))
         warnings.push({ activity: aid, message: t('A antecedência de aviso da atividade «{label}» é maior que o prazo.', { label: nm(aid) }) });
     });
     var state = {};

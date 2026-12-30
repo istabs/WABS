@@ -95,6 +95,7 @@
    * Prazo de cada atividade com `deadline` configurado: {aid: {due:'AAAA-MM-DD', estimated, warnFrom}}.
    * Base: início da instância (sem `after`); data real de conclusão da referência (basis 'actual' e concluída);
    * senão o prazo calculado da referência (estimado se basis 'actual' ou se o da referência for estimado).
+   * Com `before`, o prazo é a base menos o período (antes dela), em vez de mais.
    * `after` começado por '$' refere a variável de uma data: a base é o valor dela nesta instância.
    * Sem base (referência inexistente, sem prazo ou ciclo) → a atividade fica sem prazo.
    * doneOf(aid) — data de conclusão efetiva (opcional; por omissão, a dos factos).
@@ -123,7 +124,7 @@
             if (ref) { base = ref.due; est = d.basis === 'actual' || ref.estimated; }
           }
         }
-        var due = base ? util.addPeriod(base, d.amount, d.unit) : '';
+        var due = base ? util.addPeriod(base, d.before ? -d.amount : d.amount, d.unit) : '';
         if (due) r = { due: due, estimated: est, warnFrom: d.warn > 0 ? util.addPeriod(due, -d.warn, d.warnUnit) : '' };
       }
       memo[aid] = r;

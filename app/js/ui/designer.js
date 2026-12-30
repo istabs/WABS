@@ -394,7 +394,11 @@
         function option(r) { return h('option', { value: r.id, selected: r.id === d.after }, r.name); }
         return [
           h('div', { class: 'deadline-row' }, intInput(d.amount, ro, function (n) { d.amount = n; changed(); }), unitSelect(d.unit, ro, function (u) { d.unit = u; changed(); }),
-            h('span', { class: 'small muted' }, t('após'))),
+            h('select', { class: 'unit', disabled: ro, 'data-role': 'deadline-direction', onchange: function (e) {
+                if (e.target.value === 'before') d.before = true; else delete d.before; changed();
+              } },
+              h('option', { value: 'after', selected: !d.before }, t('após')),
+              h('option', { value: 'before', selected: !!d.before }, t('antes de')))),
           field(t('Contar a partir de'), h('select', { disabled: ro, 'data-role': 'deadline-after', onchange: function (e) {
               d.after = e.target.value; if (!d.after || d.after.charAt(0) === '$') d.basis = 'planned'; changed(); rerender();
             } },
