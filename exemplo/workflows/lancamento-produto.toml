@@ -3,9 +3,9 @@ id = "lancamento-produto"
 name = "Lançamento de produto"
 description = "Três ramos em paralelo (produto, marketing, jurídico), controlo de qualidade com retrabalho, decisão go/no-go e acompanhamento pós-lançamento"
 path = "Comercial/Produto"
-updated = 2026-12-19T02:07:46Z
+updated = 2026-12-30T12:00:00Z
 notes = """
-Exemplo complexo: 12 atividades, dois gateways paralelos, duas decisões (uma com retrabalho), fim alternativo, Data Object, timers de fronteira e fórmulas que partem da data-alvo e do orçamento definidos nos requisitos.
+Exemplo complexo: 12 atividades, dois gateways paralelos, duas decisões (uma com retrabalho), fim alternativo, Data Object, timers de fronteira, o prazo do lançamento preso à data-alvo e fórmulas que partem da data-alvo e do orçamento definidos nos requisitos.
 """
 
 [activities.Activity_Requisitos]
@@ -91,7 +91,7 @@ inputs = [
 
 [activities.Activity_Lancamento]
 name = "Lançamento"
-deadline = { amount = 14, unit = "days", after = "Activity_GoNoGo", basis = "actual", warn = 3 }
+deadline = { amount = 0, unit = "days", after = "$lancamento", warn = 7 }
 inputs = [
   { id = "in_produto_publicado", label = "Produto publicado", type = "bool" },
   { id = "in_data_de_lancamento", label = "Data de lançamento", type = "date", formula = "$lancamento" },
