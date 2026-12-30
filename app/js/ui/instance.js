@@ -40,6 +40,7 @@
       case 'notes': return t('Notas da instância');
       case 'description': return t('Descrição alterada');
       case 'boundary': return t('Evento disparado');
+      case 'redate_event': return t('Data do evento alterada');
       case 'interrupt': return t('Atividade interrompida');
       case 'assign': return t('Responsáveis alterados');
       default: return code;
@@ -368,13 +369,13 @@
       var at = parseLocal(dayOnly ? day + ' 12:00' : day);
       return at ? { at: at, dayOnly: dayOnly } : null;
     }
-    async function editWhen(action, id, title, iso, dayOnly) {
+    async function editWhen(action, target, title, iso, dayOnly) {
       var v = await ui.prompt({ title: title, label: t('AAAA-MM-DD, com HH:MM opcional (hora local)'),
         value: !iso ? '' : dayOnly ? WF.util.localDate(iso) : localStr(iso), ok: t('Guardar') });
       if (v == null) return;
       var when = parseWhen(v);
       if (!when) { ui.toast(t('Data inválida (use AAAA-MM-DD, com HH:MM opcional).'), 'error'); return; }
-      act(action, { activity: id, at: when.at, dayOnly: when.dayOnly });
+      act(action, Object.assign({ at: when.at, dayOnly: when.dayOnly }, target));
     }
 
     // Texto do prazo de uma atividade: «Prazo: 11/12/26 (estimado) — faltam 3 dias» / «… — 2 dias de atraso»
@@ -385,6 +386,25 @@
       if (n.done) return txt;
       var left = WF.util.diffDays(ui.today(), dl.due);
       return txt + ' — ' + ui.dueText(left);
+    }
+
+    // Como se chega à data de um evento com timer: a regra e, depois de a atividade começar, as contas
+    function timerText(n, b) {
+      var c = b.timer, name = b.name || b.id;
+      if (!c) return '';
+      if (c.fraction) {
+        if (!n.deadline) return t('«{name}»: {fraction} do prazo da atividade, que não tem prazo, por isso não há data.', { name: name, fraction: c.fraction });
+        if (!b.timerDue) return t('«{name}»: {fraction} do tempo entre o início da atividade e o prazo.', { name: name, fraction: c.fraction });
+        var p = String(c.fraction).split('/');
+        return t('«{name}»: {fraction} dos {span} dias entre o início ({start}) e o prazo ({due}) = {days} dias após o início.', {
+          name: name, fraction: c.fraction, span: b.timerSpan, start: ui.fmtDay(b.timerStart),
+          due: ui.fmtDay(n.deadline.due) + (n.deadline.estimated ? ' ' + t('(estimado)') : ''),
+          days: Math.round(b.timerSpan * p[0] / p[1])
+        });
+      }
+      var unit = c.unit === 'weeks' ? t('semanas') : c.unit === 'months' ? t('meses') : t('dias');
+      return b.timerDue ? t('«{name}»: {amount} {unit} após o início ({start}).', { name: name, amount: c.amount, unit: unit, start: ui.fmtDay(b.timerStart) })
+                        : t('«{name}»: {amount} {unit} após o início da atividade.', { name: name, amount: c.amount, unit: unit });
     }
 
     // Responsáveis da atividade: os do workflow, ou os trocados nesta instância
@@ -435,10 +455,17 @@
           al.timersDue[b.id] ? t('O evento «{name}» venceu em {date}.', { name: b.name || b.id, date: ui.fmtDay(b.timerDue) })
                              : t('O evento «{name}» vence em {date}.', { name: b.name || b.id, date: ui.fmtDay(b.timerDue) })));
       });
+      evs.filter(function (b) { return b.timer; }).forEach(function (b) {
+        meta.push(h('div', { class: 'note-line muted small timer-rule' }, timerText(n, b)));
+      });
       evs.filter(function (b) { return b.firedAt; }).forEach(function (b) {
+        var params = { name: b.name || b.id, date: ui.fmtWhen(b.firedAt, b.firedDayOnly) };
         meta.push(h('div', { class: 'note-line' }, b.interrupting
-          ? t('Evento «{name}» disparado em {date} (a atividade foi interrompida).', { name: b.name || b.id, date: ui.fmtDate(b.firedAt) })
-          : t('Evento «{name}» disparado em {date}.', { name: b.name || b.id, date: ui.fmtDate(b.firedAt) })));
+          ? t('Evento «{name}» disparado em {date} (a atividade foi interrompida).', params)
+          : t('Evento «{name}» disparado em {date}.', params), ' ',
+          canAct(n) && h('button', { type: 'button', class: 'link small', 'data-redate-event': b.id, onclick: function () {
+            editWhen('setFired', { event: b.id }, t('Data do evento «{name}»', { name: b.name || b.id }), b.firedAt, b.firedDayOnly);
+          } }, t('Editar data'))));
       });
       var buttons = [], startAt = (n.status === 'active' || n.done) ? E.startOf(inst, n.id) : '';
       var startDayOnly = !!((inst.activities || {})[n.id] || {}).startedDayOnly;
@@ -446,7 +473,7 @@
       if (inner) buttons.push(h('button', { 'data-act': 'inner', onclick: function () { showPlane(inner); } }, t('Ver interior')));
       if (canAct(n) && (n.status === 'active' || n.done || (n.follow && n.status === 'waiting'))) {
         buttons.push(h('button', { 'data-act': 'redate-start', onclick: function () {
-          editWhen('setStart', n.id, t('Data de início de «{name}»', { name: n.name || n.id }), startAt, startDayOnly);
+          editWhen('setStart', { activity: n.id }, t('Data de início de «{name}»', { name: n.name || n.id }), startAt, startDayOnly);
         } }, t('Editar início')));
       }
       if (canAct(n)) {
@@ -473,7 +500,7 @@
           } }, t('Saltar…')));
         } else {
           if (!n.follow) buttons.push(h('button', { 'data-act': 'redate', onclick: function () {
-            editWhen('setDone', n.id, t('Data de conclusão de «{name}»', { name: n.name || n.id }), n.done, n.doneDayOnly);
+            editWhen('setDone', { activity: n.id }, t('Data de conclusão de «{name}»', { name: n.name || n.id }), n.done, n.doneDayOnly);
           } }, t('Editar data')));
           // a conclusão derivada desfaz-se reabrindo uma atividade interior
           if (!n.auto) buttons.push(h('button', { 'data-act': 'reopen', onclick: function () { act('reopen', { activity: n.id }); } }, t('Reabrir')));
@@ -584,7 +611,7 @@
             note = +e.note === 1 ? t('{count} órfão removido', { count: e.note }) : t('{count} órfãos removidos', { count: e.note });
           } else if (e.event === 'assign') {
             note = !e.note || e.note === '—' ? t('Sem responsável') : ui.people.names(e.note.split(', '));
-          } else if (e.event === 'redate' || e.event === 'redate_start') {
+          } else if (e.event === 'redate' || e.event === 'redate_start' || e.event === 'redate_event') {
             var pr = /^(\S+) → (\S+)$/.exec(String(e.note || ''));
             if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) {
               var when = function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) ? ui.fmtDay(s) : ui.fmtDate(s); };

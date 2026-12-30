@@ -910,3 +910,35 @@ test('tasks: atividades ativas e decisões pendentes, com responsáveis e prazo'
   assert.deepEqual(tasks(inst({ A: D, B: D }, { X: 'X_B' })), []);
   assert.deepEqual(tasks(inst({}, {}, { cancelled: true })), []);
 });
+
+test('setFired edita a data de um evento disparado; o interrompente leva a conclusão consigo', () => {
+  const build = interrupting => {
+    const g = gr('S:s A:a C:a E:e', 'S>A A>E');
+    g.nodes.T = { id: 'T', kind: 'boundary', type: 'boundaryEvent', name: 'prazo', incoming: [], outgoing: ['T_C'], dataInputs: [], attachedTo: 'A', interrupting, trigger: 'timer' };
+    g.flows.T_C = { id: 'T_C', source: 'T', target: 'C', name: '' };
+    g.nodes.C.incoming.push('T_C');
+    return g;
+  };
+  const w = wf({ A: act('none', []), C: act('none', []) });
+  const when = '2027-01-05T12:00:00Z';
+  let g = build(true);
+  assert.throws(() => run(g, w, inst(), 'setFired', { event: 'T', at: when }), /ainda não foi disparado/);
+  let i = run(g, w, inst(), 'fireBoundary', { event: 'T' });
+  i = run(g, w, i, 'setFired', { event: 'T', at: when, dayOnly: true });
+  assert.equal(i.boundaries.T, when);
+  assert.equal(i.boundaryDayOnly.T, true);
+  assert.equal(i.activities.A.done, when);
+  assert.equal(i.activities.A.doneDayOnly, true);
+  assert.equal(lastAct(i).event, 'redate_event');
+  assert.throws(() => run(g, w, i, 'setFired', { event: 'T', at: '2000-01-01T12:00:00Z' }), /anterior ao início/);
+  // editar a conclusão da atividade interrompida move o evento
+  i = run(g, w, i, 'setDone', { activity: 'A', at: '2027-01-06T12:00:00Z' });
+  assert.equal(i.boundaries.T, '2027-01-06T12:00:00Z');
+  assert.equal(i.boundaryDayOnly.T, undefined);
+
+  g = build(false);
+  i = run(g, w, inst(), 'fireBoundary', { event: 'T' });
+  assert.throws(() => run(g, w, i, 'setStart', { activity: 'A', at: '2026-12-01T11:30:00Z' }), /posterior a um evento/);
+  i = run(g, w, i, 'complete', { activity: 'A' });
+  assert.throws(() => run(g, w, i, 'setFired', { event: 'T', at: '2027-02-01T12:00:00Z' }), /posterior à conclusão/);
+});

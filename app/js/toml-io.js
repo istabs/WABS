@@ -157,6 +157,12 @@
     if (Object.keys(bds).length) {
       inst.boundaries = {};
       Object.keys(bds).forEach(function (b) { inst.boundaries[b] = dateStr(bds[b]); });
+      var bdo = obj(raw.boundary_day_only);
+      var days = Object.keys(bdo).filter(function (b) { return bdo[b] === true && inst.boundaries[b]; });
+      if (days.length) {
+        inst.boundaryDayOnly = {};
+        days.forEach(function (b) { inst.boundaryDayOnly[b] = true; });
+      }
     }
     var gds = obj(raw.gateway_dates);
     if (Object.keys(gds).length) {
@@ -339,6 +345,11 @@
     var bk = Object.keys(inst.boundaries || {});
     if (bk.length) {
       blocks.push(['[boundaries]'].concat(bk.map(function (b) { return kv(key(b), dt(inst.boundaries[b])); })).join('\n'));
+    }
+
+    var bdk = bk.filter(function (b) { return (inst.boundaryDayOnly || {})[b]; });
+    if (bdk.length) {
+      blocks.push(['[boundary_day_only]'].concat(bdk.map(function (b) { return kv(key(b), 'true'); })).join('\n'));
     }
 
     Object.keys(inst.activities || {}).forEach(function (aid) {

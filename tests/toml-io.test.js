@@ -152,6 +152,8 @@ test('boundaries fazem round-trip', () => {
   const inst = { schema: 1, id: 'i', workflow: 'x', title: 't', created: '2026-01-02T03:04:05Z', updated: '2026-01-02T03:04:05Z', cancelled: false, notes: '', gateways: {},
     boundaries: { 'Event.1': '2026-01-03T00:00:00Z' }, activities: {}, log: [] };
   assert.deepEqual(io.parseInstance(io.serializeInstance(inst)), inst);
+  inst.boundaryDayOnly = { 'Event.1': true };
+  assert.deepEqual(io.parseInstance(io.serializeInstance(inst)), inst);
 });
 
 test('limites min/max fazem round-trip', () => {

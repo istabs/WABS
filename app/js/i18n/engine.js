@@ -3,6 +3,11 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'A conclusão não pode ser anterior a um evento já disparado.': { en: 'The completion cannot be earlier than an event already triggered.', fr: 'La fin ne peut pas être antérieure à un événement déjà déclenché.', de: 'Der Abschluss darf nicht vor einem bereits ausgelösten Ereignis liegen.' },
+    'O início não pode ser posterior a um evento já disparado.': { en: 'The start cannot be later than an event already triggered.', fr: 'Le début ne peut pas être postérieur à un événement déjà déclenché.', de: 'Der Beginn darf nicht nach einem bereits ausgelösten Ereignis liegen.' },
+    'Este evento ainda não foi disparado.': { en: 'This event has not been triggered yet.', fr: 'Cet événement n\'a pas encore été déclenché.', de: 'Dieses Ereignis wurde noch nicht ausgelöst.' },
+    'O evento não pode ser anterior ao início da atividade.': { en: 'The event cannot be earlier than the start of the activity.', fr: 'L\'événement ne peut pas être antérieur au début de l\'activité.', de: 'Das Ereignis darf nicht vor dem Beginn der Aktivität liegen.' },
+    'O evento não pode ser posterior à conclusão da atividade.': { en: 'The event cannot be later than the completion of the activity.', fr: 'L\'événement ne peut pas être postérieur à la fin de l\'activité.', de: 'Das Ereignis darf nicht nach dem Abschluss der Aktivität liegen.' },
     // engine.js — condições
     // engine.js — avisos
     'A junção paralela «{name}» espera por um ramo que não foi seguido.': { en: 'The parallel join "{name}" is waiting for a branch that was not followed.', fr: 'La jonction parallèle «{name}» attend une branche qui n\'a pas été suivie.', de: 'Der parallele Zusammenführungs-Gateway „{name}“ wartet auf einen Zweig, der nicht verfolgt wurde.' },
