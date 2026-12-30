@@ -97,7 +97,8 @@ and the work to do on the right:
   justification that is kept in the history;
 - at exclusive gateways, choose the outgoing flow; choosing a flow that goes back reopens the activities in the loop (rework), and
   **Change decision** erases a decision already made;
-- **Reopen** reopens a completed activity (the ticks are kept); **Edit start** and **Edit date** correct when an activity started or ended;
+- **Reopen** reopens a completed activity (the ticks and the start date are kept, and completing it again keeps the
+  previous completion date unless a deliverable changed); **Edit start** and **Edit date** correct when an activity started or ended;
 - boundary events (e.g. a timer) are triggered by hand on the activity card;
 - **Change…**, next to the assignees, gives the activity to other people in this instance only;
 - **Cancel instance** stops a case without deleting it, and it can be reactivated later.
