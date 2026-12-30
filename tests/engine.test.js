@@ -564,6 +564,17 @@ test('reabrir e concluir: mantém o início, e a conclusão só muda se os entre
   assert.equal(i.activities.A.reopenedDone, undefined);
 });
 
+test('cronograma: não mostra atividades saltadas nem iniciadas que deixaram de estar ativas', () => {
+  const g = gr('S:s A:a B:a C:a E:e', 'S>A A>B B>C C>E');
+  const w = wf({ A: act('none', []), B: act('none', []), C: act('none', []) });
+  const ids = i => E.timeline(g, w, i, LATER).rows.map(r => r.id);
+  let i = run(g, w, inst(), 'complete', { activity: 'A' });
+  i = run(g, w, i, 'skip', { activity: 'B', note: 'não se aplica' });
+  assert.deepEqual(ids(i), ['A', 'C'], 'B foi saltada; C está em curso');
+  i = run(g, w, i, 'reopen', { activity: 'A' });
+  assert.deepEqual(ids(i), ['A'], 'C voltou a aguardar sem ter sido realizada');
+});
+
 test('setStart edita o início, regista e atualiza o cronograma', () => {
   const g = gr('S:s A:a E:e', 'S>A A>E');
   const w = wf({ A: act('none', []) });

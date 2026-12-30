@@ -996,7 +996,8 @@
     var segs = segments(instance), d = derive(graph, workflow, instance);
     var t0 = instance.created || '', end = now || util.nowIso();
     var rows = flowOrder(graph).filter(function (id) { return graph.nodes[id].kind === 'activity'; }).map(function (id) {
-      var mine = segs.filter(function (g) { return g.id === id; }), last = mine[mine.length - 1];
+      // só o que foi ou está a ser realizado: sem saltos, nem períodos por fechar de atividades que já não estão ativas
+      var mine = segs.filter(function (g) { return g.id === id && g.kind !== 'skip' && (g.end || d.nodes[id].status === 'active'); }), last = mine[mine.length - 1];
       if (d.nodes[id].auto && last && last.end) last.end = d.nodes[id].done;
       var row = { id: id, name: graph.nodes[id].name || id, status: d.nodes[id].status, segments: mine };
       if (graph.nodes[id].parent) row.parent = graph.nodes[id].parent;
