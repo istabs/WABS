@@ -95,7 +95,7 @@ and the work to do on the right:
 - tick the deliverables, record the link to the actual document, fill in values and add notes;
 - **Complete** is enabled only when the required deliverables are ticked; **Force…** and **Skip…** bypass the condition, with a mandatory
   justification that is kept in the history;
-- at exclusive gateways, choose the outgoing flow; choosing a flow that goes back reopens the activities in the loop (rework), and
+- at exclusive gateways, choose the outgoing flow (**Edit date** corrects when it was decided); choosing a flow that goes back reopens the activities in the loop (rework), and
   **Change decision** erases a decision already made;
 - **Reopen** reopens a completed activity (the ticks and the start date are kept, and completing it again keeps the
   previous completion date unless a deliverable changed); **Edit start** and **Edit date** correct when an activity started or ended;

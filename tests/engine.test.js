@@ -974,3 +974,16 @@ test('prazo antes da referência: subtrai o período, mantém o aviso e vai para
   const warnings = require('../app/js/model.js').validateWorkflow(w, null, g).map(x => x.message).join('|');
   assert.doesNotMatch(warnings, /antecedência/);
 });
+
+test('data da decisão só com o dia: fica marcada, vai para o ficheiro e desaparece com a decisão', () => {
+  const g = gr('S:s X:x A:a B:a E:e', 'S>X X>A X>B A>E B>E');
+  const w = wf({ A: act('none', []), B: act('none', []) });
+  let i = run(g, w, inst(), 'decide', { gateway: 'X', flow: 'X_A' });
+  i = run(g, w, i, 'setDecisionDate', { gateway: 'X', at: NOON, dayOnly: true });
+  assert.deepEqual(i.gatewayDayOnly, { X: true });
+  assert.match(lastAct(i).note, / → 2026-12-01$/);
+  assert.deepEqual(parseInstance(serializeInstance(i)).gatewayDayOnly, { X: true });
+  const comHora = run(g, w, i, 'setDecisionDate', { gateway: 'X', at: NOON });
+  assert.deepEqual(comHora.gatewayDayOnly, {}, 'a mesma hora, agora indicada, deixa de ser só o dia');
+  assert.deepEqual(run(g, w, i, 'reopenDecision', { gateway: 'X' }).gatewayDayOnly, {});
+});
