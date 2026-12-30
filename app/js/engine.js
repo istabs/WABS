@@ -995,7 +995,10 @@
   function timeline(graph, workflow, instance, now) {
     var segs = segments(instance), d = derive(graph, workflow, instance);
     var t0 = instance.created || '', end = now || util.nowIso();
-    var rows = flowOrder(graph).filter(function (id) { return graph.nodes[id].kind === 'activity'; }).map(function (id) {
+    // fora do caminho: o fluxo não passou pela atividade nem vai passar (ex.: ramo que a decisão deixou de seguir),
+    // mesmo que tenha ficado registada como concluída
+    var onPath = function (id) { return d.nodes[id].reached || d.nodes[id].reachable; };
+    var rows = flowOrder(graph).filter(function (id) { return graph.nodes[id].kind === 'activity' && onPath(id); }).map(function (id) {
       // só o que foi ou está a ser realizado: sem saltos, nem períodos por fechar de atividades que já não estão ativas
       var mine = segs.filter(function (g) { return g.id === id && g.kind !== 'skip' && (g.end || d.nodes[id].status === 'active'); }), last = mine[mine.length - 1];
       if (d.nodes[id].auto && last && last.end) last.end = d.nodes[id].done;
