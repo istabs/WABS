@@ -198,6 +198,8 @@
       if (n.kind === 'boundary') {
         s.attachedTo = n.attachedTo; s.interrupting = n.interrupting; s.trigger = n.trigger;
         s.firedAt = fires[id] || ''; s.armed = false; s.timerDue = '';
+        s.firedDayOnly = !!(s.firedAt && (instance.boundaryDayOnly || {})[id]);
+        s.timer = null; s.timerStart = ''; s.timerSpan = null; // como se calcula o vencimento
       }
       if (n.kind === 'xor') { s.decision = decisions[id] || ''; s.awaitingDecision = false; }
       st[id] = s;
@@ -351,8 +353,15 @@
       if (s.kind === 'activity') s.reachable = !!reach[id];
       if (s.kind === 'boundary' && s.trigger === 'timer' && st[s.attachedTo]) {
         var owner = st[s.attachedTo];
-        if (owner.status === 'active' || owner.status === 'waiting' || owner.done)
-          s.timerDue = timerDueOf(wfTimers[id] || graph.nodes[id].duration, startOf(instance, s.attachedTo), owner.deadline);
+        s.timer = wfTimers[id] || graph.nodes[id].duration || null;
+        if (owner.status === 'active' || owner.status === 'waiting' || owner.done) {
+          var from = startOf(instance, s.attachedTo);
+          s.timerDue = timerDueOf(s.timer, from, owner.deadline);
+          if (s.timerDue) {
+            s.timerStart = util.localDate(from);
+            if (s.timer.fraction) s.timerSpan = Math.max(0, util.diffDays(s.timerStart, owner.deadline.due));
+          }
+        }
       }
     });
 
@@ -691,10 +700,16 @@
     var dayOnly = !!args.dayOnly, f = instance.activities[args.activity] || {};
     if (st && earlier(at, st, dayOnly || !!f.startedDayOnly)) throw new Error(t('A conclusão não pode ser anterior ao início da atividade.'));
     if (at === s.done && dayOnly === !!f.doneDayOnly) return instance;
+    var fired = firedOf(graph, instance, args.activity);
+    fired.forEach(function (x) {
+      if (!x.interrupting && earlier(at, x.at, dayOnly || x.dayOnly)) throw new Error(t('A conclusão não pode ser anterior a um evento já disparado.'));
+    });
     var ctx = begin(instance, args);
     var a = ctx.inst.activities[args.activity];
     a.done = at;
     if (dayOnly) a.doneDayOnly = true; else delete a.doneDayOnly;
+    // o evento que interrompeu a atividade é o momento em que ela terminou
+    fired.forEach(function (x) { if (x.interrupting) storeFired(ctx.inst, x.id, at, dayOnly); });
     return finish(ctx, 'redate', args.activity, logDate(s.done, f.doneDayOnly) + ' → ' + logDate(at, dayOnly));
   }
 
@@ -712,6 +727,9 @@
     if (s.done && earlier(s.done, at, dayOnly || s.doneDayOnly)) throw new Error(t('O início não pode ser posterior à conclusão.'));
     var old = startOf(instance, args.activity);
     if (at === old && dayOnly === !!f.startedDayOnly) return instance;
+    firedOf(graph, instance, args.activity).forEach(function (x) {
+      if (earlier(x.at, at, dayOnly || x.dayOnly)) throw new Error(t('O início não pode ser posterior a um evento já disparado.'));
+    });
     var ctx = begin(instance, args);
     var a = factsOf(ctx.inst, args.activity);
     a.started = at;
@@ -739,9 +757,55 @@
     return finish(ctx, 'boundary', b.id, args.note);
   }
 
+  // Eventos já disparados de uma atividade: [{id, at, dayOnly, interrupting}]
+  function firedOf(graph, instance, aid) {
+    return Object.keys(instance.boundaries || {}).filter(function (bid) {
+      return graph.nodes[bid] && graph.nodes[bid].attachedTo === aid && instance.boundaries[bid];
+    }).map(function (bid) {
+      return { id: bid, at: instance.boundaries[bid], dayOnly: !!(instance.boundaryDayOnly || {})[bid], interrupting: graph.nodes[bid].interrupting };
+    });
+  }
+
+  function dropFired(inst, bid) {
+    delete inst.boundaries[bid];
+    if (inst.boundaryDayOnly) delete inst.boundaryDayOnly[bid];
+  }
+
+  function storeFired(inst, bid, at, dayOnly) {
+    inst.boundaries[bid] = at;
+    if (dayOnly) { inst.boundaryDayOnly = inst.boundaryDayOnly || {}; inst.boundaryDayOnly[bid] = true; }
+    else if (inst.boundaryDayOnly) delete inst.boundaryDayOnly[bid];
+  }
+
+  // Edita a data em que um evento de fronteira foi disparado. args: {event, at: ISO UTC, dayOnly?}
+  // Num evento interrompente, a conclusão da atividade interrompida muda com ela.
+  function setFired(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var b = graph.nodes[args.event];
+    if (!b || b.kind !== 'boundary') throw new Error(t('Evento de fronteira inexistente: {id}', { id: args.event }));
+    var old = (instance.boundaries || {})[b.id];
+    if (!old) throw new Error(t('Este evento ainda não foi disparado.'));
+    notClosed(graph, instance, b.id);
+    var at = String(args.at || '');
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error(t('Data/hora inválida.'));
+    var dayOnly = !!args.dayOnly, oldDayOnly = !!(instance.boundaryDayOnly || {})[b.id];
+    if (at === old && dayOnly === oldDayOnly) return instance;
+    var f = (instance.activities || {})[b.attachedTo] || {}, st = startOf(instance, b.attachedTo);
+    if (st && earlier(at, st, dayOnly || !!f.startedDayOnly)) throw new Error(t('O evento não pode ser anterior ao início da atividade.'));
+    if (!b.interrupting && f.done && earlier(f.done, at, dayOnly || !!f.doneDayOnly)) throw new Error(t('O evento não pode ser posterior à conclusão da atividade.'));
+    var ctx = begin(instance, args);
+    storeFired(ctx.inst, b.id, at, dayOnly);
+    var a = ctx.inst.activities && ctx.inst.activities[b.attachedTo];
+    if (b.interrupting && a && a.done) {
+      a.done = at;
+      if (dayOnly) a.doneDayOnly = true; else delete a.doneDayOnly;
+    }
+    return finish(ctx, 'redate_event', b.id, logDate(old, oldDayOnly) + ' → ' + logDate(at, dayOnly));
+  }
+
   function clearBoundaries(graph, inst, aid) {
     Object.keys(inst.boundaries || {}).forEach(function (bid) {
-      if (graph.nodes[bid] && graph.nodes[bid].attachedTo === aid) delete inst.boundaries[bid];
+      if (graph.nodes[bid] && graph.nodes[bid].attachedTo === aid) dropFired(inst, bid);
     });
   }
 
@@ -852,7 +916,7 @@
     list.forEach(function (o) {
       if (o.kind === 'activity') delete ctx.inst.activities[o.id];
       if (o.kind === 'gateway') { delete ctx.inst.gateways[o.id]; if (ctx.inst.gatewayDates) delete ctx.inst.gatewayDates[o.id]; }
-      if (o.kind === 'boundary') delete ctx.inst.boundaries[o.id];
+      if (o.kind === 'boundary') dropFired(ctx.inst, o.id);
       if (o.kind === 'check') { delete ctx.inst.activities[o.activity].checks[o.id]; prune(ctx.inst, o.activity); }
     });
     return finish(ctx, 'cleanup', '', String(list.length));
@@ -1012,7 +1076,7 @@
 
   var rawActions = {
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
-    complete: complete, fireBoundary: fireBoundary, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
+    complete: complete, fireBoundary: fireBoundary, setFired: setFired, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
     reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes, setDescription: setDescription,
     setAssignees: setAssignees
   };

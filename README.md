@@ -99,7 +99,8 @@ and the work to do on the right:
   **Change decision** erases a decision already made;
 - **Reopen** reopens a completed activity (the ticks and the start date are kept, and completing it again keeps the
   previous completion date unless a deliverable changed); **Edit start** and **Edit date** correct when an activity started or ended;
-- boundary events (e.g. a timer) are triggered by hand on the activity card;
+- boundary events (e.g. a timer) are triggered by hand on the activity card, and **Edit date** there corrects when one was triggered
+  (for an interrupting event, the activity's completion date moves with it);
 - **Change…**, next to the assignees, gives the activity to other people in this instance only;
 - **Cancel instance** stops a case without deleting it, and it can be reactivated later.
 
@@ -139,6 +140,8 @@ completed-late activities; a coloured stripe marks rows that need attention, and
 
 **Boundary timers.** Select a boundary timer event in the diagram to say when it is **due**: *N* days, weeks or months after its activity starts,
 or a fraction of the activity's deadline (`1/3`, `2/3`…). A `<timeDuration>` of `P5D`, `P2W` or `P1M` in the diagram is used when nothing is set.
+A fraction is measured from the day the activity starts to its deadline, rounded to whole days: started on 1 March with a deadline
+of 31 March, `1/3` is due 10 days later, on 11 March. The activity card shows this calculation.
 Once due, the timer is highlighted and its **Trigger** button stands out. Timers never fire on their own: you trigger them.
 
 Nothing about deadlines is stored in the instance. It is all calculated from the workflow, the instance's facts and today's date,

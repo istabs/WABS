@@ -3,6 +3,13 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    '«{name}»: {fraction} do prazo da atividade, que não tem prazo, por isso não há data.': { en: '"{name}": {fraction} of the activity deadline; the activity has none, so there is no date.', fr: '«{name}» : {fraction} du délai de l\'activité, qui n\'en a pas ; il n\'y a donc pas de date.', de: '„{name}“: {fraction} der Frist der Aktivität; sie hat keine, daher gibt es kein Datum.' },
+    '«{name}»: {fraction} do tempo entre o início da atividade e o prazo.': { en: '"{name}": {fraction} of the time between the activity start and its deadline.', fr: '«{name}» : {fraction} du temps entre le début de l\'activité et son délai.', de: '„{name}“: {fraction} der Zeit zwischen Beginn und Frist der Aktivität.' },
+    '«{name}»: {fraction} dos {span} dias entre o início ({start}) e o prazo ({due}) = {days} dias após o início.': { en: '"{name}": {fraction} of the {span} days between the start ({start}) and the deadline ({due}) = {days} days after the start.', fr: '«{name}» : {fraction} des {span} jours entre le début ({start}) et le délai ({due}) = {days} jours après le début.', de: '„{name}“: {fraction} der {span} Tage zwischen Beginn ({start}) und Frist ({due}) = {days} Tage nach Beginn.' },
+    '«{name}»: {amount} {unit} após o início ({start}).': { en: '"{name}": {amount} {unit} after the start ({start}).', fr: '«{name}» : {amount} {unit} après le début ({start}).', de: '„{name}“: {amount} {unit} nach Beginn ({start}).' },
+    '«{name}»: {amount} {unit} após o início da atividade.': { en: '"{name}": {amount} {unit} after the activity starts.', fr: '«{name}» : {amount} {unit} après le début de l\'activité.', de: '„{name}“: {amount} {unit} nach Beginn der Aktivität.' },
+    'Data do evento «{name}»': { en: 'Date of event "{name}"', fr: 'Date de l\'événement «{name}»', de: 'Datum des Ereignisses „{name}“' },
+    'Data do evento alterada': { en: 'Event date changed', fr: 'Date de l\'événement modifiée', de: 'Ereignisdatum geändert' },
     'Prazo: {date}': { en: 'Deadline: {date}', fr: 'Délai : {date}', de: 'Frist: {date}' },
     '(estimado)': { en: '(estimated)', fr: '(estimé)', de: '(geschätzt)' },
     'falta 1 dia': { en: '1 day left', fr: 'il reste 1 jour', de: 'noch 1 Tag' },
