@@ -1,11 +1,12 @@
-/* #/users — utilizadores da pasta de dados (users.toml) */
+/* #/users — definições da pasta de dados: utilizadores e departamentos (users.toml) e feriados (settings.toml) */
 (function () {
   var h = WF.util.h, ui = WF.ui, t = WF.i18n.t;
+  var usersOpen = false; // a lista de utilizadores começa fechada; mantém-se como ficar enquanto a página estiver aberta
 
   ui.users = async function (el, ctx) {
     var repo = ctx.repo;
     // Lido aqui (e não de ui.people) para um ficheiro ilegível dar erro em vez de ser substituído por uma lista vazia
-    var users = await repo.loadUsers(), departments = await repo.loadDepartments();
+    var users = await repo.loadUsers(), departments = await repo.loadDepartments(), settings = await repo.loadSettings();
 
     async function save(next, msg, nextDeps) {
       var ok = await ui.saveWithConflict(function (force) { return repo.saveUsers(next, { force: force, departments: nextDeps || departments }); });
@@ -106,13 +107,56 @@
           }))) : h('p', { class: 'empty' }, t('Ainda não há departamentos nesta pasta.'))];
     }
 
+    /* ---------- feriados ---------- */
+    var holidays = settings.holidays.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    async function saveHolidays(next, msg) {
+      var ok = await ui.saveWithConflict(function (force) { return repo.saveSettings({ holidays: next }, { force: force }); });
+      if (ok) ui.toast(msg);
+      await ctx.refresh();
+    }
+    async function editHoliday(old) {
+      var date = h('input', { type: 'date', name: 'date', value: old ? old.date : '', min: '1900-01-01', max: '9999-12-31' });
+      var name = h('input', { type: 'text', name: 'name', value: old ? old.name : '' });
+      var yearly = h('input', { type: 'checkbox', name: 'yearly', checked: !!(old && old.yearly) });
+      var ok = await ui.confirm({ title: old ? t('Editar feriado') : t('Novo feriado'), ok: t('Guardar'), body: h('div', { class: 'holiday-form' },
+        h('label', null, t('Data') + ' ', date), h('label', null, t('Nome') + ' ', name),
+        h('label', null, yearly, ' ' + t('Repete-se todos os anos'))) });
+      if (!ok) return;
+      if (!date.value) { ui.toast(t('Indique a data do feriado.'), 'error'); return; }
+      var rest = holidays.filter(function (x) { return x !== old; });
+      if (rest.some(function (x) { return x.date === date.value; })) { ui.toast(t('Já existe um feriado nesta data.'), 'error'); return; }
+      await saveHolidays(rest.concat({ date: date.value, name: name.value.trim(), yearly: yearly.checked }), t('Feriado guardado.'));
+    }
+    function holidaysSection() {
+      return [
+        h('div', { class: 'page-head' }, h('h2', null, t('Feriados')),
+          !ctx.readOnly && h('button', { class: 'primary', 'data-act': 'add-holiday', onclick: function () { editHoliday(null); } }, t('Novo feriado'))),
+        h('p', { class: 'muted' }, t('Nas fórmulas, diautil(data) devolve a própria data ou, se for sábado, domingo ou um destes feriados, o dia útil seguinte.')),
+        holidays.length ? h('table', { class: 'list' },
+          h('thead', null, h('tr', null, h('th', null, t('Data')), h('th', null, t('Nome')), h('th', null, t('Repetição')), h('th'))),
+          h('tbody', null, holidays.map(function (x) {
+            return h('tr', { 'data-holiday': x.date },
+              h('td', null, ui.fmtDay(x.date)), h('td', null, x.name),
+              h('td', null, x.yearly ? t('Todos os anos') : h('span', { class: 'muted' }, '—')),
+              h('td', { class: 'actions' }, !ctx.readOnly && [
+                h('button', { class: 'link', onclick: function () { editHoliday(x); } }, t('Editar')), ' ',
+                h('button', { class: 'link danger', onclick: async function () {
+                  var ok = await ui.confirm({ title: t('Remover feriado'), danger: true, ok: t('Remover'),
+                    message: t('Remover o feriado de {date}?', { date: ui.fmtDay(x.date) }) });
+                  if (ok) await saveHolidays(holidays.filter(function (y) { return y !== x; }), t('Feriado removido.'));
+                } }, t('Remover'))]));
+          }))) : h('p', { class: 'empty' }, t('Ainda não há feriados nesta pasta.'))];
+    }
+
     var me = ui.people.me();
     var sorted = users.slice().sort(function (a, b) { return WF.util.compareValues(a.name, b.name); });
     WF.util.fill(el,
       ui.entryTabs('users'),
-      h('div', { class: 'page-head' }, h('h1', null, t('Utilizadores')),
-        !ctx.readOnly && h('button', { class: 'primary', 'data-act': 'add-user', onclick: add }, t('Novo utilizador'))),
+      h('div', { class: 'page-head' }, h('h1', null, t('Definições'))),
+      h('details', { class: 'users-sec', open: usersOpen, ontoggle: function (e) { usersOpen = e.target.open; } },
+      h('summary', null, t('Utilizadores') + ' (' + users.length + ')'),
       h('p', { class: 'muted' }, t('Pessoas a quem se podem atribuir atividades. Não há autenticação: qualquer pessoa com acesso à pasta vê e altera tudo.')),
+      !ctx.readOnly && h('p', null, h('button', { class: 'primary', 'data-act': 'add-user', onclick: add }, t('Novo utilizador'))),
       users.length ? h('table', { class: 'list' },
         h('thead', null, h('tr', null, h('th', null, t('Nome')), h('th', null, t('Identificador')), h('th', null, t('Departamentos')), h('th'))),
         h('tbody', null, sorted.map(function (u) {
@@ -126,7 +170,8 @@
             h('td', { class: 'actions' },
               !ctx.readOnly && h('button', { class: 'link', onclick: function () { rename(u); } }, t('Mudar o nome')), ' ',
               !ctx.readOnly && h('button', { class: 'link danger', onclick: function () { remove(u); } }, t('Remover'))));
-        }))) : h('p', { class: 'empty' }, t('Ainda não há utilizadores nesta pasta.')),
-      departmentsSection());
+        }))) : h('p', { class: 'empty' }, t('Ainda não há utilizadores nesta pasta.'))),
+      departmentsSection(),
+      holidaysSection());
   };
 })();

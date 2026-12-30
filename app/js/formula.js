@@ -26,11 +26,42 @@
       TOK_NUM.lastIndex = i; TOK_NAME.lastIndex = i + 1;
       if ((m = TOK_NUM.exec(src))) { out.push({ k: 'n', v: parseFloat(m[0]), p: i }); i += m[0].length; }
       else if (ch === '$' && (m = TOK_NAME.exec(src))) { out.push({ k: 'v', v: m[0], p: i }); i += m[0].length + 1; }
+      else if ((m = /^([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(src.slice(i)))) { // nome seguido de «(»: uma função
+        var name = m[1];
+        if (!Object.prototype.hasOwnProperty.call(FUNCTIONS, name)) throw new Error(t('Fórmula inválida: função desconhecida «{name}» (as variáveis escrevem-se com $).', { name: name }));
+        out.push({ k: 'f', v: name, p: i }); i += name.length;
+      }
       else if ('+-*/()'.indexOf(ch) >= 0) { out.push({ k: ch, p: i }); i++; }
       else throw new Error(t('Fórmula inválida: carácter «{ch}» na posição {pos}.', { ch: ch, pos: i + 1 }));
     }
     return out;
   }
+
+  /* ---- dias úteis ---- */
+  // feriados: os de uma só vez ('AAAA-MM-DD') e os que se repetem todos os anos ('MM-DD')
+  var once = {}, yearly = {};
+  function setHolidays(list) {
+    once = {}; yearly = {};
+    (list || []).forEach(function (x) {
+      if (x.yearly) yearly[x.date.slice(5)] = true; else once[x.date] = true;
+    });
+  }
+  // n em dias desde 1970-01-01 (uma quinta-feira)
+  function isWorkingDay(n) {
+    var dow = (((n + 4) % 7) + 7) % 7;
+    if (dow === 0 || dow === 6) return false;
+    var d = new Date(n * DAY);
+    if (isNaN(d)) return true;
+    var ymd = d.toISOString().slice(0, 10);
+    return !once[ymd] && !yearly[ymd.slice(5)];
+  }
+  // A própria data, se for dia útil; senão o dia útil seguinte
+  function nextWorkingDay(x) {
+    var n = Math.round(x);
+    for (var i = 0; i < 3660; i++, n++) if (isWorkingDay(n)) return n;
+    return null;
+  }
+  var FUNCTIONS = { diautil: nextWorkingDay };
 
   // -> {ast, vars:[nomes]}; lança Error se a sintaxe for inválida
   function parse(src) {
@@ -56,6 +87,10 @@
       if (!tk) fail();
       if (tk.k === 'n') return { n: tk.v };
       if (tk.k === 'v') { if (vars.indexOf(tk.v) < 0) vars.push(tk.v); return { v: tk.v }; }
+      if (tk.k === 'f') {
+        if (!peek() || peek().k !== '(') fail();
+        return { f: tk.v, a: atom() }; // o argumento é a expressão entre parênteses
+      }
       if (tk.k === '(') { var e = expr(); if (!peek() || peek().k !== ')') fail(); pos++; return e; }
       fail();
     }
@@ -70,6 +105,7 @@
     function ev(n) {
       if (n.n !== undefined) return n.n;
       if (n.v !== undefined) { var x = lookup(n.v); return typeof x === 'number' && isFinite(x) ? x : null; }
+      if (n.f) { var x1 = ev(n.a); return x1 === null || !isFinite(x1) ? null : FUNCTIONS[n.f](x1); }
       if (n.neg) { var r = ev(n.neg); return r === null ? null : -r; }
       var a = ev(n.a), b = ev(n.b);
       if (a === null || b === null) return null;
@@ -101,5 +137,5 @@
     return '';
   }
 
-  return { validName: validName, parse: parse, evaluate: evaluate, toNum: toNum, fromNum: fromNum };
+  return { setHolidays: setHolidays, validName: validName, parse: parse, evaluate: evaluate, toNum: toNum, fromNum: fromNum };
 });

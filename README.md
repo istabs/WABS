@@ -73,6 +73,10 @@ A **Data Object** linked to an activity in the diagram (arrow from the Data Obje
 **Variables and formulas** (Date, Integer, Real number and Money). Give a deliverable a variable name (e.g. `proposal-deadline`) and, in another deliverable,
 write a formula that refers to it with `$`, such as `$start-date + ($proposal-deadline - $start-date) / 3`. Operators `+ - * /` and parentheses are supported;
 a hyphen between letters is part of the name, so **subtract with spaces** (`$a - $b`). Dates count in days: date − date = days, date + days = date.
+
+**Working days.** `diautil(date)` returns the date itself if it is a working day, and otherwise the next one, skipping Saturdays, Sundays
+and the holidays listed under **Settings** (e.g. `diautil($notified + 10)`). To give an activity a deadline on a working day, put such a
+formula in a date deliverable with a variable and count the deadline from it, with an amount of 0.
 The calculated value pre-fills the field in the instance; if you change it by hand, your value prevails and a "↺ calculated" button restores it.
 Formulas can be chained; if a variable is missing, there is no calculated value. In the `.toml`: `var = "…"`, `formula = "…"`.
 
@@ -153,7 +157,10 @@ so changing a deadline in the workflow updates every case at once. Deadlines hav
 
 ### 4. Assign people and see your tasks
 
-**Users.** The **Users** tab keeps the list of people of the data folder (`users.toml`). Each person has a name and a fixed identifier.
+**Settings.** The **Settings** tab has the list of users (collapsed until you open it), the departments and the holidays
+(`settings.toml`). A holiday has a date and a name, and may repeat every year; enter movable ones (e.g. Good Friday) year by year.
+
+**Users.** The list of users keeps the people of the data folder (`users.toml`). Each person has a name and a fixed identifier.
 Removing someone does not change existing assignments: they show "*id* (removed)" until you change them.
 
 **Departments.** The same tab groups users into departments: the list of users shows each person's departments, with a button
@@ -232,6 +239,7 @@ Updating on another machine: `git pull` (or, in the installed app, just reopen i
 ```
 <data folder>/
   users.toml                 people who can be assigned to activities (optional)
+  settings.toml              holidays used to work out working days (optional)
   workflows/<id>.toml        deliverables and deadline of each activity, timers, name, notes, optional `path` (folder in the list)
   workflows/<id>.bpmn        the diagram (plain BPMN 2.0; opens in Camunda Modeler, bpmn.io…)
   instances/<id>/<folders…>/<instance>.toml   what happened in each instance (folders optional, any depth)
@@ -378,7 +386,7 @@ Data outputs are ignored.
 - If a file was changed outside the app, saving asks you to choose between reloading and overwriting.
 - Deliverables belonging only to one instance (outside the workflow) and several simultaneous users are not supported.
 - There is no login or access control: "Who am I?" only filters, and the history does not record who did each action.
-- Deadlines count calendar days: there are no working-day calendars or holidays, and no notifications. Colours update when a page is drawn.
+- Deadlines count calendar days: there are working days and holidays only apply through `diautil` in formulas, and no notifications. Colours update when a page is drawn.
 - A deadline or timer value that cannot be read from a hand-edited `.toml` (e.g. a negative amount) is ignored, and disappears when the workflow is next saved.
 
 ## Security notes
