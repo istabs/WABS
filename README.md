@@ -350,13 +350,25 @@ Two files with the same id in different folders cannot coexist: the first one fo
 
 ## Supported BPMN
 
-Tasks of any type, sub-processes (counted as a single activity), start/end and
-intermediate events, exclusive gateways (manual decision) and parallel gateways (fork and join), Data Objects as
-deliverables. Pools and lanes are visual only. **Not supported** (the app warns you): inclusive and event-based
-gateways (treated as exclusive), execution of the inside of sub-processes, automatic timers
-and data outputs. Boundary timer events (e.g. "1/3 deadline") have a due date and highlight the activity once it passes,
-but they do not fire on their own: trigger them by hand on the activity card. Timer durations other than whole days, weeks or months
-(e.g. `PT48H`) are reported as unsupported.
+Tasks of any type, sub-processes and transactions, start/end and intermediate events, exclusive gateways (manual decision),
+parallel gateways (fork and join) and Data Objects as deliverables. Pools and lanes are visual only.
+
+A sub-process counts as a single activity unless you choose to follow the activities inside it (see *A short tour*). Ad hoc
+sub-processes and event sub-processes are always a single activity.
+
+**Loops.** Draw a loop with a flow that goes back from an exclusive gateway. Choosing it reopens the activities in the loop:
+their ticks, values and links are kept, the decisions inside the loop are erased and each activity has to be completed again.
+There is no limit or counter of passes; the history records each one. Deadlines are recalculated, not restarted.
+
+**Not supported** (the app warns you):
+
+- inclusive, event-based and complex gateways (treated as exclusive);
+- loop and multi-instance markers on an activity (it counts as a single execution);
+- timers that fire on their own: a boundary timer (e.g. "1/3 deadline") has a due date and highlights the activity once it
+  passes, but you trigger it by hand on the activity card;
+- timer durations other than whole days, weeks or months (e.g. `PT48H`).
+
+Data outputs are ignored.
 
 ## Limitations
 

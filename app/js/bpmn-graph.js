@@ -173,6 +173,9 @@
             });
           });
           if (ln === 'subProcess' && el.getAttribute('triggeredByEvent') === 'true') node.eventTriggered = true;
+          if (childrenByName(el, 'standardLoopCharacteristics').length || childrenByName(el, 'multiInstanceLoopCharacteristics').length) {
+            warnings.push({ element: id, scope: parent, message: t('A marca de repetição (ciclo ou instâncias múltiplas) da atividade {label} é ignorada; conta como uma só execução.', { label: label(node) }) });
+          }
         } else if (OTHER[ln]) {
           node.kind = OTHER[ln];
           if (unsupportedGateway(ln, label(node))) warnings.push({ element: id, scope: parent, message: unsupportedGateway(ln, label(node)) });

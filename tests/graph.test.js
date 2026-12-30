@@ -74,3 +74,14 @@ test('o início de um sub-processo não conta como início do processo', () => {
   const g = G.assemble([sp('SP'), node('S2', 'start', { parent: 'SP' })], []);
   assert.equal(g.warnings.filter(w => w.element === '').length, 1);
 });
+
+test('marcas de ciclo e de instâncias múltiplas numa atividade dão aviso', () => {
+  const el = (localName, attrs, children) => ({ localName, children: children || [], getAttribute: k => (attrs || {})[k] || null, textContent: '' });
+  const process = el('process', {}, [
+    el('task', { id: 'A', name: 'Um' }, [el('standardLoopCharacteristics')]),
+    el('userTask', { id: 'B' }, [el('multiInstanceLoopCharacteristics')]),
+    el('task', { id: 'C' })
+  ]);
+  const g = G.fromDocument({ getElementsByTagName: () => [process] });
+  assert.deepEqual(g.warnings.map(w => w.element).filter(Boolean), ['A', 'B']);
+});
