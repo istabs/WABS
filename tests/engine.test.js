@@ -575,6 +575,20 @@ test('cronograma: não mostra atividades saltadas nem iniciadas que deixaram de 
   assert.deepEqual(ids(i), ['A'], 'C voltou a aguardar sem ter sido realizada');
 });
 
+test('cronograma: ao mudar a decisão, o ramo que deixou de ser seguido desaparece', () => {
+  const g = gr('S:s A:a X:x B:a J:x C:a E:e', 'S>A A>X X>B=Sim X>J=Não B>J J>C C>E');
+  const w = wf({ A: act('none', []), B: act('none', []), C: act('none', []) });
+  const ids = i => E.timeline(g, w, i, LATER).rows.map(r => r.id);
+  let i = run(g, w, inst(), 'complete', { activity: 'A' });
+  i = run(g, w, i, 'decide', { gateway: 'X', flow: 'X_B' });
+  i = run(g, w, i, 'complete', { activity: 'B' });
+  assert.deepEqual(ids(i), ['A', 'B', 'C']);
+  i = run(g, w, i, 'reopenDecision', { gateway: 'X' });
+  i = run(g, w, i, 'decide', { gateway: 'X', flow: 'X_J' });
+  assert.deepEqual(ids(i), ['A', 'C']);
+  assert.equal(i.activities.B.done, LATER, 'o registo mantém-se: volta a aparecer se a decisão voltar a ser Sim');
+});
+
 test('setStart edita o início, regista e atualiza o cronograma', () => {
   const g = gr('S:s A:a E:e', 'S>A A>E');
   const w = wf({ A: act('none', []) });
