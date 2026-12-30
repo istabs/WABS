@@ -168,6 +168,12 @@
     if (Object.keys(gds).length) {
       inst.gatewayDates = {};
       Object.keys(gds).forEach(function (g) { inst.gatewayDates[g] = dateStr(gds[g]); });
+      var gdo = obj(raw.gateway_day_only);
+      var onlyDay = Object.keys(gdo).filter(function (g) { return gdo[g] === true && inst.gatewayDates[g]; });
+      if (onlyDay.length) {
+        inst.gatewayDayOnly = {};
+        onlyDay.forEach(function (g) { inst.gatewayDayOnly[g] = true; });
+      }
     }
     var gws = obj(raw.gateways);
     Object.keys(gws).forEach(function (g) { inst.gateways[g] = str(gws[g]); });
@@ -340,6 +346,11 @@
     var gdk = Object.keys(inst.gatewayDates || {}).filter(function (g) { return inst.gatewayDates[g]; });
     if (gdk.length) {
       blocks.push(['[gateway_dates]'].concat(gdk.map(function (g) { return kv(key(g), dt(inst.gatewayDates[g])); })).join('\n'));
+    }
+
+    var gdo = gdk.filter(function (g) { return (inst.gatewayDayOnly || {})[g]; });
+    if (gdo.length) {
+      blocks.push(['[gateway_day_only]'].concat(gdo.map(function (g) { return kv(key(g), 'true'); })).join('\n'));
     }
 
     var bk = Object.keys(inst.boundaries || {});

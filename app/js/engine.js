@@ -313,7 +313,10 @@
       entered.slice().forEach(function (sid) {
         if (fired[sid] || !innerFinished(sid)) return;
         st[sid].done = innerDoneAt(sid);
-        st[sid].doneDayOnly = graph.nodes[sid].children.some(function (k) { return st[k].doneDayOnly && st[k].done === st[sid].done; });
+        st[sid].doneDayOnly = graph.nodes[sid].children.some(function (k) {
+          return st[k].doneDayOnly ? st[k].done === st[sid].done
+            : !!(instance.gatewayDayOnly || {})[k] && st[k].status === 'done' && decisionAt(instance, k) === st[sid].done;
+        });
         st[sid].auto = true;
         boundariesOf(sid).forEach(function (b) { st[b].armed = false; });
         fire(sid, graph.nodes[sid].outgoing);
@@ -601,7 +604,12 @@
 
   function clearDecision(inst, gid) {
     delete inst.gateways[gid];
+    dropDecisionDate(inst, gid);
+  }
+
+  function dropDecisionDate(inst, gid) {
     if (inst.gatewayDates) delete inst.gatewayDates[gid];
+    if (inst.gatewayDayOnly) delete inst.gatewayDayOnly[gid];
   }
 
   function editableInput(graph, workflow, instance, args) {
@@ -874,7 +882,7 @@
       return finish(ctx, 'rework', g.id, args.flow);
     }
     ctx.inst.gateways[g.id] = args.flow;
-    if (ctx.inst.gatewayDates) delete ctx.inst.gatewayDates[g.id];
+    dropDecisionDate(ctx.inst, g.id);
     return finish(ctx, 'decide', g.id, args.flow);
   }
 
@@ -889,7 +897,7 @@
     notClosed(graph, instance, args.gateway);
     var ctx = begin(instance, args);
     delete ctx.inst.gateways[args.gateway];
-    if (ctx.inst.gatewayDates) delete ctx.inst.gatewayDates[args.gateway];
+    dropDecisionDate(ctx.inst, args.gateway);
     return finish(ctx, 'undecide', args.gateway, old);
   }
 
@@ -902,7 +910,7 @@
     return at;
   }
 
-  // Edita a data/hora da decisão de um gateway já decidido. args: {gateway, at: ISO UTC}
+  // Edita a data da decisão de um gateway já decidido. args: {gateway, at: ISO UTC, dayOnly?: só o dia foi indicado}
   function setDecisionDate(graph, workflow, instance, args) {
     notCancelled(instance);
     var g = graph.nodes[args.gateway];
@@ -912,11 +920,14 @@
     var at = String(args.at || '');
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error(t('Data/hora inválida.'));
     var old = decisionAt(instance, args.gateway);
-    if (at === old) return instance;
+    var dayOnly = !!args.dayOnly, oldDayOnly = !!(instance.gatewayDayOnly || {})[args.gateway];
+    if (at === old && dayOnly === oldDayOnly) return instance;
     var ctx = begin(instance, args);
     ctx.inst.gatewayDates = ctx.inst.gatewayDates || {};
     ctx.inst.gatewayDates[args.gateway] = at;
-    return finish(ctx, 'redate', args.gateway, (old || '—') + ' → ' + at);
+    if (dayOnly) { ctx.inst.gatewayDayOnly = ctx.inst.gatewayDayOnly || {}; ctx.inst.gatewayDayOnly[args.gateway] = true; }
+    else if (ctx.inst.gatewayDayOnly) delete ctx.inst.gatewayDayOnly[args.gateway];
+    return finish(ctx, 'redate', args.gateway, (old ? logDate(old, oldDayOnly) : '—') + ' → ' + logDate(at, dayOnly));
   }
 
   function cancel(graph, workflow, instance, args) {
@@ -940,7 +951,7 @@
     var ctx = begin(instance, args);
     list.forEach(function (o) {
       if (o.kind === 'activity') delete ctx.inst.activities[o.id];
-      if (o.kind === 'gateway') { delete ctx.inst.gateways[o.id]; if (ctx.inst.gatewayDates) delete ctx.inst.gatewayDates[o.id]; }
+      if (o.kind === 'gateway') { delete ctx.inst.gateways[o.id]; dropDecisionDate(ctx.inst, o.id); }
       if (o.kind === 'boundary') dropFired(ctx.inst, o.id);
       if (o.kind === 'check') { delete ctx.inst.activities[o.activity].checks[o.id]; prune(ctx.inst, o.activity); }
     });

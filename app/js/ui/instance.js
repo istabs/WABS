@@ -534,14 +534,9 @@
             }))
           : n.decision && n.status === 'done'
             ? h('div', { class: 'decided' }, h('span', null, t('Decisão') + ': '), h('strong', null, flowName(n.decision)), ' ',
-                h('span', { class: 'muted small' }, E.decisionAt(inst, n.id) ? t('em {date}', { date: ui.fmtDate(E.decisionAt(inst, n.id)) }) : ''), ' ',
-                canAct(n) && h('button', { class: 'link', 'data-redate-decision': n.id, onclick: async function () {
-                  var v = await ui.prompt({ title: t('Data da decisão de «{name}»', { name: n.name || n.id }), label: t('AAAA-MM-DD HH:MM (hora local)'),
-                    value: localStr(E.decisionAt(inst, n.id)), ok: t('Guardar') });
-                  if (v == null) return;
-                  var iso = parseLocal(v);
-                  if (!iso) { ui.toast(t('Data/hora inválida (use AAAA-MM-DD HH:MM).'), 'error'); return; }
-                  act('setDecisionDate', { gateway: n.id, at: iso });
+                h('span', { class: 'muted small' }, E.decisionAt(inst, n.id) ? t('em {date}', { date: ui.fmtWhen(E.decisionAt(inst, n.id), !!(inst.gatewayDayOnly || {})[n.id]) }) : ''), ' ',
+                canAct(n) && h('button', { class: 'link', 'data-redate-decision': n.id, onclick: function () {
+                  editWhen('setDecisionDate', { gateway: n.id }, t('Data da decisão de «{name}»', { name: n.name || n.id }), E.decisionAt(inst, n.id), !!(inst.gatewayDayOnly || {})[n.id]);
                 } }, t('Editar data')), ' ',
                 canAct(n) && h('button', { class: 'link', 'data-reopen-decision': n.id, onclick: function () { act('reopenDecision', { gateway: n.id }); } }, t('Alterar decisão')))
             : h('p', { class: 'muted small' }, t('Ainda não alcançada pelo fluxo.')));
