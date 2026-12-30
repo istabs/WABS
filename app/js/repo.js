@@ -89,6 +89,20 @@
     return users;
   };
 
+  /* ------------------------------ definições ------------------------------ */
+
+  var SETTINGS = 'settings.toml';
+
+  // {holidays: [...]} (sem feriados se o ficheiro não existir)
+  Repo.prototype.loadSettings = async function () {
+    var r = await this._read(SETTINGS);
+    return r ? io.parseSettings(r.text) : { holidays: [] };
+  };
+  Repo.prototype.saveSettings = async function (settings, opts) {
+    await this._write(SETTINGS, io.serializeSettings(settings), !!(opts && opts.force));
+    return settings;
+  };
+
   /* ------------------------------ workflows ------------------------------ */
 
   Repo.prototype.workflowIds = async function () {

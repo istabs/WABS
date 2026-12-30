@@ -1,0 +1,67 @@
+schema = 1
+
+[[holidays]]
+date = "2026-01-01"
+name = "Ano Novo"
+yearly = true
+
+[[holidays]]
+date = "2026-04-03"
+name = "Sexta-feira Santa"
+
+[[holidays]]
+date = "2026-04-25"
+name = "Dia da Liberdade"
+yearly = true
+
+[[holidays]]
+date = "2026-05-01"
+name = "Dia do Trabalhador"
+yearly = true
+
+[[holidays]]
+date = "2026-06-04"
+name = "Corpo de Deus"
+
+[[holidays]]
+date = "2026-06-10"
+name = "Dia de Portugal"
+yearly = true
+
+[[holidays]]
+date = "2026-08-15"
+name = "Assunção de Nossa Senhora"
+yearly = true
+
+[[holidays]]
+date = "2026-10-05"
+name = "Implantação da República"
+yearly = true
+
+[[holidays]]
+date = "2026-11-01"
+name = "Todos os Santos"
+yearly = true
+
+[[holidays]]
+date = "2026-12-01"
+name = "Restauração da Independência"
+yearly = true
+
+[[holidays]]
+date = "2026-12-08"
+name = "Imaculada Conceição"
+yearly = true
+
+[[holidays]]
+date = "2026-12-25"
+name = "Natal"
+yearly = true
+
+[[holidays]]
+date = "2027-03-26"
+name = "Sexta-feira Santa"
+
+[[holidays]]
+date = "2027-05-27"
+name = "Corpo de Deus"

@@ -3,6 +3,22 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Definições': { en: 'Settings', fr: 'Paramètres', de: 'Einstellungen' },
+    'Feriados': { en: 'Holidays', fr: 'Jours fériés', de: 'Feiertage' },
+    'Novo feriado': { en: 'New holiday', fr: 'Nouveau jour férié', de: 'Neuer Feiertag' },
+    'Editar feriado': { en: 'Edit holiday', fr: 'Modifier le jour férié', de: 'Feiertag bearbeiten' },
+    'Repete-se todos os anos': { en: 'Repeats every year', fr: 'Se répète chaque année', de: 'Wiederholt sich jedes Jahr' },
+    'Indique a data do feriado.': { en: 'Enter the date of the holiday.', fr: 'Indiquez la date du jour férié.', de: 'Geben Sie das Datum des Feiertags an.' },
+    'Já existe um feriado nesta data.': { en: 'There is already a holiday on this date.', fr: 'Il existe déjà un jour férié à cette date.', de: 'An diesem Datum gibt es bereits einen Feiertag.' },
+    'Feriado guardado.': { en: 'Holiday saved.', fr: 'Jour férié enregistré.', de: 'Feiertag gespeichert.' },
+    'Nas fórmulas, diautil(data) devolve a própria data ou, se for sábado, domingo ou um destes feriados, o dia útil seguinte.': { en: 'In formulas, diautil(date) returns the date itself or, if it is a Saturday, a Sunday or one of these holidays, the next working day.', fr: 'Dans les formules, diautil(date) renvoie la date elle-même ou, s\'il s\'agit d\'un samedi, d\'un dimanche ou de l\'un de ces jours fériés, le jour ouvré suivant.', de: 'In Formeln liefert diautil(Datum) das Datum selbst oder, wenn es ein Samstag, Sonntag oder einer dieser Feiertage ist, den nächsten Arbeitstag.' },
+    'Repetição': { en: 'Repeats', fr: 'Répétition', de: 'Wiederholung' },
+    'Todos os anos': { en: 'Every year', fr: 'Chaque année', de: 'Jedes Jahr' },
+    'Editar': { en: 'Edit', fr: 'Modifier', de: 'Bearbeiten' },
+    'Remover feriado': { en: 'Remove holiday', fr: 'Retirer le jour férié', de: 'Feiertag entfernen' },
+    'Remover o feriado de {date}?': { en: 'Remove the holiday on {date}?', fr: 'Retirer le jour férié du {date} ?', de: 'Den Feiertag am {date} entfernen?' },
+    'Feriado removido.': { en: 'Holiday removed.', fr: 'Jour férié retiré.', de: 'Feiertag entfernt.' },
+    'Ainda não há feriados nesta pasta.': { en: 'There are no holidays in this folder yet.', fr: 'Il n\'y a pas encore de jours fériés dans ce dossier.', de: 'In diesem Ordner gibt es noch keine Feiertage.' },
     'Editar membros': { en: 'Edit members', fr: 'Modifier les membres', de: 'Mitglieder bearbeiten' },
     'Departamentos de «{name}»': { en: 'Departments of "{name}"', fr: 'Services de « {name} »', de: 'Abteilungen von „{name}“' },
     'Departamentos alterados.': { en: 'Departments changed.', fr: 'Services modifiés.', de: 'Abteilungen geändert.' },

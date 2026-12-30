@@ -240,6 +240,19 @@
     }).map(function (d) { return { id: str(d.id), name: str(d.name) || str(d.id), members: idList(d.members) || [] }; });
   }
 
+  // settings.toml -> {holidays: [{date: 'AAAA-MM-DD', name, yearly}]}; datas inválidas ou repetidas são ignoradas
+  function parseSettings(text) {
+    var raw = T.parse(text), seen = Object.create(null);
+    if (raw.schema != null && raw.schema !== 1) throw new Error(t('definições: versão de esquema não suportada ({s})', { s: raw.schema }));
+    return { holidays: (Array.isArray(raw.holidays) ? raw.holidays : []).map(obj).map(function (x) {
+      return { date: str(x.date).slice(0, 10), name: str(x.name), yearly: x.yearly === true };
+    }).filter(function (x) {
+      var ms = Date.parse(x.date + 'T00:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.date) || isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== x.date || seen[x.date]) return false;
+      return (seen[x.date] = true);
+    }) };
+  }
+
   /* ------------------------------ escrita ------------------------------ */
 
   var ESC = { '\\': '\\\\', '"': '\\"', '\b': '\\b', '\t': '\\t', '\n': '\\n', '\f': '\\f', '\r': '\\r' };
@@ -298,6 +311,14 @@
       return ['[[users]]', kv('id', q(u.id)), kv('name', q(u.name || u.id))].join('\n');
     }), (departments || []).map(function (d) {
       return ['[[departments]]', kv('id', q(d.id)), kv('name', q(d.name || d.id)), 'members = [' + (d.members || []).map(q).join(', ') + ']'].join('\n');
+    })).join('\n\n') + '\n';
+  }
+
+  function serializeSettings(settings) {
+    return ['schema = 1'].concat(((settings && settings.holidays) || []).map(function (x) {
+      var l = ['[[holidays]]', kv('date', q(x.date)), kv('name', q(x.name || ''))];
+      if (x.yearly) l.push('yearly = true');
+      return l.join('\n');
     })).join('\n\n') + '\n';
   }
 
@@ -410,6 +431,8 @@
     parseUsers: parseUsers,
     parseDepartments: parseDepartments,
     serializeUsers: serializeUsers,
+    parseSettings: parseSettings,
+    serializeSettings: serializeSettings,
     serializeWorkflow: serializeWorkflow,
     serializeInstance: serializeInstance
   };

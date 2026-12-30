@@ -233,9 +233,11 @@ test('todos os workflows e instÃ¢ncias de exemplo fazem ida e volta sem diferenÃ
   const io = require('../app/js/toml-io.js');
   const root = path.join(__dirname, '..', 'exemplo');
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
-  const files = walk(root).filter(f => f.endsWith('.toml') && path.basename(f) !== 'users.toml');
+  const files = walk(root).filter(f => f.endsWith('.toml') && !['users.toml', 'settings.toml'].includes(path.basename(f)));
   const users = fs.readFileSync(path.join(root, 'users.toml'), 'utf8');
   assert.equal(io.serializeUsers(io.parseUsers(users)), users, 'users.toml');
+  const settings = fs.readFileSync(path.join(root, 'settings.toml'), 'utf8');
+  assert.equal(io.serializeSettings(io.parseSettings(settings)), settings, 'settings.toml');
   assert.ok(files.length > 50, 'ficheiros de exemplo: ' + files.length);
   for (const f of files) {
     const text = fs.readFileSync(f, 'utf8'), isWf = path.basename(path.dirname(f)) === 'workflows';

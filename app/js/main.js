@@ -112,6 +112,9 @@
     var page = { home: ui.home, instances: ui.instances, tasks: ui.tasks, users: ui.users, workflow: ui.workflow, edit: ui.designer, instance: ui.instance }[r.name];
     var box = h('div', { class: 'page' });
     await ui.people.load(ctx.repo);
+    // feriados para as fórmulas; com o ficheiro ilegível não há nenhum (a página Definições mostra o erro)
+    try { WF.formula.setHolidays(ctx.repo ? (await ctx.repo.loadSettings()).holidays : []); }
+    catch (e) { WF.formula.setHolidays([]); }
     if (my !== token) return;
     if (peopleKey() !== peopleShown) paintHeader();
     try {

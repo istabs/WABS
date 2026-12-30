@@ -128,7 +128,7 @@ test('modo só de leitura recusa gravações', async () => {
 
 test('MemoryStorage.list distingue ficheiros e pastas', async () => {
   const { s } = mk();
-  assert.deepEqual(await s.list(''), [{ name: 'instances', kind: 'dir' }, { name: 'users.toml', kind: 'file' }, { name: 'workflows', kind: 'dir' }]);
+  assert.deepEqual(await s.list(''), [{ name: 'instances', kind: 'dir' }, { name: 'settings.toml', kind: 'file' }, { name: 'users.toml', kind: 'file' }, { name: 'workflows', kind: 'dir' }]);
   assert.deepEqual((await s.list('workflows')).map(e => e.name).sort(), exFiles().filter(k => k.startsWith('workflows/')).map(k => k.slice(10)).sort());
   assert.deepEqual(await s.list('nada'), []);
 });

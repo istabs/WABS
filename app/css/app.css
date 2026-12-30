@@ -210,6 +210,8 @@ select.lang { margin-left: 8px; font-size: 12px; }
 details.deliverables, details.activities, details.decisions, details.notes-sec { margin: 16px 0; } details.deliverables summary, details.activities summary, details.decisions summary, details.notes-sec summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
 .deliv-group h4 { margin: 8px 0 2px; font-size: 13px; } .deliv-group ul { margin: 0; padding-left: 18px; font-size: 13px; }
 details.activities summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+details.users-sec { margin: 0 0 16px; } details.users-sec > summary { cursor: pointer; font-weight: 600; font-size: 1.2em; margin-bottom: 6px; }
+.holiday-form { display: flex; flex-direction: column; gap: 10px; }
 .calc-opts { display: grid; gap: 4px; } .calc-opts input.varname { width: 160px; } .calc-opts .formula-row { display: grid; } .calc-opts input.formula { width: 100%; font-family: monospace; font-size: 12px; }
 .calc-err { color: var(--danger, #c0392b); margin-left: 6px; }
 .chk-extra input.value.calc { font-style: italic; color: var(--accent); }
