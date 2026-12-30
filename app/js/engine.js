@@ -516,7 +516,17 @@
   // Remove a entrada da atividade se ficou sem factos (ficheiro mais limpo)
   function prune(inst, aid) {
     var a = inst.activities[aid];
-    if (a && !a.done && !a.started && !Array.isArray(a.assignees) && !Object.keys(a.checks || {}).length) delete inst.activities[aid];
+    if (a && !a.done && !a.started && !a.reopenedDone && !Array.isArray(a.assignees) && !Object.keys(a.checks || {}).length) delete inst.activities[aid];
+  }
+
+  // Conclusão desfeita por «Reabrir»: guarda-se para a repor se os entregáveis voltarem a ficar como estavam
+  function forgetReopened(a) { delete a.reopenedDone; delete a.reopenedDayOnly; delete a.reopenedChecks; }
+  // Estado dos entregáveis, sem as datas dos vistos; um registo vazio conta como inexistente
+  function checksKey(checks) {
+    return JSON.stringify(Object.keys(checks || {}).sort().map(function (id) {
+      var c = checks[id];
+      return [id, !!c.checked, c.uri || '', c.note || '', c.value || '', (c.values || []).join('\n')];
+    }).filter(function (k) { return k[1] || k[2] || k[3] || k[4] || k[5]; }));
   }
 
   function notCancelled(instance) {
@@ -545,7 +555,7 @@
   // Apaga a conclusão de uma atividade (mantém os vistos); num sub-processo seguido, também a de todo o interior
   function resetActivity(graph, inst, aid) {
     var a = inst.activities[aid], follow = graph.nodes[aid].follow;
-    if (a) { a.done = ''; a.forced = false; a.skipped = false; a.started = ''; delete a.doneDayOnly; delete a.startedDayOnly; }
+    if (a) { a.done = ''; a.forced = false; a.skipped = false; a.started = ''; delete a.doneDayOnly; delete a.startedDayOnly; forgetReopened(a); }
     if (a || follow) clearBoundaries(graph, inst, aid);
     prune(inst, aid);
     if (follow) graph.nodes[aid].children.forEach(function (k) {
@@ -621,7 +631,12 @@
     if (!s.ruleOk) throw new Error(t('A condição dos entregáveis não está cumprida ({rule}).', { rule: s.ruleText }));
     var ctx = begin(instance, args);
     var a = factsOf(ctx.inst, args.activity);
-    a.done = ctx.now; a.forced = false; a.skipped = false; delete a.doneDayOnly;
+    // sem alterações desde que foi reaberta, a atividade mantém a data de conclusão que tinha
+    var start = startOf(instance, args.activity);
+    var same = a.reopenedDone && a.reopenedChecks === checksKey(a.checks) && !(start && earlier(a.reopenedDone, start, a.reopenedDayOnly || !!a.startedDayOnly));
+    a.done = same ? a.reopenedDone : ctx.now; a.forced = false; a.skipped = false;
+    if (same && a.reopenedDayOnly) a.doneDayOnly = true; else delete a.doneDayOnly;
+    forgetReopened(a);
     return finish(ctx, 'complete', args.activity, args.note);
   }
 
@@ -634,7 +649,7 @@
       if (!note) throw new Error(t('É obrigatório indicar uma justificação.'));
       var ctx = begin(instance, args);
       var a = factsOf(ctx.inst, args.activity);
-      a.done = ctx.now; a.forced = true; a.skipped = skipped; delete a.doneDayOnly;
+      a.done = ctx.now; a.forced = true; a.skipped = skipped; delete a.doneDayOnly; forgetReopened(a);
       return finish(ctx, skipped ? 'skip' : 'force', args.activity, note);
     };
   }
@@ -646,8 +661,15 @@
     if (s.auto) notFollowed(graph, args.activity);
     var ctx = begin(instance, args);
     var a = factsOf(ctx.inst, args.activity);
-    a.done = ''; a.forced = false; a.skipped = false; a.started = '';
-    delete a.doneDayOnly; delete a.startedDayOnly;
+    // o início mantém-se; a conclusão fica guardada para o caso de nada mudar
+    var start = startOf(instance, args.activity);
+    if (start) a.started = start;
+    forgetReopened(a);
+    if (a.done && !a.forced && !graph.nodes[args.activity].follow) {
+      a.reopenedDone = a.done; a.reopenedChecks = checksKey(a.checks);
+      if (a.doneDayOnly) a.reopenedDayOnly = true;
+    }
+    a.done = ''; a.forced = false; a.skipped = false; delete a.doneDayOnly;
     clearBoundaries(graph, ctx.inst, args.activity);
     prune(ctx.inst, args.activity);
     return finish(ctx, 'reopen', args.activity, args.note);
@@ -896,7 +918,8 @@
       if (g.end && f && f.done) { g.end = f.done; if (f.doneDayOnly) g.endDayOnly = true; }
       if (f && f.started) { g.start = f.started; if (f.startedDayOnly) g.startDayOnly = true; }
     });
-    return out;
+    // uma atividade reaberta mantém o início: o período atual já cobre os que começam depois dele
+    return out.filter(function (g) { var last = lastOf[g.id]; return g === last || g.start < last.start; });
   }
 
   // Início efetivo da execução atual de uma atividade ('' se desconhecido): data editada, senão o último evento 'start'

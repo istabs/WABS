@@ -3,6 +3,7 @@ require('../app/js/i18n.js').setLang('pt'); // os testes verificam as mensagens 
 const assert = require('node:assert/strict');
 const G = require('../app/js/bpmn-graph.js');
 const E = require('../app/js/engine.js');
+const { parseInstance, serializeInstance } = require('../app/js/toml-io.js');
 const A = E.actions;
 
 const NOW = '2026-12-01T10:00:00Z';
@@ -278,7 +279,7 @@ test('force, skip e reopen', () => {
 
   assert.throws(() => run(g, w, i, 'force', { activity: 'A', note: 'x' }), /já está concluída/);
   i = run(g, w, i, 'reopen', { activity: 'A' });
-  assert.equal(i.activities.A, undefined, 'sem factos, a entrada é removida');
+  assert.deepEqual(i.activities.A, { done: '', forced: false, skipped: false, checks: {}, started: LATER }, 'só fica o início');
   assert.equal(lastAct(i).event, 'reopen');
   assert.equal(E.derive(g, w, i).nodes.A.status, 'active');
   assert.throws(() => run(g, w, i, 'reopen', { activity: 'A' }), /não está concluída/);
@@ -463,7 +464,7 @@ test('início das atividades é registado e alimenta o cronograma', () => {
   assert.equal(i.log.filter(e => e.event === 'start' && e.element === 'A').length, 2, 'reabrir inicia novo segmento');
   const tl = E.timeline(g, w, i, '2026-12-01T12:00:00Z');
   const a = tl.rows.find(r => r.id === 'A');
-  assert.deepEqual(a.segments.map(x => [x.start, x.end, x.kind]), [[NOW, LATER, 'complete'], [LATER, '', '']]);
+  assert.deepEqual(a.segments.map(x => [x.start, x.end, x.kind]), [[NOW, '', '']]);
 });
 
 test('setCheckValue valida pelo tipo e fica no histórico', () => {
@@ -530,7 +531,7 @@ test('início e conclusão só com o dia: compara por dias e guarda a marca', ()
   assert.equal(i.activities.A.doneDayOnly, undefined, 'indicar a hora retira a marca');
   i = run(g, w, i, 'setStart', { activity: 'A', at: day, dayOnly: true });
   i = run(g, w, i, 'reopen', { activity: 'A' });
-  assert.equal((i.activities.A || {}).startedDayOnly, undefined);
+  assert.equal(i.activities.A.startedDayOnly, true, 'reabrir mantém o início só com dia');
 });
 
 test('cronograma ordenado pela sequência do fluxo, não pela ordem do documento', () => {
@@ -539,6 +540,28 @@ test('cronograma ordenado pela sequência do fluxo, não pela ordem do documento
   let i = inst();
   ['A', 'B', 'C', 'D'].forEach(id => { i = run(g, wf({}), i, 'complete', { activity: id }); });
   assert.deepEqual(E.timeline(g, wf({}), i, LATER).rows.map(r => r.id), ['A', 'B', 'C', 'D']);
+});
+
+test('reabrir e concluir: mantém o início, e a conclusão só muda se os entregáveis mudarem', () => {
+  const g = gr('S:s A:a E:e', 'S>A A>E');
+  const w = wf({ A: act('all', ['a']) });
+  const at = h => ({ now: `2026-12-02T${h}:00:00Z` });
+  let i = E.stamp(g, w, inst(), NOW);
+  i = run(g, w, i, 'toggleCheck', { activity: 'A', input: 'a' });
+  i = run(g, w, i, 'complete', { activity: 'A', ...at('10') });
+  const done = i.activities.A.done;
+  i = run(g, w, i, 'reopen', { activity: 'A', ...at('11') });
+  i = run(g, w, i, 'setCheckUri', { activity: 'A', input: 'a', value: 'x' });
+  i = run(g, w, i, 'setCheckUri', { activity: 'A', input: 'a', value: '' });
+  i = run(g, w, parseInstance(serializeInstance(i)), 'complete', { activity: 'A', ...at('12') });
+  assert.equal(i.activities.A.done, done, 'sem alterações, mesmo depois de gravar e ler');
+  assert.equal(E.startOf(i, 'A'), NOW);
+  i = run(g, w, i, 'reopen', { activity: 'A', ...at('13') });
+  i = run(g, w, i, 'setCheckUri', { activity: 'A', input: 'a', value: 'y' });
+  i = run(g, w, i, 'complete', { activity: 'A', ...at('14') });
+  assert.equal(i.activities.A.done, at('14').now);
+  assert.equal(E.startOf(i, 'A'), NOW);
+  assert.equal(i.activities.A.reopenedDone, undefined);
 });
 
 test('setStart edita o início, regista e atualiza o cronograma', () => {
@@ -555,8 +578,7 @@ test('setStart edita o início, regista e atualiza o cronograma', () => {
   assert.throws(() => run(g, w, i, 'setStart', { activity: 'A', at: '2026-12-01T12:00:00Z' }), /posterior/);
   assert.throws(() => run(g, w, i, 'setDone', { activity: 'A', at: '2026-12-01T09:00:00Z' }), /anterior ao início/);
   i = run(g, w, i, 'reopen', { activity: 'A' });
-  assert.equal((i.activities.A || {}).started || '', '', 'reabrir limpa o início editado');
-  assert.equal(E.startOf(i, 'A'), LATER);
+  assert.equal(E.startOf(i, 'A'), NEW, 'reabrir mantém o início');
 });
 
 test('eventos de fronteira: disparo manual, interrompente e não interrompente', () => {

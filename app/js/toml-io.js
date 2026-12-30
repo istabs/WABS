@@ -177,6 +177,11 @@
       if (a.started !== undefined && dateStr(a.started)) act.started = dateStr(a.started);
       if (act.started && a.started_day_only === true) act.startedDayOnly = true;
       if (act.done && a.done_day_only === true) act.doneDayOnly = true;
+      if (!act.done && a.reopened_done !== undefined && dateStr(a.reopened_done)) {
+        act.reopenedDone = dateStr(a.reopened_done);
+        act.reopenedChecks = str(a.reopened_checks);
+        if (a.reopened_day_only === true) act.reopenedDayOnly = true;
+      }
       var asg = idList(a.assignees);   // ausente = herda do workflow; [] = ninguém
       if (asg) act.assignees = asg;
       var checks = obj(a.checks);
@@ -344,6 +349,10 @@
       if (a.started && a.startedDayOnly) l.push('started_day_only = true');
       if (a.done) l.push(kv('done', dt(a.done)));
       if (a.done && a.doneDayOnly) l.push('done_day_only = true');
+      if (a.reopenedDone) {
+        l.push(kv('reopened_done', dt(a.reopenedDone)), kv('reopened_checks', q(a.reopenedChecks || '')));
+        if (a.reopenedDayOnly) l.push('reopened_day_only = true');
+      }
       if (a.forced) l.push('forced = true');
       if (a.skipped) l.push('skipped = true');
       if (a.assignees) l.push(assigneesLine(a.assignees));
