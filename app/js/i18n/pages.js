@@ -3,6 +3,8 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Conclusão de uma atividade': { en: 'Completion of an activity', fr: 'Achèvement d\'une activité', de: 'Abschluss einer Aktivität' },
+    'Data de um entregável': { en: 'Date of a deliverable', fr: 'Date d\'un livrable', de: 'Datum eines Deliverables' },
     'Pré-visualizar documento externo': { en: 'Preview external document', fr: 'Aperçu d\'un document externe', de: 'Externes Dokument in der Vorschau anzeigen' },
     'Carregar': { en: 'Load', fr: 'Charger', de: 'Laden' },
     'A pré-visualização liga ao servidor {origin}, que fica a saber o seu endereço IP, e mostra o conteúdo numa janela isolada.': { en: 'The preview connects to {origin}, which will see your IP address, and shows the content in an isolated frame.', fr: 'L\'aperçu se connecte à {origin}, qui verra votre adresse IP, et affiche le contenu dans un cadre isolé.', de: 'Die Vorschau verbindet sich mit {origin}, das Ihre IP-Adresse sieht, und zeigt den Inhalt in einem isolierten Frame.' },

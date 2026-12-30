@@ -117,7 +117,10 @@ Deadlines are set in the workflow and shown in the instances.
 
 - the **instance start**, or
 - another activity's **planned completion** (that activity's own deadline), or
-- another activity's **actual completion** (until it is completed, its planned date is used and the deadline is marked *estimated*).
+- another activity's **actual completion** (until it is completed, its planned date is used and the deadline is marked *estimated*), or
+- a **date deliverable** that has a variable, on this or another activity (e.g. `$proposals-deadline`): the value typed in the instance
+  or, failing that, the result of its formula. With an amount of 0 that date is the deadline itself. While it is empty, there is no deadline.
+  To count backwards from a date, use a formula (`$launch - 14`).
 
 Add a **Risk warning** lead time (e.g. 3 days) to be alerted before the deadline. The editor warns about deadlines that cannot be calculated
 (a reference to a deleted activity, a planned date of an activity without a deadline, or a cycle).
@@ -271,7 +274,7 @@ fraction = "2/3"                    # due at two thirds of its activity's deadli
 ```
 
 `deadline` keys: `amount` (whole number), `unit` and `warn_unit` (`days`, `weeks` or `months`; `days` by default), `after` (an activity id;
-omitted = instance start), `basis` (`planned` by default, or `actual`) and `warn` (lead time; omitted = no warning).
+or `$` followed by the variable of a date deliverable; omitted = instance start), `basis` (`planned` by default, or `actual`) and `warn` (lead time; omitted = no warning).
 (Old files with a `rule` per activity are still read: `all` → all deliverables required; `none`/`any`/`min` → none.)
 
 **Instance** (`instances/admissao/2026-12-01-joao-silva.toml`):

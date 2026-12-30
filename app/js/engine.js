@@ -73,15 +73,34 @@
 
   /* ------------------------------ prazos ------------------------------ */
 
+  // Datas com variável, como as veem os prazos: {nome: 'AAAA-MM-DD'} (o valor registado ou, senão, o da fórmula)
+  function dateVars(graph, wfActs, facts, created) {
+    var calc = computeCalc(graph, wfActs, facts, created), out = {}, seen = {};
+    Object.keys(graph.nodes).forEach(function (aid) {
+      var n = graph.nodes[aid];
+      if (n.kind !== 'activity' || n.follow) return;
+      model.effectiveInputs(wfActs[aid], n.dataInputs).forEach(function (i) {
+        if (!i.variable || seen[i.variable]) return; // como nas fórmulas: vale a primeira definição
+        seen[i.variable] = true;
+        if (i.type !== 'date' && i.type !== 'today') return;
+        var c = ((facts[aid] || {}).checks || {})[i.id];
+        var v = (c && c.value) || (calc[aid] && calc[aid][i.id]) || '';
+        if (F.toNum('date', v) !== undefined) out[i.variable] = v;
+      });
+    });
+    return out;
+  }
+
   /*
    * Prazo de cada atividade com `deadline` configurado: {aid: {due:'AAAA-MM-DD', estimated, warnFrom}}.
    * Base: início da instância (sem `after`); data real de conclusão da referência (basis 'actual' e concluída);
    * senão o prazo calculado da referência (estimado se basis 'actual' ou se o da referência for estimado).
+   * `after` começado por '$' refere a variável de uma data: a base é o valor dela nesta instância.
    * Sem base (referência inexistente, sem prazo ou ciclo) → a atividade fica sem prazo.
    * doneOf(aid) — data de conclusão efetiva (opcional; por omissão, a dos factos).
    */
   function computeDeadlines(graph, wfActs, instance, doneOf) {
-    var facts = instance.activities || {}, memo = {}, state = {};
+    var facts = instance.activities || {}, memo = {}, state = {}, vars = null;
     doneOf = doneOf || function (aid) { return facts[aid] && facts[aid].done; };
     function isAct(id) { return graph.nodes[id] && graph.nodes[id].kind === 'activity'; }
     function resolve(aid) {
@@ -92,6 +111,10 @@
       if (d && isAct(aid)) {
         var base = '', est = false;
         if (!d.after) base = instance.created ? util.localDate(instance.created) : '';
+        else if (d.after.charAt(0) === '$') {
+          vars = vars || dateVars(graph, wfActs, facts, instance.created);
+          base = vars[d.after.slice(1)] || '';
+        }
         else if (isAct(d.after)) {
           var refDone = doneOf(d.after);
           if (d.basis === 'actual' && refDone) base = util.localDate(refDone);
@@ -188,6 +211,8 @@
         s.ahead = false;
         s.stale = !!f.done && !s.ruleOk && !s.forced;
         s.deadline = null; // calculado depois da travessia
+        var ref = (cfg && cfg.deadline && cfg.deadline.after) || '';
+        s.deadlineVar = ref.charAt(0) === '$' ? ref.slice(1) : '';
         if (n.follow) { s.follow = true; s.auto = false; s.innerDone = 0; s.innerTotal = 0; }
         s.reachable = false;
         // responsáveis: os da instância, se definidos ([] = ninguém), senão os habituais do workflow

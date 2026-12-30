@@ -3,6 +3,7 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'O prazo da atividade «{label}» usa «{ref}», que não é a variável de uma data.': { en: 'The deadline of activity "{label}" uses "{ref}", which is not the variable of a date.', fr: 'Le délai de l\'activité «{label}» utilise «{ref}», qui n\'est pas la variable d\'une date.', de: 'Die Frist der Aktivität „{label}“ verwendet „{ref}“, das keine Variable eines Datums ist.' },
     'A conclusão não pode ser anterior a um evento já disparado.': { en: 'The completion cannot be earlier than an event already triggered.', fr: 'La fin ne peut pas être antérieure à un événement déjà déclenché.', de: 'Der Abschluss darf nicht vor einem bereits ausgelösten Ereignis liegen.' },
     'O início não pode ser posterior a um evento já disparado.': { en: 'The start cannot be later than an event already triggered.', fr: 'Le début ne peut pas être postérieur à un événement déjà déclenché.', de: 'Der Beginn darf nicht nach einem bereits ausgelösten Ereignis liegen.' },
     'Este evento ainda não foi disparado.': { en: 'This event has not been triggered yet.', fr: 'Cet événement n\'a pas encore été déclenché.', de: 'Dieses Ereignis wurde noch nicht ausgelöst.' },

@@ -379,16 +379,30 @@
         // (sem `parent` é a raiz do plano interior de um sub-processo, com o mesmo businessObject)
         var refs = registry.filter(function (e) { return e.parent && e.type !== 'label' && isActivity(e.businessObject) && e.id !== aid && !hiddenBy(e.businessObject); })
           .map(function (e) { return { id: e.id, name: e.businessObject.name || e.id }; });
-        if (d.after && !refs.some(function (r) { return r.id === d.after; })) refs.push({ id: d.after, name: t('(inexistente) {id}', { id: d.after }) });
+        if (d.after && d.after.charAt(0) !== '$' && !refs.some(function (r) { return r.id === d.after; })) refs.push({ id: d.after, name: t('(inexistente) {id}', { id: d.after }) });
+        // datas com variável, de qualquer atividade: o prazo pode contar a partir do valor delas
+        var dates = [], seen = {};
+        registry.filter(function (e) { return e.parent && e.type !== 'label' && isActivity(e.businessObject); }).forEach(function (e) {
+          model.effectiveInputs(cfgOf(e.id), dataInputsOf(e.businessObject)).forEach(function (i) {
+            if (!i.variable || seen[i.variable]) return;
+            seen[i.variable] = true;
+            if (i.type === 'date' || i.type === 'today') dates.push({ id: '$' + i.variable, name: '$' + i.variable + ' — ' + (i.label || i.id) + ' (' + (e.businessObject.name || e.id) + ')' });
+          });
+        });
+        var byDate = String(d.after || '').charAt(0) === '$';
+        if (byDate && !dates.some(function (r) { return r.id === d.after; })) dates.push({ id: d.after, name: t('(inexistente) {id}', { id: d.after }) });
+        function option(r) { return h('option', { value: r.id, selected: r.id === d.after }, r.name); }
         return [
           h('div', { class: 'deadline-row' }, intInput(d.amount, ro, function (n) { d.amount = n; changed(); }), unitSelect(d.unit, ro, function (u) { d.unit = u; changed(); }),
             h('span', { class: 'small muted' }, t('após'))),
           field(t('Contar a partir de'), h('select', { disabled: ro, 'data-role': 'deadline-after', onchange: function (e) {
-              d.after = e.target.value; if (!d.after) d.basis = 'planned'; changed(); rerender();
+              d.after = e.target.value; if (!d.after || d.after.charAt(0) === '$') d.basis = 'planned'; changed(); rerender();
             } },
             h('option', { value: '', selected: !d.after }, t('Início da instância')),
-            refs.map(function (r) { return h('option', { value: r.id, selected: r.id === d.after }, r.name); }))),
-          d.after && field(t('Data de referência'), h('select', { disabled: ro, 'data-role': 'deadline-basis', onchange: function (e) { d.basis = e.target.value; changed(); } },
+            dates.length
+              ? [h('optgroup', { label: t('Conclusão de uma atividade') }, refs.map(option)), h('optgroup', { label: t('Data de um entregável') }, dates.map(option))]
+              : refs.map(option))),
+          d.after && !byDate && field(t('Data de referência'), h('select', { disabled: ro, 'data-role': 'deadline-basis', onchange: function (e) { d.basis = e.target.value; changed(); } },
             h('option', { value: 'planned', selected: d.basis !== 'actual' }, t('Conclusão prevista (o prazo dessa atividade)')),
             h('option', { value: 'actual', selected: d.basis === 'actual' }, t('Conclusão real (estimada até ser concluída)')))),
           field(t('Aviso de risco'), h('div', { class: 'deadline-row' }, intInput(d.warn || 0, ro, function (n) { d.warn = n; changed(); }),
