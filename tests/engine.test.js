@@ -942,3 +942,22 @@ test('setFired edita a data de um evento disparado; o interrompente leva a concl
   i = run(g, w, i, 'complete', { activity: 'A' });
   assert.throws(() => run(g, w, i, 'setFired', { event: 'T', at: '2027-02-01T12:00:00Z' }), /posterior à conclusão/);
 });
+
+test('prazo a partir da data de um entregável: valor registado, fórmula ou nenhum', () => {
+  const g = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const date = extra => Object.assign({ id: 'd', label: 'D', uri: '', required: false, dataObject: false, type: 'date', variable: 'limite' }, extra);
+  const build = input => wf({ A: Object.assign(act('none', []), { inputs: [input] }), B: withDl({ amount: 2, after: '$limite', warn: 5 }) });
+  const filled = inst({ A: { done: '', checks: { d: { checked: false, value: '2027-01-10' } } } });
+  let d = E.derive(g, build(date()), filled);
+  assert.deepEqual(d.nodes.B.deadline, { due: '2027-01-12', estimated: false, warnFrom: '2027-01-07' });
+  assert.equal(d.nodes.B.deadlineVar, 'limite');
+  assert.equal(E.derive(g, build(date()), inst()).nodes.B.deadline, null);
+  const formula = build(date({ formula: '$inicio + 3', variable: 'limite' }));
+  formula.activities.A.inputs.push({ id: 'i', label: 'I', uri: '', required: false, dataObject: false, type: 'today', variable: 'inicio' });
+  assert.equal(E.derive(g, formula, inst({}, {}, { created: NOON })).nodes.B.deadline.due, '2026-12-06');
+  // o valor escrito à mão prevalece sobre a fórmula
+  assert.equal(E.derive(g, formula, filled).nodes.B.deadline.due, '2027-01-12');
+  const warnings = w => require('../app/js/model.js').validateWorkflow(w, null, g).map(x => x.message).join('|');
+  assert.doesNotMatch(warnings(build(date())), /prazo/);
+  assert.match(warnings(build(date({ type: 'text' }))), /não é a variável de uma data/);
+});

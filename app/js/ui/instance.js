@@ -449,6 +449,9 @@
       if (n.ahead) meta.push(h('div', { class: 'note-line' }, t('Concluída antecipadamente; ainda não foi alcançada pelo fluxo.')));
       var evs = Object.keys(d.nodes).map(function (k) { return d.nodes[k]; }).filter(function (b) { return b.kind === 'boundary' && b.attachedTo === n.id; });
       if (n.deadline) meta.push(h('div', { class: 'note-line deadline' + (al.byId[n.id] ? ' al-' + al.byId[n.id] : '') }, deadlineText(n)));
+      if (n.deadlineVar) meta.push(h('div', { class: 'note-line muted small deadline-source' }, n.deadline
+        ? t('Prazo contado a partir da data ${name}.', { name: n.deadlineVar })
+        : t('Ainda sem prazo: a data ${name} não está preenchida.', { name: n.deadlineVar })));
       if (al.lateBy[n.id]) meta.push(h('div', { class: 'note-line warn' }, t('Concluída com {n} dia(s) de atraso', { n: al.lateBy[n.id] })));
       evs.filter(function (b) { return b.armed && b.timerDue; }).forEach(function (b) {
         meta.push(h('div', { class: 'note-line timer' + (al.timersDue[b.id] ? ' al-' + (b.interrupting ? 'late' : 'risk') : '') },

@@ -261,11 +261,24 @@
   function deadlineWarnings(wf, graph, warnings) {
     var acts = wf.activities || {}, nodes = graph && graph.nodes;
     function nm(aid) { return (acts[aid] && acts[aid].name) || (nodes && nodes[aid] && nodes[aid].name) || aid; }
-    var deps = {};
+    var deps = {}, dates = {}, seen = {};
+    // variáveis de entregáveis do tipo data (vale a primeira definição, como nas fórmulas)
+    Object.keys(nodes || acts).forEach(function (aid) {
+      if (nodes && nodes[aid].kind !== 'activity') return;
+      effectiveInputs(acts[aid], nodes && nodes[aid].dataInputs).forEach(function (i) {
+        if (!i.variable || seen[i.variable]) return;
+        seen[i.variable] = true;
+        if (i.type === 'date' || i.type === 'today') dates[i.variable] = true;
+      });
+    });
     Object.keys(acts).forEach(function (aid) {
       var d = acts[aid].deadline;
       if (!d) return;
-      if (d.after) {
+      var byDate = String(d.after || '').charAt(0) === '$';
+      if (byDate) {
+        if (!dates[d.after.slice(1)])
+          warnings.push({ activity: aid, message: t('O prazo da atividade «{label}» usa «{ref}», que não é a variável de uma data.', { label: nm(aid), ref: d.after }) });
+      } else if (d.after) {
         if (nodes && (!nodes[d.after] || nodes[d.after].kind !== 'activity'))
           warnings.push({ activity: aid, message: t('O prazo da atividade «{label}» refere uma atividade que não existe.', { label: nm(aid) }) });
         else {
@@ -274,7 +287,7 @@
             warnings.push({ activity: aid, message: t('O prazo da atividade «{label}» conta a partir da data prevista de «{ref}», que não tem prazo.', { label: nm(aid), ref: nm(d.after) }) });
         }
       }
-      if (d.warn > 0 && approxDays(d.warn, d.warnUnit) > approxDays(d.amount, d.unit))
+      if (!byDate && d.warn > 0 && approxDays(d.warn, d.warnUnit) > approxDays(d.amount, d.unit))
         warnings.push({ activity: aid, message: t('A antecedência de aviso da atividade «{label}» é maior que o prazo.', { label: nm(aid) }) });
     });
     var state = {};
