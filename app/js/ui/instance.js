@@ -287,6 +287,12 @@
       extra.insertBefore(rangeMsg(i, canon), input.nextSibling);
     }
 
+    // Ligações de um entregável, à vista: o documento desta instância e o modelo do workflow
+    function itemLinks(i, c) {
+      var links = [c.uri && link(c.uri, t('↗ documento')), i.uri && link(i.uri, t('↗ modelo'))].filter(Boolean);
+      return links.length ? h('div', { class: 'item-links' }, links) : null;
+    }
+
     function checklist(n, editable) {
       return h('ul', { class: 'checklist' }, n.inputs.map(function (i) {
         var c = n.checks[i.id] || { checked: false, uri: '', note: '', value: '' };
@@ -295,8 +301,8 @@
             h('input', { type: 'checkbox', checked: !!c.checked, disabled: !editable,
               onchange: function (e) { act('toggleCheck', { activity: n.id, input: i.id, checked: e.target.checked }); } }),
             h('span', { class: 'chk-label' }, (i.link && c.uri && link(c.uri, i.label || t('(sem nome)'), 'doc-link')) || i.label || t('(sem nome)')),
-            i.dataObject && h('span', { class: 'tag' }, t('Data Object')),
-            link(i.uri, t('↗ modelo'))),
+            i.dataObject && h('span', { class: 'tag' }, t('Data Object'))),
+          itemLinks(i, c),
           h('div', { class: 'chk-extra' },
             i.link && !n.done && h('input', { type: 'url', class: 'uri', placeholder: t('Link do documento desta instância'), value: c.uri || '', disabled: !editable,
               onchange: function (e) { act('setCheckUri', { activity: n.id, input: i.id, value: e.target.value.trim() }, { quiet: true }); } }),
@@ -591,7 +597,7 @@
             val && h('span', { class: 'deliv-val' }, ': ' + val),
             i.type === 'money' && rangeMsg(i, eff),
             c.note && h('span', { class: 'muted' }, ' — ' + c.note),
-            null));
+            itemLinks(i, c)));
         });
         if (rows.length) groups.push(h('div', { class: 'deliv-group' }, h('h4', null, ui.nodeName(d, id)), h('ul', null, rows)));
       });
