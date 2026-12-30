@@ -961,3 +961,16 @@ test('prazo a partir da data de um entregável: valor registado, fórmula ou nen
   assert.doesNotMatch(warnings(build(date())), /prazo/);
   assert.match(warnings(build(date({ type: 'text' }))), /não é a variável de uma data/);
 });
+
+test('prazo antes da referência: subtrai o período, mantém o aviso e vai para o ficheiro', () => {
+  const g = gr('S:s A:a B:a E:e', 'S>A A>B B>E');
+  const w = wf({ A: withDl({ amount: 30 }), B: withDl({ amount: 1, unit: 'weeks', after: 'A', before: true, warn: 10 }) });
+  const d = E.derive(g, w, instN());
+  assert.equal(d.nodes.A.deadline.due, '2026-12-31');
+  assert.deepEqual(d.nodes.B.deadline, { due: '2026-12-24', estimated: false, warnFrom: '2026-12-14' });
+  const io = require('../app/js/toml-io.js');
+  assert.equal(io.parseWorkflow(io.serializeWorkflow(w)).activities.B.deadline.before, true);
+  assert.equal(io.parseWorkflow(io.serializeWorkflow(w)).activities.A.deadline.before, undefined);
+  const warnings = require('../app/js/model.js').validateWorkflow(w, null, g).map(x => x.message).join('|');
+  assert.doesNotMatch(warnings, /antecedência/);
+});

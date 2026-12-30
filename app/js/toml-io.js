@@ -58,8 +58,10 @@
     var amount = count(v.amount);
     if (amount === null) return null;
     var warn = count(v.warn);
-    return { amount: amount, unit: unitOf(v.unit, 'days'), after: str(v.after), basis: str(v.basis) === 'actual' ? 'actual' : 'planned',
+    var out = { amount: amount, unit: unitOf(v.unit, 'days'), after: str(v.after), basis: str(v.basis) === 'actual' ? 'actual' : 'planned',
       warn: warn || 0, warnUnit: unitOf(v.warn_unit, 'days') };
+    if (v.before === true) out.before = true;
+    return out;
   }
   // Vencimento de um timer de fronteira: {fraction:'n/d'} ou {amount, unit}; null se inválido
   function parseTimer(v) {
@@ -276,6 +278,7 @@
 
   function deadlineLine(d) {
     var p = [kv('amount', String(d.amount)), kv('unit', q(d.unit || 'days'))];
+    if (d.before) p.push('before = true');
     if (d.after) p.push(kv('after', q(d.after)));
     if (d.basis === 'actual') p.push(kv('basis', q('actual')));
     if (d.warn > 0) { p.push(kv('warn', String(d.warn))); if (d.warnUnit && d.warnUnit !== 'days') p.push(kv('warn_unit', q(d.warnUnit))); }
