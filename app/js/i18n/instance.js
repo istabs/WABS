@@ -71,6 +71,7 @@
     'Ficheiro não encontrado na pasta «{folder}»: {path}': { en: 'File not found in folder "{folder}": {path}', fr: 'Fichier introuvable dans le dossier « {folder} » : {path}', de: 'Datei im Ordner „{folder}“ nicht gefunden: {path}' },
     'O browser bloqueou a nova janela; permita janelas desta página e tente de novo.': { en: 'The browser blocked the new window; allow pop-ups for this page and try again.', fr: 'Le navigateur a bloqué la nouvelle fenêtre ; autorisez les fenêtres de cette page et réessayez.', de: 'Der Browser hat das neue Fenster blockiert; erlauben Sie Pop-ups für diese Seite und versuchen Sie es erneut.' },
     'Caminho inválido.': { en: 'Invalid path.', fr: 'Chemin invalide.', de: 'Ungültiger Pfad.' },
+    '↗ documento': { en: '↗ document', fr: '↗ document', de: '↗ Dokument' },
     '↗ modelo': { en: '↗ template', fr: '↗ modèle', de: '↗ Vorlage' },
     'Link do documento desta instância': { en: 'Link to this instance\'s document', fr: 'Lien du document de cette instance', de: 'Link zum Dokument dieser Instanz' },
     'Este tipo de documento não pode ser pré-visualizado no navegador. Abra-o numa nova janela.': { en: 'This document type cannot be previewed in the browser. Open it in a new window.', fr: 'Ce type de document ne peut pas être prévisualisé dans le navigateur. Ouvrez-le dans une nouvelle fenêtre.', de: 'Dieser Dokumenttyp kann im Browser nicht angezeigt werden. Öffnen Sie ihn in einem neuen Fenster.' },
