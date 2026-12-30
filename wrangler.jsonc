@@ -1,0 +1,9 @@
+// Publica a app como site estático em workers.dev (Cloudflare Workers Builds), a par do GitHub Pages.
+// Comando de build no painel da Cloudflare (monta _site/; sem a regra em _redirects, «/» dá 404):
+//   npm test && rm -rf _site && mkdir _site && cp -r index.html manifest.webmanifest sw.js app vendor assets exemplo _site/ && echo '/ /index.html 200' > _site/_redirects
+{
+  "name": "wabs",
+  "compatibility_date": "2026-12-01",
+  // "none": sem o redirecionamento de /index.html para /, porque o service worker guarda index.html.
+  "assets": { "directory": "./_site", "html_handling": "none" }
+}
