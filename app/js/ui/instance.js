@@ -295,6 +295,28 @@
       return links.length ? h('div', { class: 'item-links' }, links) : null;
     }
 
+    // O link acabado de colar mostra-se sem redesenhar o cartão. Se a caixa se perdeu o foco por um clique, espera-se
+    // que o botão do rato suba: a linha nova deslocaria o botão (ex.: «Concluir») e o clique perdia-se.
+    var pointerDown = false;
+    panelEl.addEventListener('pointerdown', function () {
+      pointerDown = true;
+      var up = function () { pointerDown = false; document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true); };
+      document.addEventListener('pointerup', up, true);
+      document.addEventListener('pointercancel', up, true);
+    }, true);
+    function refreshLinks(li, activity, i) {
+      var draw = function () {
+        if (!li.isConnected) return; // entretanto o painel foi redesenhado, já com o link
+        var old = li.querySelector('.item-links'), next = itemLinks(i, d.nodes[activity].checks[i.id] || {});
+        if (old) old.remove();
+        if (next) li.insertBefore(next, li.querySelector('.chk-extra'));
+        var summary = panelEl.querySelector('details.deliverables');
+        if (summary) summary.replaceWith(deliverablesSection());
+      };
+      if (pointerDown) document.addEventListener('pointerup', function () { setTimeout(draw); }, { once: true });
+      else draw();
+    }
+
     function checklist(n, editable) {
       return h('ul', { class: 'checklist' }, n.inputs.map(function (i) {
         var c = n.checks[i.id] || { checked: false, uri: '', note: '', value: '' };
@@ -307,7 +329,11 @@
           itemLinks(i, c),
           h('div', { class: 'chk-extra' },
             i.link && !n.done && h('input', { type: 'url', class: 'uri', placeholder: t('Link do documento desta instância'), value: c.uri || '', disabled: !editable,
-              onchange: function (e) { act('setCheckUri', { activity: n.id, input: i.id, value: e.target.value.trim() }, { quiet: true }); } }),
+              onchange: function (e) {
+                var li = e.target.closest('li');
+                act('setCheckUri', { activity: n.id, input: i.id, value: e.target.value.trim() }, { quiet: true });
+                refreshLinks(li, n.id, i);
+              } }),
             (i.type === 'date' || i.type === 'today') && h('input', { type: 'date', class: 'value' + (calcShown(n, i, c) ? ' calc' : ''), min: '0001-01-01', max: '9999-12-31', placeholder: t('AAAA-MM-DD'), value: c.value || (n.calc && n.calc[i.id]) || '', title: calcTitle(n, i, c), disabled: !editable,
               onchange: function (e) { act('setCheckValue', { activity: n.id, input: i.id, value: e.target.value }, { quiet: true }); } }),
             (i.type === 'money' || i.type === 'number' || i.type === 'real') && h('input', { type: 'text', class: 'value', inputmode: i.type === 'number' ? 'numeric' : 'decimal', placeholder: i.type === 'money' ? '0,00 €' : i.type === 'number' ? '0' : '0,0',
