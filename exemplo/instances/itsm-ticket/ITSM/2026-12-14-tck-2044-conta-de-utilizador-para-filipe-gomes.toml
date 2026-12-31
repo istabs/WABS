@@ -1,0 +1,17 @@
+schema = 1
+id = "2026-12-14-tck-2044-conta-de-utilizador-para-filipe-gomes"
+workflow = "itsm-ticket"
+title = "TCK-2044 Conta de utilizador para Filipe Gomes"
+called_by = { workflow = "admissao", instance = "2026-12-12-filipe-gomes", activity = "Activity_Conta" }
+created = 2026-12-14T09:30:00Z
+updated = 2026-12-14T09:30:00Z
+cancelled = false
+
+[[log]]
+at = 2026-12-14T09:30:00Z
+event = "create"
+
+[[log]]
+at = 2026-12-14T09:30:00Z
+event = "start"
+element = "Activity_Registar"

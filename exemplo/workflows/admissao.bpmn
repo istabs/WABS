@@ -24,10 +24,10 @@
       <bpmn:outgoing>Flow_ForkConta</bpmn:outgoing>
       <bpmn:outgoing>Flow_ForkEquip</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:task id="Activity_Conta" name="Criar conta de utilizador">
+    <bpmn:callActivity id="Activity_Conta" name="Criar conta de utilizador">
       <bpmn:incoming>Flow_ForkConta</bpmn:incoming>
       <bpmn:outgoing>Flow_ContaJoin</bpmn:outgoing>
-    </bpmn:task>
+    </bpmn:callActivity>
     <bpmn:task id="Activity_Equip" name="Preparar equipamento">
       <bpmn:incoming>Flow_ForkEquip</bpmn:incoming>
       <bpmn:outgoing>Flow_EquipJoin</bpmn:outgoing>

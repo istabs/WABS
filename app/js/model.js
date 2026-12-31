@@ -234,6 +234,7 @@
       if (!cfg && !(n.dataInputs || []).length) return;
       var a = { name: n.name || '' };
       if (cfg && cfg.follow) a.follow = true;
+      if (cfg && cfg.calls) a.calls = cfg.calls;
       if (cfg && cfg.deadline) a.deadline = Object.assign({}, cfg.deadline);
       if (cfg && cfg.departments && cfg.departments.length) a.departments = cfg.departments.slice();
       if (cfg && cfg.assignees && cfg.assignees.length) a.assignees = cfg.assignees.slice();
@@ -353,6 +354,7 @@
       log: [{ at: now, event: 'create', element: '', note: '' }]
     };
     if (opts.description) inst.description = opts.description;
+    if (opts.calledBy) inst.calledBy = { workflow: opts.calledBy.workflow, instance: opts.calledBy.instance, activity: opts.calledBy.activity };
     return inst;
   }
 

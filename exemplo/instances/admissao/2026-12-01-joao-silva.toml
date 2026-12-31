@@ -29,10 +29,6 @@ at = 2026-12-01T17:05:00Z
 [activities.Activity_Docs.checks.DataObjectReference_Form]
 checked = false
 
-[activities.Activity_Conta.checks.in_pedido]
-checked = true
-at = 2026-12-02T10:30:00Z
-
 [[log]]
 at = 2026-12-01T16:10:00Z
 event = "create"
@@ -59,9 +55,3 @@ at = 2026-12-02T10:00:00Z
 event = "decide"
 element = "Gateway_Valid"
 note = "Flow_Sim"
-
-[[log]]
-at = 2026-12-02T10:30:00Z
-event = "check"
-element = "Activity_Conta"
-note = "in_pedido"

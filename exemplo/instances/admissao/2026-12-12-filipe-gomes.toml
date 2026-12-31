@@ -3,7 +3,7 @@ id = "2026-12-12-filipe-gomes"
 workflow = "admissao"
 title = "Filipe Gomes"
 created = 2026-12-12T09:00:00Z
-updated = 2026-12-14T09:15:00Z
+updated = 2026-12-14T09:30:00Z
 cancelled = false
 
 [gateways]
@@ -19,6 +19,9 @@ at = 2026-12-14T09:00:00Z
 [activities.Activity_Docs.checks.in_iban01]
 checked = true
 at = 2026-12-14T09:01:00Z
+
+[activities.Activity_Conta]
+called = { workflow = "itsm-ticket", instance = "2026-12-14-tck-2044-conta-de-utilizador-para-filipe-gomes" }
 
 [[log]]
 at = 2026-12-12T09:00:00Z
@@ -61,3 +64,9 @@ element = "Activity_Conta"
 at = 2026-12-14T09:15:00Z
 event = "start"
 element = "Activity_Equip"
+
+[[log]]
+at = 2026-12-14T09:30:00Z
+event = "call"
+element = "Activity_Conta"
+note = "itsm-ticket/2026-12-14-tck-2044-conta-de-utilizador-para-filipe-gomes"

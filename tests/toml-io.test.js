@@ -48,10 +48,11 @@ test('parse da instância: datas normalizadas e defaults', () => {
   assert.equal(i.created, '2026-12-01T16:10:00Z');
   assert.equal(i.activities.Activity_Docs.done, '2026-12-02T10:00:00Z');
   assert.equal(i.activities.Activity_Docs.checks.in_cc0001.note, 'cópia certificada');
-  assert.equal(i.activities.Activity_Conta.done, '');
-  assert.equal(i.activities.Activity_Conta.forced, false);
+  const vazia = io.parseInstance('schema = 1\nid = "x"\nworkflow = "w"\ntitle = "t"\n[activities.A]\n').activities.A;
+  assert.equal(vazia.done, '');
+  assert.equal(vazia.forced, false);
   assert.equal(i.gateways.Gateway_Valid, 'Flow_Sim');
-  assert.equal(i.log.length, 6);
+  assert.equal(i.log.length, 5);
   assert.equal(i.notes, 'Entra a 15 de dezembro.\nFalta confirmar o equipamento.');
 });
 
@@ -282,4 +283,36 @@ test('follow (sub-processo) faz round-trip; omitido quando falso', () => {
   assert.match(text, /\[activities\.SP\]\nname = "Sub"\nfollow = true/);
   assert.equal(io.parseWorkflow(text).activities.SP.follow, true);
   assert.doesNotMatch(io.serializeWorkflow(io.parseWorkflow(text.replace('follow = true', 'follow = false'))), /follow/);
+});
+
+test('atividades de chamada: calls, called, called_past e called_by fazem ida e volta', () => {
+  const io = require('../app/js/toml-io.js');
+  const wf = { schema: 1, id: 'x', name: 'X', description: '', updated: '2026-01-02T03:04:05Z', notes: '',
+    activities: { A: { name: 'A', inputs: [], calls: 'itsm-ticket' } } };
+  assert.deepEqual(io.parseWorkflow(io.serializeWorkflow(wf)), wf);
+  const inst = { schema: 1, id: 'i', workflow: 'x', title: 't', created: '2026-01-02T03:04:05Z', updated: '2026-01-02T03:04:05Z', cancelled: false, notes: '', gateways: {},
+    calledBy: { workflow: 'pai', instance: 'caso-1', activity: 'Activity.1' },
+    activities: { A: { done: '', forced: false, skipped: false, checks: {}, called: { workflow: 'w', instance: 'b' },
+      calledPast: [{ workflow: 'w', instance: 'a' }] } }, log: [] };
+  assert.deepEqual(io.parseInstance(io.serializeInstance(inst)), inst);
+});
+
+test('atividades de chamada: ligações que sairiam da pasta de dados são ignoradas', () => {
+  const io = require('../app/js/toml-io.js');
+  const inst = io.parseInstance(['schema = 1', 'id = "i"', 'workflow = "x"', 'called_by = { workflow = "..", instance = "a", activity = "A" }',
+    '[activities.A]', 'called = { workflow = "w", instance = "../../fora" }',
+    'called_past = [{ workflow = "w", instance = "a" }, { workflow = ".w", instance = "b" }, "lixo"]'].join('\n'));
+  assert.equal(inst.calledBy, undefined);
+  assert.equal(inst.activities.A.called, undefined);
+  assert.deepEqual(inst.activities.A.calledPast, [{ workflow: 'w', instance: 'a' }]);
+  const wf = io.parseWorkflow('schema = 1\nid = "x"\nname = "X"\n[activities.A]\ncalls = "../fora"');
+  assert.equal(wf.activities.A.calls, undefined);
+});
+
+test('rebuildActivities mantém calls e newInstance aceita calledBy', () => {
+  const model = require('../app/js/model.js');
+  const out = model.rebuildActivities({ A: { name: 'A', inputs: [], calls: 'w' } }, [{ id: 'A', name: 'A', dataInputs: [] }]);
+  assert.equal(out.A.calls, 'w');
+  const by = { workflow: 'pai', instance: 'c', activity: 'A' };
+  assert.deepEqual(model.newInstance({ workflow: 'x', title: 't', existingIds: [], calledBy: by }).calledBy, by);
 });

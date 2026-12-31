@@ -34,7 +34,7 @@
     var entries = [], byVar = {};
     Object.keys(graph.nodes).forEach(function (aid) {
       var n = graph.nodes[aid];
-      if (n.kind !== 'activity' || n.follow) return;
+      if (n.kind !== 'activity' || n.follow || callOf(n, wfActs[aid])) return;
       model.effectiveInputs(wfActs[aid], n.dataInputs).forEach(function (i) {
         if (!i.variable && !i.formula && i.type !== 'today') return;
         var c = ((facts[aid] || {}).checks || {})[i.id];
@@ -78,7 +78,7 @@
     var calc = computeCalc(graph, wfActs, facts, created), out = {}, seen = {};
     Object.keys(graph.nodes).forEach(function (aid) {
       var n = graph.nodes[aid];
-      if (n.kind !== 'activity' || n.follow) return;
+      if (n.kind !== 'activity' || n.follow || callOf(n, wfActs[aid])) return;
       model.effectiveInputs(wfActs[aid], n.dataInputs).forEach(function (i) {
         if (!i.variable || seen[i.variable]) return; // como nas fórmulas: vale a primeira definição
         seen[i.variable] = true;
@@ -173,9 +173,57 @@
     return out;
   }
 
+  /* ------------------------------ atividades de chamada ------------------------------ */
+
+  // Id do workflow chamado por uma atividade de chamada configurada ('' se for uma atividade comum)
+  function callOf(node, cfg) { return node.type === 'callActivity' && cfg && cfg.calls || ''; }
+
+  // Momento em que uma instância derivada terminou: a última conclusão, decisão ou disparo do caminho seguido
+  function finishedAt(d, instance) {
+    var out = { at: '', dayOnly: false };
+    Object.keys(d.nodes).forEach(function (id) {
+      var s = d.nodes[id], at = '', day = false;
+      if (s.status !== 'done') return;
+      if (s.kind === 'activity') { at = s.done; day = s.doneDayOnly; }
+      else if (s.kind === 'xor' && s.decision) { at = decisionAt(instance, id); day = !!(instance.gatewayDayOnly || {})[id]; }
+      else if (s.kind === 'boundary') { at = s.firedAt; day = s.firedDayOnly; }
+      if (at > out.at) out = { at: at, dayOnly: !!day };
+    });
+    if (!out.at) out.at = instance.updated || instance.created || '';
+    return out;
+  }
+
+  /*
+   * Estado das instâncias chamadas por `instance`, para o 4.º argumento de derive():
+   * {atividade: {workflow, instance, exists, title, status, done, doneDayOnly, loop?}}.
+   * lookup(workflow, id) -> {graph, wf, inst} ou null. Uma instância chamada pode chamar outras (recursivo);
+   * uma ligação que volta a uma instância do próprio caminho fica sem estado, com `loop`.
+   */
+  function resolveCalled(instance, lookup, path) {
+    var out = {}, facts = instance.activities || {};
+    path = (path || []).concat(instance.workflow + '/' + instance.id);
+    Object.keys(facts).forEach(function (aid) {
+      var l = facts[aid].called;
+      if (!l) return;
+      var r = out[aid] = { workflow: l.workflow, instance: l.instance, exists: false, title: '', status: '', done: '', doneDayOnly: false };
+      var hit = lookup(l.workflow, l.instance);
+      if (!hit || !hit.inst) return;
+      r.exists = true;
+      r.title = hit.inst.title || l.instance;
+      var key = l.workflow + '/' + l.instance;
+      if (path.indexOf(key) >= 0) { r.loop = true; return; }
+      if (!hit.graph) return;
+      var d = derive(hit.graph, hit.wf, hit.inst, resolveCalled(hit.inst, lookup, path.concat(key)));
+      r.status = d.status;
+      if (d.status === 'done') { var f = finishedAt(d, hit.inst); r.done = f.at; r.doneDayOnly = f.dayOnly; }
+    });
+    return out;
+  }
+
   /* ------------------------------ derivação ------------------------------ */
 
-  function derive(graph, workflow, instance) {
+  // called (opcional): estado das instâncias chamadas (resolveCalled). Sem ele, uma chamada nunca conta como terminada.
+  function derive(graph, workflow, instance, called) {
     var wfActs = (workflow && workflow.activities) || {};
     var facts = instance.activities || {};
     var decisions = instance.gateways || {};
@@ -190,7 +238,8 @@
       if (n.kind === 'activity') {
         var cfg = wfActs[id];
         var f = facts[id] || blankActivity();
-        var inputs = n.follow ? [] : model.effectiveInputs(cfg, n.dataInputs);
+        var calls = callOf(n, cfg);
+        var inputs = n.follow || calls ? [] : model.effectiveInputs(cfg, n.dataInputs);
         var checks = f.checks || {};
         var counted = inputs;
         var checked = counted.filter(function (i) { return checks[i.id] && checks[i.id].checked; }).length;
@@ -215,6 +264,22 @@
         var ref = (cfg && cfg.deadline && cfg.deadline.after) || '';
         s.deadlineVar = ref.charAt(0) === '$' ? ref.slice(1) : '';
         if (n.follow) { s.follow = true; s.auto = false; s.innerDone = 0; s.innerTotal = 0; }
+        if (calls) {
+          s.calls = calls; s.auto = false; s.called = null; s.calledPast = (f.calledPast || []).slice();
+          if (f.called) {
+            var res = (called || {})[id];
+            // um estado de outra ligação (a anterior) não serve
+            if (!res || res.workflow !== f.called.workflow || res.instance !== f.called.instance) res = null;
+            s.called = Object.assign({ status: '' }, res || f.called);
+            // conclusão derivada: a da instância chamada, nunca antes do início; um facto (forçar, saltar, interromper) prevalece
+            if (!f.done && s.called.status === 'done') {
+              var since = startOf(instance, id), late = !!since && since > s.called.done;
+              s.done = late ? since : s.called.done;
+              s.doneDayOnly = late ? !!f.startedDayOnly : !!s.called.doneDayOnly;
+              s.auto = true;
+            }
+          }
+        }
         s.reachable = false;
         // responsáveis: os da instância, se definidos ([] = ninguém), senão os habituais do workflow
         s.departments = ((cfg && cfg.departments) || []).slice();
@@ -482,12 +547,13 @@
    * O que há para fazer agora numa instância derivada: atividades ativas e decisões pendentes (ordem do diagrama).
    * al — resultado de alerts(). As decisões não têm responsáveis.
    * Um sub-processo seguido não é tarefa: contam as do interior, com `parent` e `parentName`.
+   * Uma atividade de chamada também não, enquanto a instância chamada está em curso: contam as dela.
    * -> [{id, kind: 'activity'|'decision', name, assignees, due, estimated, left, level, parent?, parentName?}]
    */
   function tasks(d, al) {
     if (d.status === 'cancelled') return [];
     return Object.keys(d.nodes).map(function (id) { return d.nodes[id]; }).filter(function (n) {
-      return n.kind === 'activity' ? n.status === 'active' && !n.follow : n.kind === 'xor' && n.awaitingDecision;
+      return n.kind === 'activity' ? n.status === 'active' && !n.follow && !(n.called && n.called.status === 'active') : n.kind === 'xor' && n.awaitingDecision;
     }).map(function (n) {
       var dl = n.deadline;
       var k = { id: n.id, kind: n.kind === 'xor' ? 'decision' : 'activity', name: n.name || '', assignees: n.assignees || [],
@@ -503,14 +569,14 @@
 
   /*
    * Compara o estado derivado de cada instância contra o workflow antigo e o novo.
-   * instances: [{id, title, inst}] -> [{id, title, before, after, changes: [texto]}], só as que mudam.
+   * instances: [{id, title, inst, called?}] -> [{id, title, before, after, changes: [texto]}], só as que mudam.
    * statusLabels: {active:'Em curso', ...} (opcional, para o texto)
    */
   function impact(oldGraph, oldWf, newGraph, newWf, instances, statusLabels) {
     var L = statusLabels || {};
     var out = [];
     instances.forEach(function (it) {
-      var a = derive(oldGraph, oldWf, it.inst), b = derive(newGraph, newWf, it.inst);
+      var a = derive(oldGraph, oldWf, it.inst, it.called), b = derive(newGraph, newWf, it.inst, it.called);
       var changes = [];
       if (a.status !== b.status) changes.push(t('Estado: {from} → {to}', { from: L[a.status] || a.status, to: L[b.status] || b.status }));
       var wasActive = {}, nowActive = {};
@@ -554,7 +620,7 @@
   // Remove a entrada da atividade se ficou sem factos (ficheiro mais limpo)
   function prune(inst, aid) {
     var a = inst.activities[aid];
-    if (a && !a.done && !a.started && !a.reopenedDone && !Array.isArray(a.assignees) && !Object.keys(a.checks || {}).length) delete inst.activities[aid];
+    if (a && !a.done && !a.started && !a.reopenedDone && !a.called && !(a.calledPast || []).length && !Array.isArray(a.assignees) && !Object.keys(a.checks || {}).length) delete inst.activities[aid];
   }
 
   // Conclusão desfeita por «Reabrir»: guarda-se para a repor se os entregáveis voltarem a ficar como estavam
@@ -571,11 +637,11 @@
     if (instance.cancelled) throw new Error(t('A instância está cancelada.'));
   }
 
-  function activityState(graph, workflow, instance, aid) {
+  function activityState(graph, workflow, instance, aid, called) {
     var n = graph.nodes[aid];
     if (!n || n.kind !== 'activity') throw new Error(t('Atividade inexistente: {id}', { id: aid }));
     notClosed(graph, instance, aid);
-    return derive(graph, workflow, instance).nodes[aid];
+    return derive(graph, workflow, instance, called).nodes[aid];
   }
 
   function nodeName(graph, id) { return graph.nodes[id].name || id; }
@@ -590,10 +656,22 @@
     if (graph.nodes[aid].follow) throw new Error(t('O sub-processo «{name}» conclui-se quando o seu interior termina; altere as atividades interiores.', { name: nodeName(graph, aid) }));
   }
 
+  // A conclusão que vem da instância chamada não se altera aqui
+  function notCalled(graph, s) {
+    if (s.calls && s.auto) throw new Error(t('A atividade «{name}» conclui-se com a instância chamada; altere essa instância ou desligue-a.', { name: nodeName(graph, s.id) }));
+  }
+
+  // A ligação atual passa a passagem anterior (os dados da instância chamada não são tocados)
+  function archiveCall(a) {
+    if (!a.called) return;
+    a.calledPast = (a.calledPast || []).concat(a.called);
+    delete a.called;
+  }
+
   // Apaga a conclusão de uma atividade (mantém os vistos); num sub-processo seguido, também a de todo o interior
   function resetActivity(graph, inst, aid) {
     var a = inst.activities[aid], follow = graph.nodes[aid].follow;
-    if (a) { a.done = ''; a.forced = false; a.skipped = false; a.started = ''; delete a.doneDayOnly; delete a.startedDayOnly; forgetReopened(a); }
+    if (a) { a.done = ''; a.forced = false; a.skipped = false; a.started = ''; delete a.doneDayOnly; delete a.startedDayOnly; forgetReopened(a); archiveCall(a); }
     if (a || follow) clearBoundaries(graph, inst, aid);
     prune(inst, aid);
     if (follow) graph.nodes[aid].children.forEach(function (k) {
@@ -615,7 +693,7 @@
 
   function editableInput(graph, workflow, instance, args) {
     notCancelled(instance);
-    var s = activityState(graph, workflow, instance, args.activity);
+    var s = activityState(graph, workflow, instance, args.activity, args.called);
     if (s.done) throw new Error(t('A atividade já está concluída; reabra-a para alterar os entregáveis.'));
     if (!s.inputs.some(function (i) { return i.id === args.input; })) throw new Error(t('Entregável inexistente: {id}', { id: args.input }));
     return s;
@@ -668,8 +746,9 @@
 
   function complete(graph, workflow, instance, args) {
     notCancelled(instance);
-    var s = activityState(graph, workflow, instance, args.activity);
+    var s = activityState(graph, workflow, instance, args.activity, args.called);
     notFollowed(graph, args.activity);
+    if (s.calls) throw new Error(t('A atividade «{name}» conclui-se quando a instância chamada terminar.', { name: nodeName(graph, args.activity) }));
     if (s.status !== 'active') throw new Error(t('Só é possível concluir uma atividade ativa.'));
     if (!s.ruleOk) throw new Error(t('A condição dos entregáveis não está cumprida ({rule}).', { rule: s.ruleText }));
     var ctx = begin(instance, args);
@@ -686,7 +765,7 @@
   function forceOrSkip(skipped) {
     return function (graph, workflow, instance, args) {
       notCancelled(instance);
-      var s = activityState(graph, workflow, instance, args.activity);
+      var s = activityState(graph, workflow, instance, args.activity, args.called);
       if (s.done) throw new Error(t('A atividade já está concluída.'));
       var note = String(args.note || '').trim();
       if (!note) throw new Error(t('É obrigatório indicar uma justificação.'));
@@ -699,8 +778,9 @@
 
   function reopen(graph, workflow, instance, args) {
     notCancelled(instance);
-    var s = activityState(graph, workflow, instance, args.activity);
+    var s = activityState(graph, workflow, instance, args.activity, args.called);
     if (!s.done) throw new Error(t('A atividade não está concluída.'));
+    notCalled(graph, s);
     if (s.auto) notFollowed(graph, args.activity);
     var ctx = begin(instance, args);
     var a = factsOf(ctx.inst, args.activity);
@@ -708,7 +788,7 @@
     var start = startOf(instance, args.activity);
     if (start) a.started = start;
     forgetReopened(a);
-    if (a.done && !a.forced && !graph.nodes[args.activity].follow) {
+    if (a.done && !a.forced && !graph.nodes[args.activity].follow && !s.calls) {
       a.reopenedDone = a.done; a.reopenedChecks = checksKey(a.checks);
       if (a.doneDayOnly) a.reopenedDayOnly = true;
     }
@@ -725,8 +805,9 @@
   // args: {activity, at: ISO UTC, dayOnly?: só o dia foi indicado (`at` são as 12:00 locais), note?}
   function setDone(graph, workflow, instance, args) {
     notCancelled(instance);
-    var s = activityState(graph, workflow, instance, args.activity);
+    var s = activityState(graph, workflow, instance, args.activity, args.called);
     notFollowed(graph, args.activity);
+    notCalled(graph, s);
     if (!s.done) throw new Error(t('A atividade não está concluída.'));
     var at = String(args.at || '');
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error(t('Data/hora inválida.'));
@@ -750,10 +831,40 @@
   // No histórico, uma data sem hora fica 'AAAA-MM-DD'
   function logDate(iso, dayOnly) { return dayOnly ? util.localDate(iso) : iso; }
 
+  // Liga uma atividade de chamada ativa à instância que chamou. args: {activity, workflow, instance}
+  // Uma ligação anterior a uma instância cancelada fica como passagem anterior; se a instância já não existe, perde-se.
+  function setCalled(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var s = activityState(graph, workflow, instance, args.activity, args.called);
+    if (!s.calls) throw new Error(t('Esta atividade não chama nenhum workflow.'));
+    if (s.status !== 'active') throw new Error(t('Só uma atividade ativa pode chamar uma instância.'));
+    if (args.workflow !== s.calls || !args.instance) throw new Error(t('A instância não é do workflow que esta atividade chama.'));
+    if (args.workflow === instance.workflow && args.instance === instance.id) throw new Error(t('Uma instância não se pode chamar a si própria.'));
+    if (s.called && s.called.status !== 'cancelled' && s.called.exists !== false) throw new Error(t('Esta atividade já chamou uma instância; desligue-a primeiro.'));
+    var ctx = begin(instance, args);
+    var a = factsOf(ctx.inst, args.activity);
+    if (s.called && s.called.exists) archiveCall(a);
+    a.called = { workflow: args.workflow, instance: args.instance };
+    return finish(ctx, 'call', args.activity, args.workflow + '/' + args.instance);
+  }
+
+  // Desfaz a ligação à instância chamada (que fica como está). args: {activity}
+  function clearCalled(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var s = activityState(graph, workflow, instance, args.activity, args.called);
+    if (!s.called) throw new Error(t('Esta atividade não tem nenhuma instância ligada.'));
+    var ctx = begin(instance, args);
+    var a = factsOf(ctx.inst, args.activity), start = startOf(instance, args.activity);
+    if (s.auto && start) a.started = start; // volta a ativa: o início mantém-se, como ao reabrir
+    delete a.called;
+    prune(ctx.inst, args.activity);
+    return finish(ctx, 'uncall', args.activity, s.called.workflow + '/' + s.called.instance);
+  }
+
   // Edita a data de início de uma atividade ativa ou concluída. args: {activity, at: ISO UTC, dayOnly?}
   function setStart(graph, workflow, instance, args) {
     notCancelled(instance);
-    var s = activityState(graph, workflow, instance, args.activity);
+    var s = activityState(graph, workflow, instance, args.activity, args.called);
     if (s.status !== 'active' && !s.done) throw new Error(t('Só é possível editar o início de uma atividade ativa ou concluída.'));
     var at = String(args.at || '');
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error(t('Data/hora inválida.'));
@@ -778,7 +889,7 @@
     var b = graph.nodes[args.event];
     if (!b || b.kind !== 'boundary') throw new Error(t('Evento de fronteira inexistente: {id}', { id: args.event }));
     if ((instance.boundaries || {})[b.id]) throw new Error(t('Este evento já foi disparado.'));
-    var d = derive(graph, workflow, instance);
+    var d = derive(graph, workflow, instance, args.called);
     if (!d.nodes[b.id].armed) throw new Error(t('O evento só pode ser disparado enquanto a atividade «{name}» está ativa.', { name: nm(d, b.attachedTo) }));
     var ctx = begin(instance, args);
     ctx.inst.boundaries = ctx.inst.boundaries || {};
@@ -866,7 +977,7 @@
     var g = graph.nodes[args.gateway];
     if (!g || g.kind !== 'xor') throw new Error(t('Gateway exclusivo inexistente: {id}', { id: args.gateway }));
     if (g.outgoing.indexOf(args.flow) < 0) throw new Error(t('O fluxo {id} não sai deste gateway.', { id: args.flow }));
-    var d = derive(graph, workflow, instance);
+    var d = derive(graph, workflow, instance, args.called);
     if (!d.nodes[g.id].awaitingDecision) throw new Error(t('Este gateway não está a aguardar decisão.'));
 
     var target = graph.flows[args.flow].target;
@@ -947,7 +1058,7 @@
 
   // Apaga os factos órfãos (ação explícita do utilizador)
   function clearOrphans(graph, workflow, instance, args) {
-    var list = derive(graph, workflow, instance).orphans;
+    var list = derive(graph, workflow, instance, args && args.called).orphans;
     if (!list.length) return instance;
     var ctx = begin(instance, args);
     list.forEach(function (o) {
@@ -963,7 +1074,7 @@
   // null (ou a mesma lista do workflow) volta a herdar; [] = ninguém.
   function setAssignees(graph, workflow, instance, args) {
     notCancelled(instance);
-    var s = activityState(graph, workflow, instance, args.activity);
+    var s = activityState(graph, workflow, instance, args.activity, args.called);
     var cfg = ((workflow && workflow.activities) || {})[args.activity];
     var base = model.cleanOptions(cfg && cfg.assignees), next = args.assignees == null ? null : model.cleanOptions(args.assignees);
     function same(a, b) { return a.slice().sort().join('\n') === b.slice().sort().join('\n'); }
@@ -1035,25 +1146,41 @@
   // Atividades que só passam a ativas por alteração ao workflow ficam marcadas na ação seguinte.
   // Fecha também os segmentos que nenhuma ação fecha: 'complete' de um sub-processo concluído pelo interior
   // e 'interrupt' do que estava em curso no interior de um sub-processo fechado.
-  function stamp(graph, workflow, instance, now) {
+  // Uma chamada concluída pela instância chamada fecha com a data dessa conclusão, e o que ela pôs em curso começa aí.
+  function stamp(graph, workflow, instance, now, called) {
     if (instance.cancelled) return instance;
     var open = {};
     segments(instance).forEach(function (g) { if (!g.end) open[g.id] = true; });
-    var d = derive(graph, workflow, instance), fresh = [], ended = [];
+    var d = derive(graph, workflow, instance, called), fresh = [], ended = [], callEnd = '';
     Object.keys(d.nodes).forEach(function (id) {
       var n = d.nodes[id];
       if (n.kind !== 'activity') return;
       if (n.status === 'active' && !open[id]) fresh.push(id);
       if (open[id] && n.closedBy) ended.push([id, 'interrupt']);
-      else if (open[id] && n.auto) ended.push([id, 'complete']);
+      else if (open[id] && n.auto) {
+        ended.push([id, 'complete', n.calls && n.done]);
+        if (n.calls && n.done > callEnd) callEnd = n.done;
+      }
     });
     if (!fresh.length && !ended.length) return instance;
     var inst = clone(instance);
     inst.log = inst.log || [];
     var at = now || util.nowIso();
-    ended.forEach(function (x) { inst.log.push({ at: at, event: x[1], element: x[0], note: '' }); });
-    fresh.forEach(function (id) { inst.log.push({ at: at, event: 'start', element: id, note: '' }); });
+    ended.forEach(function (x) { inst.log.push({ at: x[2] || at, event: x[1], element: x[0], note: '' }); });
+    fresh.forEach(function (id) {
+      // chamada de novo em curso porque a instância chamada foi reaberta: mantém o início
+      var was = d.nodes[id].called && startOf(instance, id);
+      if (was) { inst.activities = inst.activities || {}; factsOf(inst, id).started = was; }
+      inst.log.push({ at: callEnd || at, event: 'start', element: id, note: '' });
+    });
     return inst;
+  }
+
+  // Há chamadas concluídas pela instância chamada cujo período ainda está aberto no histórico?
+  function callsEnded(graph, workflow, instance, called) {
+    if (!called || !Object.keys(called).some(function (id) { return called[id].status === 'done'; })) return false;
+    var d = derive(graph, workflow, instance, called);
+    return segments(instance).some(function (g) { var n = d.nodes[g.id]; return !g.end && n && n.calls && n.auto; });
   }
 
   // Ids dos nós pela sequência do fluxo (ordem topológica; os ciclos são cortados). Um ramo fica junto, a junção
@@ -1093,8 +1220,10 @@
   }
 
   // Dados para o gráfico de Gantt: uma linha por atividade (sequência do fluxo), com os respetivos segmentos
-  function timeline(graph, workflow, instance, now) {
-    var segs = segments(instance), d = derive(graph, workflow, instance);
+  function timeline(graph, workflow, instance, now, called) {
+    var segs = segments(instance), d = derive(graph, workflow, instance, called);
+    // chamada que terminou sem que nada tenha ainda sido feito nesta instância: o período fecha na conclusão derivada
+    segs.forEach(function (g) { var n = d.nodes[g.id]; if (!g.end && n && n.calls && n.auto) { g.end = n.done; g.kind = 'complete'; } });
     var t0 = instance.created || '', end = now || util.nowIso();
     // fora do caminho: o fluxo não passou pela atividade nem vai passar (ex.: ramo que a decisão deixou de seguir),
     // mesmo que tenha ficado registada como concluída
@@ -1115,18 +1244,23 @@
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
     complete: complete, fireBoundary: fireBoundary, setFired: setFired, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
     reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes, setDescription: setDescription,
-    setAssignees: setAssignees
+    setAssignees: setAssignees, setCalled: setCalled, clearCalled: clearCalled
   };
   var actions = {};
   Object.keys(rawActions).forEach(function (name) {
     actions[name] = function (graph, workflow, instance, args) {
-      var next = rawActions[name](graph, workflow, instance, args);
-      return next === instance ? next : stamp(graph, workflow, next, next.updated);
+      var called = args && args.called;
+      // o que as instâncias chamadas terminaram entretanto fica registado antes da ação
+      var from = callsEnded(graph, workflow, instance, called) ? stamp(graph, workflow, instance, args.now, called) : instance;
+      var next = rawActions[name](graph, workflow, from, args);
+      return next === from ? instance : stamp(graph, workflow, next, next.updated, called);
     };
   });
 
   return {
     stamp: stamp,
+    resolveCalled: resolveCalled,
+    finishedAt: finishedAt,
     startOf: startOf,
     decisionAt: decisionAt,
     segments: segments,

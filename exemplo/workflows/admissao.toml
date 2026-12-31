@@ -20,11 +20,9 @@ inputs = [
 
 [activities.Activity_Conta]
 name = "Criar conta de utilizador"
+calls = "itsm-ticket"
 deadline = { amount = 3, unit = "days", after = "Activity_Docs", basis = "actual", warn = 1 }
 assignees = ["miguel-faria"]
-inputs = [
-  { id = "in_pedido", label = "Data do pedido", type = "date" },
-]
 
 [activities.Activity_Equip]
 name = "Preparar equipamento"
