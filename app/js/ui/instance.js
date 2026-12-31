@@ -43,6 +43,8 @@
       case 'redate_event': return t('Data do evento alterada');
       case 'interrupt': return t('Atividade interrompida');
       case 'assign': return t('Responsáveis alterados');
+      case 'call': return t('Instância chamada ligada');
+      case 'uncall': return t('Instância chamada desligada');
       default: return code;
     }
   }
@@ -85,13 +87,38 @@
       onclick: function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); ui.preview(href); } }, text || '↗') : null;
   }
 
+  // Quem chamou esta instância, confirmado no ficheiro de quem chamou (`called_by` fica depois de desligar)
+  async function findCaller(repo, inst) {
+    var by = inst.calledBy;
+    if (!by) return null;
+    try {
+      var other = await repo.loadInstance(by.workflow, by.instance);
+      var a = (other.activities || {})[by.activity] || {};
+      var same = function (l) { return !!l && l.workflow === inst.workflow && l.instance === inst.id; };
+      var past = !same(a.called);
+      if (past && !(a.calledPast || []).some(same)) return null;
+      var w = await repo.loadWorkflow(by.workflow);
+      var node = w.graph && w.graph.nodes[by.activity];
+      return { workflow: by.workflow, instance: by.instance, title: other.title || other.id, activity: (node && node.name) || by.activity, past: past };
+    } catch (e) { return null; }
+  }
+
   ui.instance = async function (el, ctx, params) {
     var repo = ctx.repo, ro = ctx.readOnly;
     var loaded = await repo.loadWorkflow(params.wf);
     var wf = loaded.wf, graph = loaded.graph;
     var inst = await repo.loadInstance(params.wf, params.inst);
     var folder = await repo.instanceFolder(params.wf, params.inst);
-    var d = E.derive(graph, wf, inst);
+    var called = await repo.calledOf(inst);   // estado das instâncias chamadas pelas atividades de chamada
+    var d = E.derive(graph, wf, inst, called);
+    var callNames = {};   // id do workflow chamado -> nome, ou null se não existir
+    for (var cid in d.nodes) {
+      var target = d.nodes[cid].calls;
+      if (!target || target in callNames) continue;
+      try { var tw = target === wf.id ? loaded : await repo.loadWorkflow(target); callNames[target] = tw.wf.name || target; }
+      catch (e) { callNames[target] = null; }
+    }
+    var caller = await findCaller(repo, inst);
     var al = E.alerts(d, ui.today());   // riscos e atrasos (recalculado em cada pintura)
     var selected = null;
     var marked = [];   // [{id, cls}] marcadores aplicados no diagrama
@@ -204,7 +231,7 @@
     var chain = Promise.resolve();
     function commit(next, opts) {
       inst = next;
-      d = E.derive(graph, wf, inst);
+      d = E.derive(graph, wf, inst, called);
       if (!(opts && opts.quiet)) repaint();
       var snapshot = next;
       chain = chain.then(async function () {
@@ -216,12 +243,77 @@
 
     function act(name, args, opts) {
       var next;
-      try { next = E.actions[name](graph, wf, inst, args); }
+      try { next = E.actions[name](graph, wf, inst, Object.assign({ called: called }, args)); }
       catch (e) { ui.toast(e.message, 'error'); return Promise.resolve(); }
       var ev = next.log.filter(function (e) { return e.event !== 'start'; }).map(function (e) { return e.event; }).pop() || '';
       var p = commit(next, opts);
       if (ev === 'rework') ui.toast(t('Retrabalho: as atividades do ciclo foram reabertas.'));
       return p;
+    }
+
+    /* ---------- atividades de chamada ---------- */
+
+    async function linkCalled(activity, workflow, instance) {
+      await act('setCalled', { activity: activity, workflow: workflow, instance: instance });
+      called = await repo.calledOf(inst);
+      d = E.derive(graph, wf, inst, called);
+      repaint();
+    }
+
+    function callerRef(activity) { return { workflow: wf.id, instance: inst.id, activity: activity }; }
+
+    async function createCalled(n) {
+      var title = await ui.prompt({ title: t('Criar instância chamada'), label: t('Título'), value: inst.title || '', ok: t('Criar'), maxlength: 120 });
+      if (!title) return;
+      var made;
+      try { made = await repo.createInstance(n.calls, title, folder, '', callerRef(n.id)); }
+      catch (e) { ui.toast(e.message, 'error'); return; }
+      await linkCalled(n.id, n.calls, made.id);
+    }
+
+    async function pickCalled(n) {
+      var rows = (await repo.listInstances(n.calls)).filter(function (r) { return r.inst && !r.inst.cancelled && !(n.calls === wf.id && r.id === inst.id); });
+      if (!rows.length) { ui.toast(t('Não há instâncias deste workflow para ligar.'), 'error'); return; }
+      var select = h('select', { 'data-role': 'called-pick' }, rows.map(function (r) {
+        return h('option', { value: r.id }, (r.folder.length ? r.folder.join(' › ') + ' › ' : '') + (r.inst.title || r.id));
+      }));
+      var ok = await ui.confirm({ title: t('Ligar instância existente'), ok: t('Ligar'), body: h('label', null, t('Instância'), select) });
+      if (!ok) return;
+      var id = select.value;
+      try {
+        // a referência inversa escreve-se primeiro: a ligação que conta é a da atividade
+        var other = await repo.loadInstance(n.calls, id);
+        other.calledBy = callerRef(n.id);
+        await repo.saveInstance(other);
+      } catch (e) { ui.toast(e.message, 'error'); return; }
+      await linkCalled(n.id, n.calls, id);
+    }
+
+    function instanceLink(l, text) { return h('a', { href: ui.router.href('instance', { wf: l.workflow, inst: l.instance }) }, text || l.instance); }
+
+    function callBox(n) {
+      var c = n.called, name = callNames[n.calls];
+      var parts = [h('div', { class: 'note-line' }, name == null
+        ? h('span', { class: 'warn' }, t('O workflow chamado «{id}» não existe.', { id: n.calls }))
+        : [t('Chama o workflow') + ' ', h('a', { href: ui.router.href('workflow', { wf: n.calls }) }, name)])];
+      if (c) {
+        var warn = c.exists === false ? t('A instância chamada não existe ou não se consegue ler.')
+          : c.loop ? t('A chamada volta a uma instância anterior: forma um ciclo.')
+          : c.status === 'cancelled' ? t('A instância chamada está cancelada: desligue-a ou crie outra.')
+          : c.status === 'stuck' ? t('A instância chamada está bloqueada.') : '';
+        parts.push(h('div', { class: 'note-line called-line' }, t('Instância chamada') + ': ',
+          c.exists === false ? h('code', null, c.instance) : instanceLink(c, c.title), ' ',
+          c.status && h('span', { class: 'badge ' + c.status }, ui.STATUS[c.status]), ' ',
+          canAct(n) && h('button', { type: 'button', class: 'link small', 'data-act': 'unlink', onclick: function () { act('clearCalled', { activity: n.id }); } }, t('Desligar'))));
+        if (warn) parts.push(h('div', { class: 'note-line warn' }, warn));
+      }
+      var free = !c || c.exists === false || c.status === 'cancelled';
+      if (free && name != null && canAct(n) && n.status === 'active') parts.push(h('div', { class: 'card-actions' },
+        h('button', { type: 'button', class: 'primary', 'data-act': 'call-create', onclick: function () { createCalled(n); } }, t('Criar instância chamada')),
+        h('button', { type: 'button', 'data-act': 'call-link', onclick: function () { pickCalled(n); } }, t('Ligar existente…'))));
+      if (n.calledPast.length) parts.push(h('div', { class: 'note-line muted small' }, t('Passagens anteriores') + ': ',
+        n.calledPast.map(function (l, k) { return [k > 0 && ', ', instanceLink(l)]; })));
+      return h('div', { class: 'call-box' }, parts);
     }
 
     /* ---------- painel ---------- */
@@ -490,7 +582,7 @@
             } }, (b.trigger === 'timer' ? '⏱ ' : '⚡ ') + t('Disparar «{name}»', { name: b.name || b.id })));
         });
         if (!n.done) {
-          if (!n.follow) buttons.push(h('button', { class: 'primary', 'data-act': 'complete', disabled: !(n.status === 'active' && n.ruleOk),
+          if (!n.follow && !n.calls) buttons.push(h('button', { class: 'primary', 'data-act': 'complete', disabled: !(n.status === 'active' && n.ruleOk),
             title: n.ruleOk ? '' : t('A condição dos entregáveis ainda não está cumprida'),
             onclick: function () { act('complete', { activity: n.id }); } }, t('Concluir')));
           buttons.push(h('button', { 'data-act': 'force', onclick: async function () {
@@ -502,7 +594,7 @@
             if (note) act('skip', { activity: n.id, note: note });
           } }, t('Saltar…')));
         } else {
-          if (!n.follow) buttons.push(h('button', { 'data-act': 'redate', onclick: function () {
+          if (!n.follow && !(n.calls && n.auto)) buttons.push(h('button', { 'data-act': 'redate', onclick: function () {
             editWhen('setDone', { activity: n.id }, t('Data de conclusão de «{name}»', { name: n.name || n.id }), n.done, n.doneDayOnly);
           } }, t('Editar data')));
           // a conclusão derivada desfaz-se reabrindo uma atividade interior
@@ -514,7 +606,7 @@
         !n.follow && peopleLine(n),
         startAt && h('div', { class: 'note-line' }, t('Iniciada em {date}', { date: ui.fmtWhen(startAt, startDayOnly) })),
         n.done && h('div', { class: 'note-line' }, t('Concluída em {date}', { date: ui.fmtWhen(n.done, n.doneDayOnly) })),
-        meta, !n.follow && (n.inputs.length ? checklist(n, editable) : h('p', { class: 'muted small' }, t('Sem entregáveis.'))),
+        meta, n.calls ? callBox(n) : !n.follow && (n.inputs.length ? checklist(n, editable) : h('p', { class: 'muted small' }, t('Sem entregáveis.'))),
         buttons.length > 0 && h('div', { class: 'card-actions' }, buttons),
         children && children.length > 0 && h('div', { class: 'card-children' }, children));
     }
@@ -661,7 +753,7 @@
 
     function ganttSection() {
       var now = WF.util.nowIso();
-      var tl = E.timeline(graph, wf, inst, now);
+      var tl = E.timeline(graph, wf, inst, now, called);
       if (!tl.rows.length) return null;
       var t0 = Date.parse(tl.start), t1 = Math.max(Date.parse(tl.end), t0 + 60000), span = t1 - t0;
       var pct = function (iso) { return Math.max(0, Math.min(100, (Date.parse(iso) - t0) / span * 100)); };
@@ -736,6 +828,8 @@
         h('input', { type: 'text', class: 'inst-desc-input', maxlength: 200, disabled: !can(), value: inst.description || '',
           placeholder: t('Descrição (opcional)'), 'aria-label': t('Descrição'),
           onchange: function (e) { act('setDescription', { description: e.target.value }, { quiet: true }); } }),
+        caller && h('p', { class: 'small called-by' }, (caller.past ? t('Chamada antes por') : t('Chamada por')) + ' ',
+          instanceLink(caller, caller.title), ' › ' + caller.activity),
         ro && h('div', { class: 'banner warn' }, t('Pasta aberta só para leitura: não é possível alterar a instância.')),
         inst.cancelled && h('div', { class: 'banner error' }, t('Esta instância está cancelada. Reative-a para continuar.')),
         d.status === 'done' && !inst.cancelled && h('div', { class: 'banner ok' }, t('Instância concluída.')),

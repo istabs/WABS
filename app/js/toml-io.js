@@ -39,9 +39,18 @@
     return raw[key];
   }
   // id de workflow/instância é usado em caminhos de ficheiro: sem separadores, '.', '..' nem controlo
+  function isName(v) {
+    return typeof v === 'string' && v !== '' && v[0] !== '.' && !/[\/\\\u0000-\u001f]/.test(v);
+  }
   function checkName(v, key) {
-    if (/[\/\\\u0000-\u001f]/.test(v) || v === '.' || v === '..' || v[0] === '.')
+    if (!isName(v))
       throw new Error(t('Valor inválido em «{key}»: não pode conter / \\ nem começar por ponto.', { key: key }));
+  }
+
+  // Ligação a uma instância de outro workflow (atividade de chamada): {workflow, instance}; null se inválida
+  function parseLink(v) {
+    v = obj(v);
+    return isName(v.workflow) && isName(v.instance) ? { workflow: v.workflow, instance: v.instance } : null;
   }
 
   var UNITS = ['days', 'weeks', 'months'];
@@ -122,6 +131,7 @@
         if (last.type === 'list' || last.type === 'checklist') last.options = (Array.isArray(i.options) ? i.options : []).map(str).filter(Boolean);
       });
       if (a.follow === true) act.follow = true;   // sub-processo: seguir o interior
+      if (isName(a.calls)) act.calls = a.calls;    // atividade de chamada: id do workflow chamado
       var dl = a.deadline === undefined ? null : parseDeadline(a.deadline);
       if (dl) act.deadline = dl;
       var deps = idList(a.departments);
@@ -155,6 +165,9 @@
       log: []
     };
     if (str(raw.description)) inst.description = str(raw.description);
+    // instância criada por uma atividade de chamada de outra: {workflow, instance, activity}
+    var by = parseLink(raw.called_by);
+    if (by && str(obj(raw.called_by).activity)) { by.activity = str(raw.called_by.activity); inst.calledBy = by; }
     var bds = obj(raw.boundaries);
     if (Object.keys(bds).length) {
       inst.boundaries = {};
@@ -198,6 +211,10 @@
       }
       var asg = idList(a.assignees);   // ausente = herda do workflow; [] = ninguém
       if (asg) act.assignees = asg;
+      var called = parseLink(a.called);
+      if (called) act.called = called;
+      var past = (Array.isArray(a.called_past) ? a.called_past : []).map(parseLink).filter(Boolean);
+      if (past.length) act.calledPast = past;
       var checks = obj(a.checks);
       Object.keys(checks).forEach(function (cid) {
         var c = obj(checks[cid]);
@@ -335,6 +352,7 @@
       var l = ['[activities.' + key(aid) + ']'];
       if (a.name) l.push(kv('name', q(a.name)));
       if (a.follow) l.push(kv('follow', 'true'));
+      if (a.calls) l.push(kv('calls', q(a.calls)));
       if (a.deadline) l.push(deadlineLine(a.deadline));
       if (a.departments && a.departments.length) l.push('departments = [' + a.departments.map(q).join(', ') + ']');
       if (a.assignees && a.assignees.length) l.push(assigneesLine(a.assignees));
@@ -353,9 +371,14 @@
     return blocks.join('\n\n') + '\n';
   }
 
+  function linkText(x, activity) {
+    return '{ ' + [kv('workflow', q(x.workflow)), kv('instance', q(x.instance))].concat(activity ? [kv('activity', q(activity))] : []).join(', ') + ' }';
+  }
+
   function serializeInstance(inst) {
     var head = ['schema = 1', kv('id', q(inst.id)), kv('workflow', q(inst.workflow)), kv('title', q(inst.title || ''))];
     if (inst.description) head.push(kv('description', q(inst.description)));
+    if (inst.calledBy) head.push(kv('called_by', linkText(inst.calledBy, inst.calledBy.activity)));
     if (inst.created) head.push(kv('created', dt(inst.created)));
     if (inst.updated) head.push(kv('updated', dt(inst.updated)));
     head.push(kv('cancelled', inst.cancelled ? 'true' : 'false'));
@@ -402,6 +425,8 @@
       if (a.forced) l.push('forced = true');
       if (a.skipped) l.push('skipped = true');
       if (a.assignees) l.push(assigneesLine(a.assignees));
+      if (a.called) l.push(kv('called', linkText(a.called)));
+      if (a.calledPast && a.calledPast.length) l.push(kv('called_past', '[' + a.calledPast.map(function (x) { return linkText(x); }).join(', ') + ']'));
       if (l.length || !ck.length) blocks.push(['[activities.' + key(aid) + ']'].concat(l).join('\n'));
       ck.forEach(function (cid) {
         var c = a.checks[cid];

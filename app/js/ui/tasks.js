@@ -7,7 +7,7 @@
     var rows = [], wfs = {}, bad = 0;
     all.forEach(function (r) {
       if (r.error || !r.graph) { bad++; return; }
-      var wfName = r.wf.name || r.wfId, d = WF.engine.derive(r.graph, r.wf, r.inst);
+      var wfName = r.wf.name || r.wfId, d = WF.engine.derive(r.graph, r.wf, r.inst, r.called);
       WF.engine.tasks(d, WF.engine.alerts(d, today)).forEach(function (k) {
         wfs[r.wfId] = wfName;
         var name = k.name || (k.kind === 'decision' ? t('Decisão') : k.id);

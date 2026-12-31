@@ -228,17 +228,71 @@
     return out;
   };
 
-  // Todas as instâncias de todos os workflows: [{wfId, wf?, graph?, wfError?, id, inst?, error?}]
+  /* ---- instâncias chamadas (atividades de chamada) ---- */
+
+  function linksOf(inst) {
+    var acts = inst.activities || {};
+    return Object.keys(acts).map(function (a) { return acts[a].called; }).filter(Boolean);
+  }
+  // Procura síncrona, sobre o que já foi lido, para engine.resolveCalled
+  function lookupIn(memo) {
+    return function (wfId, id) {
+      var inst = memo.instances[wfId + '/' + id], l = memo.workflows[wfId];
+      return inst ? { graph: l && l.graph, wf: l && l.wf, inst: inst } : null;
+    };
+  }
+
+  // Leituras partilhadas entre várias chamadas a calledOf: {workflows: {id: {wf, graph}|null}, instances: {'wf/id': inst|null}}.
+  // O que já estiver aqui não volta a ser lido do disco (nem perde a marca usada para detetar conflitos).
+  Repo.prototype.calledMemo = function () { return { workflows: Object.create(null), instances: Object.create(null) }; };
+
+  // Estado das instâncias chamadas por `inst`, direta ou indiretamente (4.º argumento de engine.derive; {} se não chama nenhuma)
+  Repo.prototype.calledOf = async function (inst, memo) {
+    memo = memo || this.calledMemo();
+    var own = inst.workflow + '/' + inst.id, queue = linksOf(inst), seen = Object.create(null);
+    if (!queue.length) return {};
+    seen[own] = true;
+    if (!(own in memo.instances)) memo.instances[own] = inst;
+    while (queue.length) {
+      var l = queue.shift(), k = l.workflow + '/' + l.instance;
+      if (seen[k]) continue;
+      seen[k] = true;
+      if (!(k in memo.instances)) {
+        try { memo.instances[k] = await this.loadInstance(l.workflow, l.instance); } catch (e) { memo.instances[k] = null; }
+      }
+      if (!memo.instances[k]) continue;
+      if (!(l.workflow in memo.workflows)) {
+        try { memo.workflows[l.workflow] = await this.loadWorkflow(l.workflow); } catch (e) { memo.workflows[l.workflow] = null; }
+      }
+      queue = queue.concat(linksOf(memo.instances[k]));
+    }
+    return eng().resolveCalled(inst, lookupIn(memo));
+  };
+
+  // Junta `called` às linhas de listInstances(wfId). loaded: {wf, graph} desse workflow, já lido
+  Repo.prototype.withCalled = async function (rows, wfId, loaded) {
+    var memo = this.calledMemo();
+    memo.workflows[wfId] = loaded;
+    rows.forEach(function (r) { if (r.inst) memo.instances[wfId + '/' + r.id] = r.inst; });
+    for (var i = 0; i < rows.length; i++) if (rows[i].inst) rows[i].called = await this.calledOf(rows[i].inst, memo);
+    return rows;
+  };
+
+  // Todas as instâncias de todos os workflows: [{wfId, wf?, graph?, wfError?, id, inst?, called?, error?}]
   Repo.prototype.listAllInstances = async function () {
-    var out = [], ids = await this.workflowIds();
+    var out = [], ids = await this.workflowIds(), memo = this.calledMemo();
     for (var i = 0; i < ids.length; i++) {
       var wfId = ids[i], loaded = null, wfError = '';
       try { loaded = await this.loadWorkflow(wfId); } catch (e) { wfError = msg(e); }
+      memo.workflows[wfId] = loaded;
       var rows = await this.listInstances(wfId);
       rows.forEach(function (r) {
         out.push({ wfId: wfId, wf: loaded && loaded.wf, graph: loaded && loaded.graph, wfError: wfError, id: r.id, folder: r.folder, inst: r.inst, error: r.error });
+        if (r.inst) memo.instances[wfId + '/' + r.id] = r.inst;
       });
     }
+    // já está tudo lido: não é preciso voltar ao disco
+    out.forEach(function (r) { if (r.inst) r.called = linksOf(r.inst).length ? eng().resolveCalled(r.inst, lookupIn(memo)) : {}; });
     return out;
   };
 
@@ -265,9 +319,10 @@
   };
 
   // `folder`: texto "2026/Cliente A" ou lista de segmentos (profundidade arbitrária); omitido = raiz
-  Repo.prototype.createInstance = async function (wfId, title, folder, description) {
+  // `calledBy`: {workflow, instance, activity} da atividade de chamada que a cria (opcional)
+  Repo.prototype.createInstance = async function (wfId, title, folder, description, calledBy) {
     var fol = util.parseFolder(folder);
-    var inst = model.newInstance({ workflow: wfId, title: title, description: description, existingIds: await this.instanceIds(wfId) });
+    var inst = model.newInstance({ workflow: wfId, title: title, description: description, calledBy: calledBy, existingIds: await this.instanceIds(wfId) });
     try { var l = await this.loadWorkflow(wfId); inst = eng().stamp(l.graph, l.wf, inst, inst.created); } catch (e) { /* sem workflow legível: sem marcas de início */ }
     await this._write(this.instancePath(wfId, inst.id, fol), io.serializeInstance(inst), true);
     (this.locs[wfId] = this.locs[wfId] || Object.create(null))[inst.id] = fol;

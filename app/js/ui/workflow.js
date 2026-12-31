@@ -135,12 +135,12 @@
     var repo = ctx.repo, id = params.wf;
     var loaded = await repo.loadWorkflow(id);
     var wf = loaded.wf, graph = loaded.graph;
-    var insts = await repo.listInstances(id);
+    var insts = await repo.withCalled(await repo.listInstances(id), id, loaded);
 
     var today = ui.today();
     var rows = insts.map(function (r) {
       if (r.error) return { id: r.id, folder: r.folder || [], error: r.error };
-      var d = WF.engine.derive(graph, wf, r.inst);
+      var d = WF.engine.derive(graph, wf, r.inst, r.called);
       return {
         id: r.id, folder: r.folder || [], inst: r.inst, status: d.status, d: d, al: WF.engine.alerts(d, today),
         active: d.summary.active.map(function (a) { return ui.nodeName(d, a); })

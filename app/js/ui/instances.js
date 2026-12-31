@@ -12,7 +12,7 @@
       var wfName = r.wf ? (r.wf.name || r.wfId) : r.wfId;
       var wfPath = r.wf && r.wf.path ? r.wf.path : [];
       if (r.error || !r.graph) return { wfId: r.wfId, wfName: wfName, wfPath: wfPath, id: r.id, folder: r.folder || [], error: r.error || r.wfError };
-      var d = WF.engine.derive(r.graph, r.wf, r.inst);
+      var d = WF.engine.derive(r.graph, r.wf, r.inst, r.called);
       return {
         wfId: r.wfId, wfName: wfName, wfPath: wfPath, id: r.id, folder: r.folder || [], inst: r.inst, wf: r.wf, graph: r.graph, status: d.status, d: d, al: WF.engine.alerts(d, today),
         active: d.summary.active.map(function (a) { return ui.nodeName(d, a); })

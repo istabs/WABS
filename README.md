@@ -33,6 +33,7 @@ npm start                # opens http://localhost:8000 — then add ?demo to exp
 | **Watch the clock** | See at a glance which activities and cases are at risk or late, in the diagram, on the activity cards and in the lists. Boundary timers show when they are due. |
 | **Keep a record** | Every action is written to the instance history. A timeline (Gantt) shows how long each activity took, and a summary lists everything delivered. |
 | **Stay organised** | Arrange workflows (`path = "Sales/Customers"`) and instances in folders of any depth, group and filter the lists, and sort by several columns at once. |
+| **Call other processes** | A call activity can start an instance of another workflow, and completes when that instance finishes. |
 
 ## Try it in two minutes
 
@@ -86,7 +87,7 @@ Formulas can be chained; if a variable is missing, there is no calculated value.
 **Sub-processes.** By default a sub-process counts as **one activity**, and what is drawn inside it is only documentation. Select it and tick
 **Follow the inside in instances** (`follow = true` in the `.toml`) to track its inner steps: each inner activity then has its own status,
 deliverables, deadline and assignees. This applies to plain sub-processes and transactions, not to ad hoc or event sub-processes,
-nor to call activities. Nested sub-processes have their own tick.
+nor to call activities (see below). Nested sub-processes have their own tick.
 
 - The inside starts at its start events (or, without one, at the elements with no incoming flow). The sub-process **completes by itself** when
   nothing inside is active or waiting and an element with no outgoing flow has been reached; only then does the outer flow continue.
@@ -277,6 +278,10 @@ deadline = { amount = 3, unit = "days", after = "Activity_Docs", basis = "actual
 name = "Set up workstation"
 follow = true                       # sub-process: track the activities inside it
 
+[activities.Activity_Ticket]        # a call activity
+name = "Open the ticket"
+calls = "itsm-ticket"               # id of the called workflow
+
 [timers.Event_Reminder]             # id of a boundary timer event in the diagram
 amount = 5
 unit = "days"                       # due 5 days after its activity starts
@@ -297,6 +302,8 @@ workflow = "admissao"
 title = "João Silva"
 description = "Programador, equipa de Produto"  # optional short description
 cancelled = false
+# in an instance created or linked by a call activity:
+# called_by = { workflow = "onboarding", instance = "…", activity = "Activity_Ticket" }
 
 [gateways]
 Gateway_Valid = "Flow_Sim"                      # chosen flow
@@ -307,6 +314,10 @@ assignees = ["rui-dias"]                        # only if changed here; absent =
 [activities.Activity_Docs.checks.in_cc0001]
 checked = true
 uri = "https://drive.example.com/joao/id.pdf"   # this instance's document
+
+[activities.Activity_Ticket]                    # a call activity
+called = { workflow = "itsm-ticket", instance = "2026-12-02-new-account" }
+called_past = [{ workflow = "itsm-ticket", instance = "2026-12-01-new-account" }]   # earlier passes of a loop
 
 [[log]]                                         # history, always at the end
 at = 2026-12-02T10:00:00Z
@@ -362,10 +373,23 @@ Two files with the same id in different folders cannot coexist: the first one fo
 ## Supported BPMN
 
 Tasks of any type, sub-processes and transactions, start/end and intermediate events, exclusive gateways (manual decision),
-parallel gateways (fork and join) and Data Objects as deliverables. Pools and lanes are visual only.
+parallel gateways (fork and join), call activities (linked to another workflow) and Data Objects as deliverables. Pools and lanes are visual only.
 
 A sub-process counts as a single activity unless you choose to follow the activities inside it (see *A short tour*). Ad hoc
 sub-processes and event sub-processes are always a single activity.
+
+**Call activities.** In the editor, select a call activity and choose the **Called workflow** (`calls = "…"` in the `.toml`). Each call is
+a real instance of that workflow, with its own deliverables, dates, assignees and history, listed under it.
+
+- On the card of the active call activity, **Create called instance** (same folder as the caller) or **Link existing…**.
+- The call activity **completes by itself** when the called instance finishes, with that date (never before its own start). It has no
+  deliverables or **Complete** button of its own; its deadline, assignees and boundary events still apply, and so do **Force…** and **Skip…**.
+- To reopen it, reopen something in the called instance, or **Unlink** it. A cancelled or missing called instance leaves the activity active.
+- When a loop reopens the call activity, the earlier instance is kept as a previous pass and a new one is needed.
+- **Tasks** shows the tasks of the running called instance, not the call activity.
+- Not available: passing values between the two instances, seeing the called values on the caller, several instances per call. The `calledElement`
+  of the diagram is not used, and saving the called workflow does not report its effect on the callers.
+- A call activity with no called workflow is an ordinary task.
 
 **Loops.** Draw a loop with a flow that goes back from an exclusive gateway. Choosing it reopens the activities in the loop:
 their ticks, values and links are kept, the decisions inside the loop are erased and each activity has to be completed again.

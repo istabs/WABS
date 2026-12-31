@@ -23,10 +23,6 @@ at = 2026-12-09T09:01:00Z
 [activities.Activity_Conta]
 done = 2026-12-11T09:10:00Z
 
-[activities.Activity_Conta.checks.in_pedido]
-checked = true
-at = 2026-12-11T09:00:00Z
-
 [[log]]
 at = 2026-12-04T09:00:00Z
 event = "create"
@@ -68,12 +64,6 @@ element = "Activity_Conta"
 at = 2026-12-09T09:15:00Z
 event = "start"
 element = "Activity_Equip"
-
-[[log]]
-at = 2026-12-11T09:00:00Z
-event = "check"
-element = "Activity_Conta"
-note = "in_pedido"
 
 [[log]]
 at = 2026-12-11T09:10:00Z

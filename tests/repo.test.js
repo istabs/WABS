@@ -214,3 +214,56 @@ test('utilizadores: criado por fora entre a leitura e a gravação é conflito',
   await s.write('users.toml', 'schema = 1\n');
   await assert.rejects(r.saveUsers([]), e => e.code === 'conflict');
 });
+
+/* ---- atividades de chamada ---- */
+
+// Dois workflows com o mesmo diagrama S > C (chamada) > E; só «pai» está configurado para chamar «filho»
+const callRepo = () => {
+  const { assemble } = require('../app/js/bpmn-graph.js');
+  const graphFn = () => assemble([{ id: 'S', kind: 'start' }, { id: 'C', kind: 'activity', type: 'callActivity' }, { id: 'E', kind: 'end' }],
+    [{ id: 'f1', source: 'S', target: 'C' }, { id: 'f2', source: 'C', target: 'E' }]);
+  const s = new MemoryStorage({
+    'workflows/pai.toml': 'schema = 1\nid = "pai"\nname = "Pai"\n[activities.C]\ncalls = "filho"\n', 'workflows/pai.bpmn': '<x/>',
+    'workflows/filho.toml': 'schema = 1\nid = "filho"\nname = "Filho"\n', 'workflows/filho.bpmn': '<x/>'
+  });
+  return { s, r: new Repo(s, { graphFn }) };
+};
+const E = require('../app/js/engine.js');
+
+test('instâncias chamadas: calledOf, withCalled e listAllInstances dão o mesmo estado', async () => {
+  const { r } = callRepo();
+  const pai = await r.createInstance('pai', 'Caso', '2026');
+  const by = { workflow: 'pai', instance: pai.id, activity: 'C' };
+  const filho = await r.createInstance('filho', 'Caso', '2026/x', '', by);
+  assert.deepEqual((await r.loadInstance('filho', filho.id)).calledBy, by);
+  const lp = await r.loadWorkflow('pai'), lf = await r.loadWorkflow('filho');
+  const ligado = await r.saveInstance(E.actions.setCalled(lp.graph, lp.wf, pai, { activity: 'C', workflow: 'filho', instance: filho.id }));
+  assert.deepEqual(await r.calledOf(filho), {});
+  assert.equal((await r.calledOf(ligado)).C.status, 'active');
+  await r.saveInstance(E.actions.complete(lf.graph, lf.wf, await r.loadInstance('filho', filho.id), { activity: 'C' }));
+  const called = await r.calledOf(ligado);
+  assert.deepEqual([called.C.status, called.C.title], ['done', 'Caso']);
+  assert.equal(E.derive(lp.graph, lp.wf, ligado, called).status, 'done');
+  assert.deepEqual((await r.withCalled(await r.listInstances('pai'), 'pai', lp))[0].called, called);
+  assert.deepEqual((await r.listAllInstances()).map(x => x.called), [{}, called]);
+  // a instância chamada alterada por fora também faz atualizar a vista
+  await r.s.write('instances/filho/2026/x/' + filho.id + '.toml', 'x');
+  assert.equal(await r.changedOnDisk(), true);
+});
+
+test('instâncias chamadas: em falta, ilegível, workflow apagado e ligação a si própria', async () => {
+  const { s, r } = callRepo();
+  const pai = await r.createInstance('pai', 'Caso');
+  const com = (workflow, instance) => Object.assign({}, pai, { activities: { C: { done: '', checks: {}, called: { workflow, instance } } } });
+  assert.equal((await r.calledOf(com('filho', 'nada'))).C.exists, false);
+  await s.write('instances/filho/mau.toml', 'isto não é toml');
+  assert.equal((await r.calledOf(com('filho', 'mau'))).C.exists, false);
+  await s.write('instances/orfao/o.toml', 'schema = 1\nid = "o"\nworkflow = "orfao"\ntitle = "O"\n');
+  const o = (await r.calledOf(com('orfao', 'o'))).C;
+  assert.deepEqual([o.exists, o.status], [true, '']);
+  assert.equal((await r.calledOf(com('pai', pai.id))).C.loop, true);
+  // o campo workflow do ficheiro não coincide com a pasta: não pode recorrer sem fim
+  await s.write('instances/filho/troca.toml', 'schema = 1\nid = "troca"\nworkflow = "pai"\ntitle = "T"\n[activities.C]\ncalled = { workflow = "filho", instance = "troca" }\n');
+  assert.equal((await r.calledOf(com('filho', 'troca'))).C.status, 'active');
+  assert.ok((await r.listAllInstances()).length >= 3);
+});

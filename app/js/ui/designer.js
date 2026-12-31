@@ -156,10 +156,11 @@
   ui.designer = async function (el, ctx, params) {
     var repo = ctx.repo, ro = ctx.readOnly;
     var loaded = await repo.loadWorkflow(params.wf);
-    var knownPaths = [];
+    var knownPaths = [], workflows = [];   // workflows: as linhas de listWorkflows, para as atividades de chamada
     try {
       var seenP = {};
-      (await repo.listWorkflows()).forEach(function (r) { var p = r.wf && r.wf.path; if (p) for (var i = 1; i <= p.length; i++) seenP[p.slice(0, i).join(' / ')] = 1; });
+      workflows = await repo.listWorkflows();
+      workflows.forEach(function (r) { var p = r.wf && r.wf.path; if (p) for (var i = 1; i <= p.length; i++) seenP[p.slice(0, i).join(' / ')] = 1; });
       knownPaths = Object.keys(seenP).sort();
     } catch (e) { /* sugestões são opcionais */ }
     var wf = JSON.parse(JSON.stringify(loaded.wf));
@@ -523,6 +524,20 @@
           } }), ' ' + t('Seguir o interior nas instâncias')),
         h('p', { class: 'muted small' }, t('As atividades interiores passam a ter estado, entregáveis, prazos e responsáveis próprios; o sub-processo conclui-se quando o interior termina.'))];
 
+      // Atividade de chamada: o workflow chamado. Cada chamada é uma instância desse workflow
+      var isCall = bo.$instanceOf('bpmn:CallActivity'), calls = (isCall && cfg && cfg.calls) || '';
+      var callBox = isCall && (function () {
+        var options = workflows.filter(function (r) { return r.id !== id; }).map(function (r) { return { id: r.id, name: (r.wf && r.wf.name) || r.id }; });
+        if (calls && !options.some(function (o) { return o.id === calls; })) options.push({ id: calls, name: t('(inexistente) {id}', { id: calls }) });
+        return [field(t('Workflow chamado'), h('select', { disabled: ro, 'data-role': 'calls', onchange: function (e) {
+            if (e.target.value) ensureCfg(aid).calls = e.target.value; else delete ensureCfg(aid).calls;
+            changed(); rerender();
+          } },
+          h('option', { value: '', selected: !calls }, t('Nenhum (tarefa comum)')),
+          options.map(function (o) { return h('option', { value: o.id, selected: o.id === calls }, o.name); }))),
+          calls && h('p', { class: 'muted small' }, t('Em cada instância, esta atividade cria ou liga uma instância do workflow chamado e conclui-se quando essa instância terminar. Os entregáveis guardados nela não são usados.'))];
+      })();
+
       // Um sub-processo seguido não é uma tarefa: só tem prazo
       if (follow) {
         fill(box, followBox,
@@ -534,6 +549,7 @@
 
       fill(box,
         followBox,
+        callBox,
         h('h3', null, t('Prazo')),
         deadlineBox(),
         h('h3', null, t('Departamentos')),
@@ -547,7 +563,7 @@
           changed();
         }, cfg && cfg.departments),
         h('p', { class: 'muted small' }, t('Responsáveis habituais; podem ser trocados em cada instância.')),
-        h('h3', null, t('Entregáveis') + ' ', h('span', { class: 'muted' }, '(' + inputs.length + ')')),
+        !calls && [h('h3', null, t('Entregáveis') + ' ', h('span', { class: 'muted' }, '(' + inputs.length + ')')),
         inputs.length ? list : h('p', { class: 'muted small' }, t('Sem entregáveis.')),
         !ro && h('button', { onclick: function () {
           var c = materialize();
@@ -555,7 +571,7 @@
           changed(); rerender();
           var last = box.querySelectorAll('input.label'); if (last.length) last[last.length - 1].focus();
         } }, t('+ Adicionar entregável')),
-        h('p', { class: 'muted small' }, t('Também pode ligar um Data Object do diagrama a esta atividade; entra automaticamente na lista.')));
+        h('p', { class: 'muted small' }, t('Também pode ligar um Data Object do diagrama a esta atividade; entra automaticamente na lista.'))]);
     }
 
     function show(elementId) {
@@ -584,8 +600,15 @@
         var n = graph.nodes[nid];
         if (n.kind === 'activity') {
           var cfg = wf.activities[nid];
-          byAct[nid] = n.follow ? [] : n.dataInputs;
-          if (cfg) acts[nid] = Object.assign({}, cfg, { name: n.name }, n.follow && { inputs: [] });
+          var calls = n.type === 'callActivity' && cfg && cfg.calls;
+          byAct[nid] = n.follow || calls ? [] : n.dataInputs;
+          if (cfg) acts[nid] = Object.assign({}, cfg, { name: n.name }, (n.follow || calls) && { inputs: [] });
+          if (calls && !workflows.some(function (r) { return r.id === calls; })) {
+            warnings.push({ element: nid, message: t('A atividade «{name}» chama um workflow que não existe: «{id}».', { name: n.name || nid, id: calls }) });
+          }
+          if (calls && model.effectiveInputs(cfg, n.dataInputs).length) {
+            warnings.push({ element: nid, message: t('A atividade «{name}» chama outro workflow: os entregáveis guardados nela não são usados.', { name: n.name || nid }) });
+          }
           if (n.follow && model.effectiveInputs(cfg, n.dataInputs).length) {
             warnings.push({ element: nid, message: t('O sub-processo «{name}» é seguido: os entregáveis guardados nele não são usados.', { name: n.name || nid }) });
           }
@@ -648,9 +671,9 @@
 
       // Resumo de impacto: que instâncias mudam de estado com esta gravação?
       if (saved.graph && !loaded.missingDiagram) {
-        var rows = (await repo.listInstances(id)).filter(function (r) { return r.inst; });
+        var rows = (await repo.withCalled(await repo.listInstances(id), id, saved)).filter(function (r) { return r.inst; });
         var affected = WF.engine.impact(saved.graph, saved.wf, graph, out,
-          rows.map(function (r) { return { id: r.id, title: r.inst.title || r.id, inst: r.inst }; }), ui.STATUS);
+          rows.map(function (r) { return { id: r.id, title: r.inst.title || r.id, inst: r.inst, called: r.called }; }), ui.STATUS);
         if (affected.length) {
           var go = await ui.confirm({
             title: t('Impacto nas instâncias'), ok: t('Gravar mesmo assim'),
