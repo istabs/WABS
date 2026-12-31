@@ -161,8 +161,28 @@
     var eventBus = viewer.get('eventBus');
     WF.ctx.viewer = viewer;
 
-    ctx.afterMount = function () { ui.fitOriginal(canvas); };
+    // Ao abrir: zoom a 100%, com a atividade ativa ao centro
+    ctx.afterMount = function () {
+      ui.fitOriginal(canvas);
+      ui.centerOn(canvas, currentIds().map(function (id) { return registry.get(id); }));
+    };
     ctx.cleanup = function () { stopReplay(); viewer.destroy(); if (WF.ctx.viewer === viewer) WF.ctx.viewer = null; };
+
+    // Atividades e decisões ativas (ou, sem nenhuma, à espera); de um sub-processo aberto contam só as interiores
+    function currentIds() {
+      function stopped(status) { return Object.keys(d.nodes).filter(function (id) { return isTask(id) && d.nodes[id].status === status; }); }
+      var ids = stopped('active');
+      if (!ids.length) ids = stopped('waiting');
+      var outer = {};
+      ids.forEach(function (id) {
+        var e = registry.get(id);
+        for (var p = graph.nodes[id].parent; e && p; p = graph.nodes[p].parent) {
+          var box = registry.get(p);
+          if (box && canvas.findRoot(box) === canvas.findRoot(e)) outer[p] = true;
+        }
+      });
+      return ids.filter(function (id) { return !outer[id]; });
+    }
 
     function nameOf(id) { var n = graph.nodes[id]; return (n && n.name) || id; }
     function depthOf(id) { var k = 0; for (var p = graph.nodes[id] && graph.nodes[id].parent; p; p = graph.nodes[p].parent) k++; return k; }
