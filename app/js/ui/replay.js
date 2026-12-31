@@ -14,6 +14,7 @@
   var PLANE_MS = 450;     // pausa ao mudar de plano (interior de um sub-processo)
   var CAMERA_MS = 220;    // atraso da vista em relação ao token
   var SWEEP_MS = 5000;    // pausa extra numa atividade, na proporção do tempo que ela ocupou
+  var ACTIVITY_SLOW = 2;  // o tempo nas atividades corre a metade da velocidade da deslocação do token
   var LANES = 5;          // linhas da linha temporal (atividades em paralelo)
   var PAD = 40;           // margem (px) à volta do diagrama na deslocação da vista
   var NS = 'http://www.w3.org/2000/svg';
@@ -218,7 +219,7 @@
       seen[s.to] = when;
     });
     var time = times(opts), span = time.t1 - time.t0, clock = time.t0;
-    var total = 0;
+    var total = 0;   // sem o abrandamento das atividades, para este não acelerar a deslocação nos percursos longos
     legs.forEach(function (l) {
       var at = l.at, back = l.split;
       // datas do passo: from→arrive enquanto anda, arrive→leave durante a pausa
@@ -232,6 +233,7 @@
       if (l.walk) l.ms = l.len / PACE * 1000;
       else if (l.from) l.ms = FLY_MS;
       total += l.ms + l.hold;
+      if (!l.split && graph.nodes[l.to].kind === 'activity') l.hold *= ACTIVITY_SLOW;
     });
     var rate = Math.min(MAX_FASTER, Math.max(1, total / MAX_MS));
 
