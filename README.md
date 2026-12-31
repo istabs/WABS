@@ -117,6 +117,8 @@ opens the sub-process in the diagram; the breadcrumb at the top of the diagram g
 
 **Replay**, at the top of the page, sends a token through the diagram from the start to the current activity, along the path this case took, and scrolls the
 view to follow it. Parallel branches are shown one after the other. Dragging the diagram stops the view from following. The selector next to it sets the speed (0.5× to 4×), also while it runs, and **Stop** ends the replay.
+A timeline across the bottom of the diagram shows the date the token is at, with a bar for each activity; the longer an activity took, the longer the token
+stays on it. It stays after the replay ends, until you close it (×).
 
 Below the cards you find the list of all activities, the **Completed deliverables**, the **Timeline**, free **Notes** and the full **History**.
 
