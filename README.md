@@ -116,7 +116,7 @@ A followed sub-process appears as a card with its progress (e.g. 2/3) and the ca
 opens the sub-process in the diagram; the breadcrumb at the top of the diagram goes back. In the lists and in **Tasks**, inner activities show as *sub-process › activity*.
 
 **Replay**, at the top of the page, sends a token through the diagram from the start to the current activity, along the path this case took, and scrolls the
-view to follow it. Parallel branches are shown one after the other. Dragging the diagram stops the view from following; **Stop** ends the replay.
+view to follow it. Parallel branches are shown one after the other. Dragging the diagram stops the view from following. The selector next to it sets the speed (0.5× to 4×), also while it runs, and **Stop** ends the replay.
 
 Below the cards you find the list of all activities, the **Completed deliverables**, the **Timeline**, free **Notes** and the full **History**.
 
