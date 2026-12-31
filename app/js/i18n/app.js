@@ -3,6 +3,8 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Pasta do ContractMgr…': { en: 'ContractMgr folder…', fr: 'Dossier ContractMgr…', de: 'ContractMgr-Ordner…' },
+    'Pasta de dados do ContractMgr (só leitura): o diário das atividades mostra o que já está no journal do concurso ligado': { en: 'ContractMgr data folder (read-only): the journal of each activity shows what is already in the journal of the linked tender', fr: 'Dossier de données ContractMgr (lecture seule) : le journal des activités montre ce qui est déjà dans le journal de l\'appel d\'offres lié', de: 'ContractMgr-Datenordner (nur lesen): Das Journal der Aktivitäten zeigt, was bereits im Journal der verknüpften Ausschreibung steht' },
     'Texto': { en: 'Text', fr: 'Texte', de: 'Text' },
     'Fórmula inválida: carácter «{ch}» na posição {pos}.': { en: 'Invalid formula: character "{ch}" at position {pos}.', fr: 'Formule invalide : caractère «{ch}» à la position {pos}.', de: 'Ungültige Formel: Zeichen „{ch}“ an Position {pos}.' },
     'Fórmula inválida.': { en: 'Invalid formula.', fr: 'Formule invalide.', de: 'Ungültige Formel.' },

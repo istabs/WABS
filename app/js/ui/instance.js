@@ -618,6 +618,8 @@
     function openJournal(n) {
       ui.journal.open({
         title: t('Diário de «{name}»', { name: n.name || n.id }),
+        ref: { workflow: wf.id, instance: inst.id, activity: n.id },
+        onFolder: ctx.paintHeader,
         entries: function () { return journalOf(n.id); },
         canWrite: can,
         add: function (text, body) {
