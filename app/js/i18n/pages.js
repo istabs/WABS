@@ -3,6 +3,8 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Mostrar painel': { en: 'Show panel', fr: 'Afficher le panneau', de: 'Seitenleiste einblenden' },
+    'Esconder painel': { en: 'Hide panel', fr: 'Masquer le panneau', de: 'Seitenleiste ausblenden' },
     'antes de': { en: 'before', fr: 'avant', de: 'vor' },
     'Conclusão de uma atividade': { en: 'Completion of an activity', fr: 'Achèvement d\'une activité', de: 'Abschluss einer Aktivität' },
     'Data de um entregável': { en: 'Date of a deliverable', fr: 'Date d\'un livrable', de: 'Datum eines Deliverables' },
