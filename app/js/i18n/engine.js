@@ -3,6 +3,8 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Essa passagem não tem essa data.': { en: 'That pass does not have that date.', fr: 'Ce passage n\'a pas cette date.', de: 'Dieser Durchlauf hat dieses Datum nicht.' },
+    'Nada numa passagem pode ser posterior ao retrabalho que a fechou.': { en: 'Nothing in a pass can be later than the rework that closed it.', fr: 'Rien dans un passage ne peut être postérieur à la reprise qui l\'a clos.', de: 'Nichts in einem Durchlauf kann nach der Nacharbeit liegen, die ihn beendet hat.' },
     'O início da instância não pode ser posterior ao que já aconteceu.': { en: 'The instance cannot start after what has already happened.', fr: 'Le début de l\'instance ne peut pas être postérieur à ce qui a déjà eu lieu.', de: 'Die Instanz kann nicht nach dem bereits Geschehenen beginnen.' },
     'Evento de fim inexistente: {id}': { en: 'Unknown end event: {id}', fr: 'Événement de fin inexistant : {id}', de: 'Unbekanntes Endereignis: {id}' },
     'Este evento de fim ainda não foi alcançado.': { en: 'This end event has not been reached yet.', fr: 'Cet événement de fin n\'est pas encore atteint.', de: 'Dieses Endereignis wurde noch nicht erreicht.' },

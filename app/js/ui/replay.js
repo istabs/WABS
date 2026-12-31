@@ -52,37 +52,32 @@
       } }, SPEEDS.map(function (v) { return WF.util.h('option', { value: v, selected: v === speed }, v.toLocaleString(WF.i18n.locale()) + '×'); }));
   };
 
-  /*
-   * Datas do percurso (ms): para cada nó, quando o token lá chega e quando de lá sai. Um nó sem data própria fica com a
-   * do anterior (null). Também devolve as barras das atividades e o intervalo total.
-   */
+  // Datas de um passo do percurso (ms); null se o elemento não tem data própria (fica com a do anterior)
+  function stepTimes(s) {
+    var arrive = Date.parse(s.arrive || ''), leave = Date.parse(s.leave || '');
+    if (isNaN(arrive)) return { arrive: null, leave: null };
+    return { arrive: arrive, leave: isNaN(leave) ? arrive : Math.max(arrive, leave) };
+  }
+
+  /* As barras das atividades (todas as passagens) e o intervalo total (ms). */
   function times(opts) {
-    var E = WF.engine, inst = opts.inst, now = Date.now();
+    var inst = opts.inst, now = Date.now();
     var ms = function (iso) { var v = Date.parse(iso || ''); return isNaN(v) ? null : v; };
-    var tl = E.timeline(opts.graph, opts.wf, inst, WF.util.nowIso(), opts.called);
-    var bars = [], byId = {}, all = [ms(inst.created)];
+    var tl = WF.engine.timeline(opts.graph, opts.wf, inst, WF.util.nowIso(), opts.called);
+    var bars = [], all = [ms(inst.created)];
     tl.rows.forEach(function (r) {
       r.segments.forEach(function (g) {
         var a = ms(g.start), b = g.end ? ms(g.end) : now;
         if (a === null || b === null) return;
-        bars.push({ id: r.id, name: r.name, start: a, end: Math.max(a, b) });
-        byId[r.id] = bars[bars.length - 1];
+        bars.push({ id: r.id, name: r.name, pass: g.pass, start: a, end: Math.max(a, b) });
         all.push(a, b);
       });
     });
-    function of(id) {
-      var n = opts.graph.nodes[id], at = null;
-      if (byId[id]) return { arrive: byId[id].start, leave: byId[id].end };
-      if (n.kind === 'xor') at = ms(E.decisionAt(inst, id));
-      else if (n.kind === 'boundary') at = ms((inst.boundaries || {})[id]);
-      else if (n.kind === 'start' && !n.parent) at = ms(inst.created);
-      else if (n.kind === 'end') at = ms((inst.endDates || {})[id]);
-      return { arrive: at, leave: at };
-    }
+    opts.route.steps.forEach(function (s) { var x = stepTimes(s); all.push(x.arrive, x.leave); });
     all = all.filter(function (v) { return v !== null; });
     var t0 = all.length ? Math.min.apply(null, all) : now, t1 = all.length ? Math.max.apply(null, all) : now;
     if (opts.route.current.length) t1 = Math.max(t1, now);
-    return { of: of, bars: bars.sort(function (a, b) { return a.start - b.start; }), t0: t0, t1: Math.max(t1, t0 + 1) };
+    return { bars: bars.sort(function (a, b) { return a.start - b.start; }), t0: t0, t1: Math.max(t1, t0 + 1) };
   }
 
   /* A linha temporal, à largura do diagrama. Tudo em percentagens: acompanha a janela e o painel sem recalcular. */
@@ -98,7 +93,7 @@
       ends[lane] = b.end;
       var el = h('div', { class: 'replay-bar', title: b.name + ': ' + day(b.start) + ' – ' + day(b.end),
         style: 'left:' + pct(b.start) + '%;width:' + (pct(b.end) - pct(b.start)) + '%;top:' + (lane * 8) + 'px' });
-      els.push({ id: b.id, el: el });
+      els.push({ id: b.id, pass: b.pass, el: el });
       return el;
     });
     var done = h('div', { class: 'replay-done' }), cursor = h('div', { class: 'replay-cursor' });
@@ -116,7 +111,8 @@
     var lastDate = null;
     return {
       height: function () { return box.offsetHeight; },
-      show: function (ms, id, text) {
+      // pass: a passagem do passo; as barras de outra passagem da mesma atividade não se acendem
+      show: function (ms, id, pass, text) {
         var p = pct(ms), d = day(ms);
         cursor.style.left = done.style.width = p + '%';
         label.style.left = p + '%';
@@ -124,8 +120,9 @@
         if (d !== lastDate) date.textContent = lastDate = d;
         if (name.textContent !== text) name.textContent = text;
         els.forEach(function (b) {
-          b.el.classList.toggle('now', b.id === id);
-          if (b.id === id) b.el.classList.add('on');
+          var mine = b.id === id && (b.pass === undefined || b.pass === pass);
+          b.el.classList.toggle('now', mine);
+          if (mine) b.el.classList.add('on');
         });
       },
       remove: function () { box.remove(); }
@@ -205,30 +202,30 @@
     /* ---------- percurso ---------- */
     // Um elemento sem forma no diagrama não se consegue mostrar: o passo é saltado
     var steps = opts.route.steps.filter(function (s) { return registry.get(s.to); });
-    var legs = [], prev = '';
+    var legs = [], prev = '', seen = {};   // seen: as datas da última passagem do token por cada elemento
     steps.forEach(function (s) {
-      if (!prev) { legs.push({ to: s.to, pts: [rest(s.to)], ms: 0, hold: HOLD_MS }); prev = s.to; return; }
+      var when = stepTimes(s), pass = s.pass;
+      if (!prev) { legs.push({ to: s.to, pts: [rest(s.to)], ms: 0, hold: HOLD_MS, at: when, pass: pass }); prev = s.to; seen[s.to] = when; return; }
       if (s.from !== prev && s.via !== 'jump' && registry.get(s.from)) {
-        legs.push({ from: prev, to: s.from, pts: [rest(prev), rest(s.from)], split: true, hold: 0 });
+        legs.push({ from: prev, to: s.from, pts: [rest(prev), rest(s.from)], split: true, hold: 0, at: seen[s.from] || { arrive: null, leave: null }, pass: pass });
         prev = s.from;
       }
       var edge = s.via === 'flow' && prev === s.from && registry.get(s.flow);
       var walk = edge || s.via === 'boundary';
       legs.push({ from: prev, to: s.to, pts: [rest(prev)].concat(edge && edge.waypoints || [], [rest(s.to)]), walk: walk, split: s.via === 'jump', exit: s.via === 'exit',
-        hold: graph.nodes[s.to].kind === 'activity' ? HOLD_MS : 0 });
+        hold: graph.nodes[s.to].kind === 'activity' ? HOLD_MS : 0, at: when, pass: pass });
       prev = s.to;
+      seen[s.to] = when;
     });
     var time = times(opts), span = time.t1 - time.t0, clock = time.t0;
     var total = 0;
     legs.forEach(function (l) {
-      var at = time.of(l.to), back = l.split;
+      var at = l.at, back = l.split;
       // datas do passo: from→arrive enquanto anda, arrive→leave durante a pausa
       l.fromT = clock;
       l.arriveT = (back ? at.leave : at.arrive);
       if (l.arriveT === null) l.arriveT = clock;
       l.leaveT = at.leave === null ? l.arriveT : at.leave;
-      // ao entrar num sub-processo o tempo dele conta no interior; ao sair dele, chega-se ao fim
-      if (graph.nodes[l.to].follow) { if (l.exit) l.arriveT = l.leaveT; else l.leaveT = l.arriveT; }
       clock = l.leaveT;
       if (l.hold) l.hold += SWEEP_MS * Math.max(0, Math.min(1, (l.leaveT - l.arriveT) / span));
       l.len = pathLength(l.pts);
@@ -273,7 +270,9 @@
       var id = spent < leg.ms ? '' : leg.to;
       // no fim de um percurso com atividades em curso, a data é a de hoje
       if (index === legs.length - 1 && spent >= leg.ms + leg.hold && current[leg.to]) ms = time.t1;
-      bar.show(ms, id, id && graph.nodes[id].name || '');
+      var name = id && graph.nodes[id].name || '';
+      if (opts.inst.passes) name = [WF.i18n.t('{n}.ª passagem', { n: leg.pass }), name].filter(Boolean).join(' · ');
+      bar.show(ms, id, leg.pass, name);
     }
     function frame(now) {
       if (stopped) return;
