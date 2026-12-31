@@ -142,7 +142,7 @@
         h('p', { class: 'crumbs' }, h('a', { href: '#/' }, t('Workflows')), ' › ',
           h('a', { href: ui.router.href('workflow', { wf: wf.id }) }, wf.name || wf.id), ' › ',
           folderEl, inst.title || inst.id),
-        h('span', { class: 'spacer' }), barState, playBtn, barBtns),
+        h('span', { class: 'spacer' }), barState, playBtn, ui.replaySpeed(), barBtns),
       h('div', { class: 'designer-main' }, canvasEl, ui.splitter(panelAside, function () { if (canvas) canvas.resized(); }), panelAside)));
 
     /* ---------- viewer ---------- */

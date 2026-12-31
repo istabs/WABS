@@ -3,6 +3,7 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Velocidade da reprodução': { en: 'Replay speed', fr: 'Vitesse de lecture', de: 'Wiedergabegeschwindigkeit' },
     'Percurso': { en: 'Replay', fr: 'Parcours', de: 'Verlauf' },
     'Parar': { en: 'Stop', fr: 'Arrêter', de: 'Stopp' },
     'Parar a reprodução': { en: 'Stop the replay', fr: 'Arrêter la lecture', de: 'Wiedergabe stoppen' },

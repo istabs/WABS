@@ -5,7 +5,8 @@
  */
 (function () {
   var ui = WF.ui;
-  var SPEED = 420;        // unidades do diagrama por segundo
+  var SPEEDS = [0.5, 1, 2, 4], SPEED_KEY = 'wabs.replaySpeed';
+  var PACE = 420;          // unidades do diagrama por segundo
   var MAX_MS = 40000;     // um percurso mais longo do que isto acelera…
   var MAX_FASTER = 3;     // …mas só até aqui, para ainda se conseguir seguir
   var HOLD_MS = 350;      // pausa em cada atividade
@@ -35,6 +36,20 @@
     }
     return pts[pts.length - 1];
   }
+
+  // Velocidade escolhida pelo utilizador (multiplicador), guardada entre visitas
+  var speed = 1;
+  try { var saved = +localStorage.getItem(SPEED_KEY); if (SPEEDS.indexOf(saved) >= 0) speed = saved; } catch (e) { /* sem armazenamento */ }
+
+  /* Seletor da velocidade; muda também a de uma reprodução em curso. */
+  ui.replaySpeed = function () {
+    var label = WF.i18n.t('Velocidade da reprodução');
+    return WF.util.h('select', { class: 'replay-speed', title: label, 'aria-label': label,
+      onchange: function (e) {
+        speed = +e.target.value;
+        try { localStorage.setItem(SPEED_KEY, speed); } catch (err) { /* ignora */ }
+      } }, SPEEDS.map(function (v) { return WF.util.h('option', { value: v, selected: v === speed }, v.toLocaleString(WF.i18n.locale()) + '×'); }));
+  };
 
   /*
    * Começa a reproduzir. opts: { graph, route: {steps, current}, onEnd } — onEnd é chamado uma vez, ao chegar ou ao parar.
@@ -123,7 +138,7 @@
     var total = 0;
     legs.forEach(function (l) {
       l.len = pathLength(l.pts);
-      if (l.walk) l.ms = l.len / SPEED * 1000;
+      if (l.walk) l.ms = l.len / PACE * 1000;
       else if (l.from) l.ms = FLY_MS;
       total += l.ms + l.hold;
     });
@@ -161,7 +176,7 @@
       var dt = Math.min(100, before ? now - before : 0), at;   // num separador escondido o tempo não conta
       before = now;
       if (!ended) {
-        spent += dt * rate;
+        spent += dt * rate * speed;
         while (!leg || spent >= leg.ms + leg.hold) {
           if (index === legs.length - 1) { arrive(); break; }
           if (leg) spent -= leg.ms + leg.hold;
@@ -175,7 +190,7 @@
       if (still) s = 1;
       else if (!leg.walk) s = s * s * (3 - 2 * s);
       at = pointAt(leg.pts, leg.len * s);
-      follow(at, dt);
+      follow(at, dt * speed);   // mais depressa, a vista também tem de acompanhar mais depressa
       place(token, at);
       drawLeft();
       requestAnimationFrame(frame);
