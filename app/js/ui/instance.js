@@ -248,7 +248,7 @@
       stopReplay();
       var route = E.route(graph, wf, inst, called);
       if (!route.steps.length) { ui.toast(t('O diagrama não tem evento de início.'), 'error'); return; }
-      replay = ui.replay(viewer, { graph: graph, route: route, onEnd: function () { paintPlay(false); } });
+      replay = ui.replay(viewer, { graph: graph, wf: wf, inst: inst, called: called, host: canvasEl, route: route, onEnd: function () { paintPlay(false); } });
       paintPlay(true);
     }
     paintPlay(false);

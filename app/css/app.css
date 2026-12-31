@@ -285,3 +285,17 @@ a.big-btn.called-by { margin: 0 0 10px; }
 .called-head { margin: 10px 0 2px; font-size: 13px; }
 .called-notes p { margin: 2px 0; white-space: pre-wrap; }
 details.log li.of-called { border-left: 3px solid var(--line); padding-left: 6px; }
+
+/* Linha temporal da reprodução: ao fundo do diagrama, acima dos botões */
+.replay-timeline { position: absolute; left: 12px; right: 12px; bottom: 56px; z-index: 11; padding: 6px 34px 4px 12px; background: rgba(255,255,255,.95); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.08); font-size: 12px; }
+.replay-head { position: relative; height: 18px; }
+.replay-label { position: absolute; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.replay-track { position: relative; margin: 3px 0; background: var(--bg2); border-radius: 3px; }
+.replay-done { position: absolute; top: 0; bottom: 0; left: 0; background: #dbe6fd; border-radius: 3px; }
+.replay-bar { position: absolute; height: 6px; margin-top: 1px; min-width: 3px; border-radius: 3px; background: #c3c7ce; }
+.replay-bar.on { background: var(--ok); }
+.replay-bar.now { background: var(--accent); }
+.replay-cursor { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--accent); }
+.replay-axis { position: relative; height: 16px; color: var(--muted); }
+.replay-axis span { position: absolute; white-space: nowrap; }
+.replay-timeline .replay-close { position: absolute; top: 4px; right: 6px; font-size: 18px; line-height: 1; }
