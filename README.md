@@ -390,7 +390,10 @@ a real instance of that workflow, with its own deliverables, dates, assignees an
 - To reopen it, reopen something in the called instance, or **Unlink** it. A cancelled or missing called instance leaves the activity active.
 - When a loop reopens the call activity, the earlier instance is kept as a previous pass and a new one is needed.
 - **Tasks** shows the tasks of the running called instance, not the call activity.
-- Not available: passing values between the two instances, seeing the called values on the caller, several instances per call. The `calledElement`
+- **Open the called instance** on the card takes you there, and the button at the top of the called instance takes you back.
+- The caller's **Activities**, **Delivered items**, **Timeline**, **Notes** and **History** also show those of the linked instance (and of the
+  ones it calls), marked with ↳ and read-only. Earlier passes of a loop are not included.
+- Not available: passing values between the two instances (e.g. into formulas), several instances per call. The `calledElement`
   of the diagram is not used, and saving the called workflow does not report its effect on the callers.
 - A call activity with no called workflow is an ordinary task.
 
