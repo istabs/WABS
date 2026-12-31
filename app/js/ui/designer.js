@@ -116,6 +116,43 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
+  // Ícones: a linha é o eixo de alinhamento, os retângulos os elementos
+  function arrangeIcon(body) {
+    return '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">' + body + '</svg>';
+  }
+  function bar(x, y, w, h_) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h_ + '" rx="1"/>'; }
+  var ALIGN = [
+    ['left', function () { return t('Alinhar à esquerda'); }, bar(2, 2, 1.5, 16) + bar(5, 4, 12, 5) + bar(5, 11, 8, 5)],
+    ['center', function () { return t('Alinhar ao centro (vertical)'); }, bar(9.25, 2, 1.5, 16) + bar(4, 4, 12, 5) + bar(6, 11, 8, 5)],
+    ['right', function () { return t('Alinhar à direita'); }, bar(16.5, 2, 1.5, 16) + bar(3, 4, 12, 5) + bar(7, 11, 8, 5)],
+    ['top', function () { return t('Alinhar pelo topo'); }, bar(2, 2, 16, 1.5) + bar(4, 5, 5, 12) + bar(11, 5, 5, 8)],
+    ['middle', function () { return t('Alinhar ao meio (horizontal)'); }, bar(2, 9.25, 16, 1.5) + bar(4, 4, 5, 12) + bar(11, 6, 5, 8)],
+    ['bottom', function () { return t('Alinhar pela base'); }, bar(2, 16.5, 16, 1.5) + bar(4, 3, 5, 12) + bar(11, 7, 5, 8)]
+  ];
+  var DISTRIBUTE_ICON = bar(2, 2, 1.5, 16) + bar(16.5, 2, 1.5, 16) + bar(7.5, 5, 5, 10);
+
+  // Barra sobre o diagrama: alinhar (2 ou mais elementos) e distribuir na horizontal (3 ou mais)
+  function arrangeBar(modeler) {
+    var selection = modeler.get('selection'), buttons = [];
+    function selected() { return selection.get().filter(function (e) { return !e.waypoints && e.type !== 'label'; }); }
+    function button(act, label, icon, min, run) {
+      var b = h('button', { type: 'button', class: 'arrange-btn', 'data-act': act, title: label, 'aria-label': label, disabled: true, innerHTML: arrangeIcon(icon),
+        onclick: function () { run(selected()); } });
+      buttons.push({ el: b, min: min });
+      return b;
+    }
+    var box = h('div', { class: 'arrange-bar' },
+      ALIGN.map(function (a) { return button('align-' + a[0], a[1](), a[2], 2, function (els) { modeler.get('alignElements').trigger(els, a[0]); }); }),
+      h('span', { class: 'arrange-sep' }),
+      button('distribute-horizontal', t('Distribuir na horizontal (3 ou mais elementos)'), DISTRIBUTE_ICON, 3,
+        function (els) { modeler.get('distributeElements').trigger(els, 'horizontal'); }));
+    modeler.get('eventBus').on('selection.changed', function () {
+      var n = selected().length;
+      buttons.forEach(function (b) { b.el.disabled = n < b.min; });
+    });
+    return box;
+  }
+
   ui.designer = async function (el, ctx, params) {
     var repo = ctx.repo, ro = ctx.readOnly;
     var loaded = await repo.loadWorkflow(params.wf);
@@ -180,6 +217,7 @@
     canvas = modeler.get('canvas'); var registry = modeler.get('elementRegistry'), eventBus = modeler.get('eventBus');
     var modeling = ro ? null : modeler.get('modeling');
     var selection = ro ? null : modeler.get('selection');
+    if (!ro) canvasEl.append(arrangeBar(modeler));
 
     var saved = { wf: loaded.wf, graph: loaded.graph };  // última versão gravada, para o resumo de impacto
     var current = null;     // id do elemento mostrado no painel (null = workflow)

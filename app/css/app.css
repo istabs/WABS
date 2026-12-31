@@ -100,6 +100,9 @@ table.list td .act-tag { white-space: normal; }
 .fit-btn-3 { left: 132px; }
 .fit-btn-4 { left: 172px; }
 .fit-btn-5 { left: 212px; }
+.arrange-bar { position: absolute; top: 12px; right: 12px; z-index: 10; display: flex; align-items: center; gap: 4px; }
+.arrange-btn { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.arrange-sep { width: 8px; }
 .splitter { width: 6px; margin: 0 -3px; flex: none; cursor: col-resize; position: relative; z-index: 11; touch-action: none; }
 .splitter:hover, .splitter.dragging { background: var(--accent, #8aa4d6); opacity: .5; }
 .designer-panel { flex: none; width: 380px; border-left: 1px solid var(--line); overflow: auto; padding: 12px 16px; background: #fcfcfd; }
