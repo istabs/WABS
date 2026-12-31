@@ -3,6 +3,13 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Alinhar à esquerda': { en: 'Align left', fr: 'Aligner à gauche', de: 'Links ausrichten' },
+    'Alinhar ao centro (vertical)': { en: 'Align centres (vertical axis)', fr: 'Aligner au centre (axe vertical)', de: 'Zentriert ausrichten (senkrechte Achse)' },
+    'Alinhar à direita': { en: 'Align right', fr: 'Aligner à droite', de: 'Rechts ausrichten' },
+    'Alinhar pelo topo': { en: 'Align top', fr: 'Aligner en haut', de: 'Oben ausrichten' },
+    'Alinhar ao meio (horizontal)': { en: 'Align middles (horizontal axis)', fr: 'Aligner au milieu (axe horizontal)', de: 'Mittig ausrichten (waagerechte Achse)' },
+    'Alinhar pela base': { en: 'Align bottom', fr: 'Aligner en bas', de: 'Unten ausrichten' },
+    'Distribuir na horizontal (3 ou mais elementos)': { en: 'Distribute horizontally (3 or more elements)', fr: 'Répartir horizontalement (3 éléments ou plus)', de: 'Horizontal verteilen (3 oder mehr Elemente)' },
     'Mostrar painel': { en: 'Show panel', fr: 'Afficher le panneau', de: 'Seitenleiste einblenden' },
     'Esconder painel': { en: 'Hide panel', fr: 'Masquer le panneau', de: 'Seitenleiste ausblenden' },
     'antes de': { en: 'before', fr: 'avant', de: 'vor' },

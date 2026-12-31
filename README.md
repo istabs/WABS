@@ -54,6 +54,8 @@ To read and write a folder you need **Chrome or Edge** (File System Access API).
 ### 1. Design the workflow
 
 **New workflow** creates a diagram with a start event and opens the editor. Draw the process, then select an activity to describe what it needs.
+To tidy the diagram, select several elements (Shift+click, or the lasso tool in the palette) and use the buttons at its top right:
+**align** them (left, centre, right, top, middle or bottom) or **distribute** three or more evenly across. Undo with Ctrl/Cmd+Z.
 **Hide panel** gives the diagram the whole width, and **Show panel** brings it back.
 Save with the button or Ctrl/Cmd+S. When saving, the app lists the instances whose state would change and asks for confirmation.
 
