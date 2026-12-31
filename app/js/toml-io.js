@@ -164,6 +164,7 @@
       activities: {},
       log: []
     };
+    if (raw.created_day_only === true && inst.created) inst.createdDayOnly = true;
     if (str(raw.description)) inst.description = str(raw.description);
     // instância criada por uma atividade de chamada de outra: {workflow, instance, activity}
     var by = parseLink(raw.called_by);
@@ -177,6 +178,18 @@
       if (days.length) {
         inst.boundaryDayOnly = {};
         days.forEach(function (b) { inst.boundaryDayOnly[b] = true; });
+      }
+    }
+    // datas de eventos de fim indicadas à mão
+    var eds = obj(raw.end_dates);
+    if (Object.keys(eds).length) {
+      inst.endDates = {};
+      Object.keys(eds).forEach(function (k) { inst.endDates[k] = dateStr(eds[k]); });
+      var edo = obj(raw.end_day_only);
+      var endDays = Object.keys(edo).filter(function (k) { return edo[k] === true && inst.endDates[k]; });
+      if (endDays.length) {
+        inst.endDayOnly = {};
+        endDays.forEach(function (k) { inst.endDayOnly[k] = true; });
       }
     }
     var gds = obj(raw.gateway_dates);
@@ -380,6 +393,7 @@
     if (inst.description) head.push(kv('description', q(inst.description)));
     if (inst.calledBy) head.push(kv('called_by', linkText(inst.calledBy, inst.calledBy.activity)));
     if (inst.created) head.push(kv('created', dt(inst.created)));
+    if (inst.created && inst.createdDayOnly) head.push(kv('created_day_only', 'true'));
     if (inst.updated) head.push(kv('updated', dt(inst.updated)));
     head.push(kv('cancelled', inst.cancelled ? 'true' : 'false'));
     if (inst.notes) head.push(kv('notes', mq(inst.notes)));
@@ -398,6 +412,16 @@
     var gdo = gdk.filter(function (g) { return (inst.gatewayDayOnly || {})[g]; });
     if (gdo.length) {
       blocks.push(['[gateway_day_only]'].concat(gdo.map(function (g) { return kv(key(g), 'true'); })).join('\n'));
+    }
+
+    var ek = Object.keys(inst.endDates || {}).filter(function (k) { return inst.endDates[k]; });
+    if (ek.length) {
+      blocks.push(['[end_dates]'].concat(ek.map(function (k) { return kv(key(k), dt(inst.endDates[k])); })).join('\n'));
+    }
+
+    var edk = ek.filter(function (k) { return (inst.endDayOnly || {})[k]; });
+    if (edk.length) {
+      blocks.push(['[end_day_only]'].concat(edk.map(function (k) { return kv(key(k), 'true'); })).join('\n'));
     }
 
     var bk = Object.keys(inst.boundaries || {});

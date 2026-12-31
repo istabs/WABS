@@ -3,6 +3,10 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'O início da instância não pode ser posterior ao que já aconteceu.': { en: 'The instance cannot start after what has already happened.', fr: 'Le début de l\'instance ne peut pas être postérieur à ce qui a déjà eu lieu.', de: 'Die Instanz kann nicht nach dem bereits Geschehenen beginnen.' },
+    'Evento de fim inexistente: {id}': { en: 'Unknown end event: {id}', fr: 'Événement de fin inexistant : {id}', de: 'Unbekanntes Endereignis: {id}' },
+    'Este evento de fim ainda não foi alcançado.': { en: 'This end event has not been reached yet.', fr: 'Cet événement de fin n\'est pas encore atteint.', de: 'Dieses Endereignis wurde noch nicht erreicht.' },
+    'A data do fim não pode ser anterior à chegada do fluxo.': { en: 'The end date cannot be earlier than the arrival of the flow.', fr: 'La date de fin ne peut pas précéder l\'arrivée du flux.', de: 'Das Enddatum darf nicht vor dem Eintreffen des Flusses liegen.' },
     'A atividade «{name}» conclui-se com a instância chamada; altere essa instância ou desligue-a.': { en: 'Activity "{name}" is completed by the called instance; change that instance or unlink it.', fr: 'L\'activité «{name}» se termine avec l\'instance appelée ; modifiez cette instance ou dissociez-la.', de: 'Die Aktivität „{name}“ wird durch die aufgerufene Instanz abgeschlossen; ändern Sie diese Instanz oder lösen Sie die Verknüpfung.' },
     'A atividade «{name}» conclui-se quando a instância chamada terminar.': { en: 'Activity "{name}" is completed when the called instance finishes.', fr: 'L\'activité «{name}» se termine quand l\'instance appelée est terminée.', de: 'Die Aktivität „{name}“ wird abgeschlossen, wenn die aufgerufene Instanz endet.' },
     'Esta atividade não chama nenhum workflow.': { en: 'This activity does not call any workflow.', fr: 'Cette activité n\'appelle aucun workflow.', de: 'Diese Aktivität ruft keinen Workflow auf.' },

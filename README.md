@@ -120,6 +120,10 @@ view to follow it. Parallel branches are shown one after the other. Dragging the
 A timeline across the bottom of the diagram shows the date the token is at, with a bar for each activity; the longer an activity took, the longer the token
 stays on it. It stays after the replay ends, until you close it (×).
 
+Above the cards, **Start** shows when the case began and **End** when each reached end event was reached; **Edit date** changes them
+(`created`, `end_dates` in the `.toml`). Changing the start moves the activities that began with the instance and the deadlines counted from it;
+it cannot be later than what has already happened. An end date cannot be earlier than the arrival of the flow.
+
 Below the cards you find the list of all activities, the **Completed deliverables**, the **Timeline**, free **Notes** and the full **History**.
 
 ### 3. Keep an eye on deadlines
