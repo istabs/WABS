@@ -31,6 +31,7 @@ npm start                # opens http://localhost:8000 — then add ?demo to exp
 | **Run cases** | Create an instance per case, tick deliverables, attach the link to each real document, decide at gateways, complete, force, skip or reopen activities. |
 | **Know who does what** | Assign people to activities, in the workflow or just in one case. The **Tasks** page shows each person what they have to do now, soonest deadline first. |
 | **Watch the clock** | See at a glance which activities and cases are at risk or late, in the diagram, on the activity cards and in the lists. Boundary timers show when they are due. |
+| **Keep a journal** | Write what happened in each activity. If you use ContractMgr, see which entries have reached the journal of the linked tender. |
 | **Keep a record** | Every action is written to the instance history. A timeline (Gantt) shows how long each activity took, and a summary lists everything delivered. |
 | **Stay organised** | Arrange workflows (`path = "Sales/Customers"`) and instances in folders of any depth, group and filter the lists, and sort by several columns at once. |
 | **Call other processes** | A call activity can start an instance of another workflow, and completes when that instance finishes. |
@@ -324,6 +325,13 @@ assignees = ["rui-dias"]                        # only if changed here; absent =
 [activities.Activity_Docs.checks.in_cc0001]
 checked = true
 uri = "https://drive.example.com/joao/id.pdf"   # this instance's document
+[[activities.Activity_Docs.journal]]            # the activity's journal, oldest first
+id = "jmbx2k4w1z"                               # unique in the instance
+at = 2026-12-01T17:20:00Z
+by = "sofia-matos"                              # "Who am I?" at that moment; absent if nobody was chosen
+by_name = "Sofia Matos"
+text = "Asked for the signed form"              # one line, at most 300 characters
+body = "By e-mail, answer due on Friday."       # optional notes, plain text
 
 [activities.Activity_Ticket]                    # a call activity
 called = { workflow = "itsm-ticket", instance = "2026-12-02-new-account" }
@@ -377,6 +385,28 @@ access, asked once; the browser may ask again after a restart) and write the lin
 `docs:reports/2026/summary.pdf`. The file opens in a new tab. Only files inside that folder can be reached (`..` is refused), and
 HTML, SVG and script files open as plain text. The same `docs:` link works for anyone who chooses a folder with the same
 structure. The folder choice is stored in this browser only.
+
+## Activity journal and ContractMgr
+
+**Journal**, on each activity card, opens the activity's journal: what happened, when, who wrote it and optional notes. The entries are
+kept in the instance file and never change its state. They survive reopening and rework, and clearing orphans keeps them.
+
+**ContractMgr (Chrome, Edge).** ContractMgr keeps tenders in a data folder of its own, and a tender can name
+the instance that runs its procedure (its *Sync with WABS*). Choose that folder with **ContractMgr folder…** in the header, or in the journal itself.
+Each entry then says where it stands: *not synced yet*, *in the journal of* a tender (shown as it reads there), or *imported; no longer in the journal*.
+An imported entry can no longer be deleted here.
+
+Each application writes only in its own folder: this one only **reads** the ContractMgr folder, and the entries reach the tender when ContractMgr
+imports them in its sync (this needs a version of ContractMgr that imports them; until then they stay *not synced yet*). What the two agree on:
+
+| Where | What | Written by |
+|---|---|---|
+| `instances/…/<instance>.toml` | `[[activities.<element>.journal]]`: `id` (lower-case letters, digits and hyphens, at most 40), `at`, `by`, `by_name`, `text`, `body` | this application |
+| `tenders/<id>.toml` | `sync = true`, `sync_workflow` and `sync_instance`: the instance the tender is linked to | ContractMgr |
+| `tenders/<id>.toml` | `source = "wabs:<workflow>/<instance>/<element>/<entry id>"` in a `[[journal]]` entry: where it came from | ContractMgr |
+| `tenders/<id>.toml` | `"journal.<entry id>" = "<element>"` in `[synced]`: already imported, even if deleted from the journal since | ContractMgr |
+
+An imported entry has the day of `at` as `date`, `text` as `description`, `by_name` as `author_name`, and `body` as paragraphs of escaped text.
 
 ## Organising instances in folders
 
@@ -557,7 +587,7 @@ personal data you put in your workflows and instances, and you are responsible f
 processing (Art. 5 and 6), for informing data subjects (Art. 13–14) and for the other duties below.
 
 **Where personal data may appear.** The list of users (`users.toml`) and the activities assigned to them, instance titles and ids (e.g. a person's name, as in the example
-`2026-12-01-joao-silva`), notes, links to documents, justifications for forcing/skipping an activity, the
+`2026-12-01-joao-silva`), notes, journal entries and the names of their authors, links to documents, justifications for forcing/skipping an activity, the
 history (`[[log]]`) and folder names. The example data in `exemplo/` is fictitious.
 
 **Where it is stored.**

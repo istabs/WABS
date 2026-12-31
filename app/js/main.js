@@ -51,6 +51,8 @@
       ctx.demo && h('a', { class: 'btn', href: location.pathname }, t('Sair da demonstração')),
       S.canPick && h('button', { class: 'docs-folder', title: t('Pasta de documentos: as ligações «docs:caminho» abrem ficheiros relativos a esta pasta'), onclick: pickDocs },
         ui.docs.name() ? '📄 ' + ui.docs.name() : t('Pasta de documentos…')),
+      S.canPick && h('button', { class: 'contractmgr-folder', title: t('Pasta de dados do ContractMgr (só leitura): o diário das atividades mostra o que já está no journal do concurso ligado'), onclick: pickContractMgr },
+        ui.contractmgr.name() ? '📒 ' + ui.contractmgr.name() : t('Pasta do ContractMgr…')),
       !ctx.demo && ctx.storage && S.canPick && h('button', { onclick: pick }, t('Trocar pasta…')),
       !ctx.demo && ctx.storage && !S.canPick && fileInput(t('Abrir outra pasta…')),
       langSelect()
@@ -70,6 +72,7 @@
   }
 
   ctx.use = use;
+  ctx.paintHeader = paintHeader;
 
   async function pick() {
     try { await use(await S.pickFolder()); }
@@ -77,6 +80,7 @@
   }
 
   async function pickDocs() { if (await ui.docs.pick()) paintHeader(); }
+  async function pickContractMgr() { if (await ui.contractmgr.pick()) paintHeader(); }
 
   function fileInput(label) {
     return h('label', { class: 'btn file' }, label,
@@ -171,7 +175,7 @@
   (async function start() {
     // Página por omissão: Instâncias (a lista de workflows está em #/)
     if (!location.hash) { history.replaceState(null, '', location.pathname + location.search + '#/instances'); lastHash = location.hash; }
-    await ui.docs.load();
+    await Promise.all([ui.docs.load(), ui.contractmgr.load()]);
     paintHeader();
     try {
       if (q.has('demo')) {

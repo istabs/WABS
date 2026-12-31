@@ -80,6 +80,8 @@ dialog.dlg.journal { width: min(600px, 94vw); }
 .journal-list { list-style: none; margin: 0 0 12px; padding: 0; max-height: 45vh; overflow: auto; }
 .journal-list li { border-bottom: 1px solid var(--line); padding: 8px 0; }
 .journal-list p { margin: 2px 0; overflow-wrap: anywhere; } .journal-body { white-space: pre-wrap; font-size: 13px; }
+.journal-context { margin: 0 0 8px; } .journal-context button.link { color: var(--accent); }
+.journal-list .badge.warn, .journal-context .warn-text { color: var(--warn); } .journal-list .badge.ok { color: var(--ok); }
 dialog.dlg.journal textarea { width: 100%; resize: vertical; }
 .dlg-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 

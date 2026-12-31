@@ -2,7 +2,7 @@
  * Adaptadores de armazenamento. Interface comum (todos assíncronos):
  *   name, readOnly
  *   list(dir)        -> [{name, kind:'file'|'dir'}]   ([] se a pasta não existe)
- *   read(path)       -> {text, lastModified} | null   (null se não existe)
+ *   read(path, max)  -> {text, lastModified} | null   (null se não existe; text null se passar de max bytes, opcional)
  *   write(path, txt) -> lastModified                  (cria as pastas necessárias)
  *   remove(path)     -> apaga um ficheiro (ignora se não existe)
  *   removeDir(path)  -> apaga uma pasta e o conteúdo
@@ -39,12 +39,12 @@
       return out.sort(byName);
     } catch (e) { if (isNotFound(e)) return []; throw e; }
   };
-  FolderStorage.prototype.read = async function (path) {
+  FolderStorage.prototype.read = async function (path, max) {
     var parts = splitPath(path), name = parts.pop();
     try {
       var d = await this._dir(parts.join('/'));
       var file = await (await d.getFileHandle(name)).getFile();
-      return { text: await file.text(), lastModified: file.lastModified };
+      return { text: max && file.size > max ? null : await file.text(), lastModified: file.lastModified };
     } catch (e) { if (isNotFound(e)) return null; throw e; }
   };
   FolderStorage.prototype.write = async function (path, text) {
@@ -89,9 +89,9 @@
     });
     return out.sort(byName);
   };
-  MemoryStorage.prototype.read = async function (path) {
+  MemoryStorage.prototype.read = async function (path, max) {
     var f = this.files[splitPath(path).join('/')];
-    return f ? { text: f.text, lastModified: f.lastModified } : null;
+    return f ? { text: max && new TextEncoder().encode(f.text).length > max ? null : f.text, lastModified: f.lastModified } : null;
   };
   MemoryStorage.prototype.write = async function (path, text) {
     if (this.readOnly) throw readOnlyError();
@@ -118,9 +118,9 @@
     });
   }
   ReadOnlyStorage.prototype.list = MemoryStorage.prototype.list;
-  ReadOnlyStorage.prototype.read = async function (path) {
+  ReadOnlyStorage.prototype.read = async function (path, max) {
     var f = this.files[splitPath(path).join('/')];
-    return f ? { text: await f.text(), lastModified: f.lastModified } : null;
+    return f ? { text: max && f.size > max ? null : await f.text(), lastModified: f.lastModified } : null;
   };
   ReadOnlyStorage.prototype.write = ReadOnlyStorage.prototype.remove = ReadOnlyStorage.prototype.removeDir = async function () { throw readOnlyError(); };
 
@@ -201,6 +201,26 @@
     return h ? new DocsFolder(h) : null;
   }
 
+  /* ---------- pasta do ContractMgr (só leitura): o journal dos concursos ligados ---------- */
+
+  // Um armazenamento visto só para leitura: nem tem como escrever
+  function readOnlyView(storage) {
+    return { name: storage.name, readOnly: true,
+      list: function (p) { return storage.list(p); }, read: function (p, max) { return storage.read(p, max); } };
+  }
+  function ContractMgrFolder(handle) { this.handle = handle; this.name = handle.name; this.storage = readOnlyView(new FolderStorage(handle)); }
+  ContractMgrFolder.prototype.ensure = DocsFolder.prototype.ensure;
+  async function pickContractMgr() {
+    var h = await root.showDirectoryPicker({ mode: 'read', id: 'workflow-contractmgr' });
+    await saveHandle(h, 'contractmgr');
+    return new ContractMgrFolder(h);
+  }
+  async function restoreContractMgr() {
+    if (!canPick) return null;
+    var h = await loadHandle('contractmgr');
+    return h ? new ContractMgrFolder(h) : null;
+  }
+
   // Modo demonstração: OPFS semeado com os ficheiros de exemplo.
   // Se o OPFS estiver bloqueado (ex.: página aberta por file://), usa memória volátil.
   async function openDemo(seed, reset) {
@@ -222,6 +242,7 @@
   return {
     FolderStorage: FolderStorage, MemoryStorage: MemoryStorage, ReadOnlyStorage: ReadOnlyStorage,
     canPick: canPick, pickFolder: pickFolder, restoreFolder: restoreFolder, grantFolder: grantFolder,
-    forgetHandle: forgetHandle, DocsFolder: DocsFolder, pickDocs: pickDocs, restoreDocs: restoreDocs, openDemo: openDemo
+    forgetHandle: forgetHandle, DocsFolder: DocsFolder, pickDocs: pickDocs, restoreDocs: restoreDocs,
+    readOnlyView: readOnlyView, pickContractMgr: pickContractMgr, restoreContractMgr: restoreContractMgr, openDemo: openDemo
   };
 });
