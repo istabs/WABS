@@ -507,12 +507,21 @@
     };
   }
 
+  function onlyJournal(a) {
+    return !!(a.journal || []).length && !a.done && !a.started && !a.reopenedDone && !a.called && !(a.calledPast || []).length &&
+      !Array.isArray(a.assignees) && !Object.keys(a.checks || {}).length;
+  }
+
   // Factos da instância que já não correspondem a nada no workflow. Nunca são apagados automaticamente.
   function orphans(graph, st, instance) {
     var out = [];
     Object.keys(instance.activities || {}).forEach(function (aid) {
       var n = graph.nodes[aid];
-      if (!n || n.kind !== 'activity') { out.push({ kind: 'activity', id: aid }); return; }
+      if (!n || n.kind !== 'activity') {
+        // o diário é texto, não estado: uma entrada que só tem diário não é um órfão
+        if (!onlyJournal(instance.activities[aid])) out.push({ kind: 'activity', id: aid });
+        return;
+      }
       var ids = {};
       st[aid].inputs.forEach(function (i) { ids[i.id] = true; });
       Object.keys(instance.activities[aid].checks || {}).forEach(function (cid) {
@@ -645,7 +654,7 @@
   // Remove a entrada da atividade se ficou sem factos (ficheiro mais limpo)
   function prune(inst, aid) {
     var a = inst.activities[aid];
-    if (a && !a.done && !a.started && !a.reopenedDone && !a.called && !(a.calledPast || []).length && !Array.isArray(a.assignees) && !Object.keys(a.checks || {}).length) delete inst.activities[aid];
+    if (a && !a.done && !a.started && !a.reopenedDone && !a.called && !(a.calledPast || []).length && !Array.isArray(a.assignees) && !Object.keys(a.checks || {}).length && !(a.journal || []).length) delete inst.activities[aid];
   }
 
   // Conclusão desfeita por «Reabrir»: guarda-se para a repor se os entregáveis voltarem a ficar como estavam
@@ -1220,7 +1229,11 @@
     if (!list.length) return instance;
     var ctx = begin(instance, args);
     list.forEach(function (o) {
-      if (o.kind === 'activity') delete ctx.inst.activities[o.id];
+      if (o.kind === 'activity') {
+        var journal = ctx.inst.activities[o.id].journal;
+        if (journal && journal.length) ctx.inst.activities[o.id] = Object.assign(blankActivity(), { journal: journal });
+        else delete ctx.inst.activities[o.id];
+      }
       if (o.kind === 'gateway') { delete ctx.inst.gateways[o.id]; dropDecisionDate(ctx.inst, o.id); }
       if (o.kind === 'boundary') dropFired(ctx.inst, o.id);
       if (o.kind === 'check') { delete ctx.inst.activities[o.activity].checks[o.id]; prune(ctx.inst, o.activity); }
@@ -1250,6 +1263,42 @@
     if ((instance.notes || '') === v) return instance;
     ctx.inst.notes = v;
     return finish(ctx, 'notes', '', clip(v));
+  }
+
+  var JOURNAL_TEXT_MAX = 300, JOURNAL_BODY_MAX = 10000;
+
+  // Entrada no diário de uma atividade. args: {activity, text, body?, by?, byName?}
+  // O texto é uma linha; o diário não altera o estado da instância.
+  function addJournal(graph, workflow, instance, args) {
+    notCancelled(instance);
+    activityState(graph, workflow, instance, args.activity, args.called);
+    var text = String(args.text || '').replace(/\s+/g, ' ').trim();
+    var body = String(args.body || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+    if (!text) throw new Error(t('Escreva o que aconteceu.'));
+    if (Array.from(text).length > JOURNAL_TEXT_MAX) throw new Error(t('O texto tem mais de {max} caracteres.', { max: JOURNAL_TEXT_MAX }));
+    if (Array.from(body).length > JOURNAL_BODY_MAX) throw new Error(t('As notas têm mais de {max} caracteres.', { max: JOURNAL_BODY_MAX }));
+    var ctx = begin(instance, args);
+    var a = factsOf(ctx.inst, args.activity);
+    var used = {};
+    Object.keys(ctx.inst.activities).forEach(function (k) { (ctx.inst.activities[k].journal || []).forEach(function (e) { used[e.id] = true; }); });
+    var id;
+    do { id = util.randomId('j', 9); } while (used[id]);
+    a.journal = (a.journal || []).concat({ id: id, at: ctx.now, by: String(args.by || ''), byName: String(args.byName || ''), text: text, body: body });
+    return finish(ctx, 'journal', args.activity, clip(text));
+  }
+
+  // args: {activity, id}
+  function removeJournal(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var list = (((instance.activities || {})[args.activity] || {}).journal) || [];
+    var entry = list.filter(function (e) { return e.id === args.id; })[0];
+    if (!entry) return instance;
+    var ctx = begin(instance, args);
+    var a = ctx.inst.activities[args.activity];
+    a.journal = a.journal.filter(function (e) { return e.id !== args.id; });
+    if (!a.journal.length) delete a.journal;
+    prune(ctx.inst, args.activity);
+    return finish(ctx, 'unjournal', args.activity, clip(entry.text));
   }
 
   function setDescription(graph, workflow, instance, args) {
@@ -1453,7 +1502,9 @@
       var kind = graph.nodes[id].kind, a = pass.activities[id], g = pass.gateways[id];
       if (kind === 'activity') {
         clearBoundaries(graph, inst, id);
+        var journal = (inst.activities[id] || {}).journal;
         var f = inst.activities[id] = { done: '', forced: false, skipped: false, checks: (inst.activities[id] || {}).checks || {} };
+        if (journal) f.journal = journal;
         if (a && a.started) { f.started = a.started; f.startedDayOnly = !!a.startedDayOnly; }
         // um sub-processo que terminou pelo interior volta a terminar por ele
         if (a && a.done && !(a.auto && graph.nodes[id].follow)) { f.done = a.done; f.doneDayOnly = !!a.doneDayOnly; f.forced = !!a.forced; f.skipped = !!a.skipped; }
@@ -1620,7 +1671,7 @@
   var rawActions = {
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
     complete: complete, fireBoundary: fireBoundary, setFired: setFired, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
-    reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes, setDescription: setDescription,
+    reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes, setDescription: setDescription, addJournal: addJournal, removeJournal: removeJournal,
     setAssignees: setAssignees, setCalled: setCalled, clearCalled: clearCalled,
     setCreated: setCreated, setEndDate: setEndDate, setPassDate: setPassDate
   };

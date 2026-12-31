@@ -47,6 +47,8 @@
       case 'uncall': return t('Instância chamada desligada');
       case 'redate_created': return t('Data de início da instância alterada');
       case 'redate_pass': return t('Data de uma passagem alterada');
+      case 'journal': return t('Entrada de diário');
+      case 'unjournal': return t('Entrada de diário apagada');
       default: return code;
     }
   }
@@ -166,7 +168,7 @@
       ui.fitOriginal(canvas);
       ui.centerOn(canvas, currentIds().map(function (id) { return registry.get(id); }));
     };
-    ctx.cleanup = function () { stopReplay(); viewer.destroy(); if (WF.ctx.viewer === viewer) WF.ctx.viewer = null; };
+    ctx.cleanup = function () { ui.journal.close(); stopReplay(); viewer.destroy(); if (WF.ctx.viewer === viewer) WF.ctx.viewer = null; };
 
     // Atividades e decisões ativas (ou, sem nenhuma, à espera); de um sub-processo aberto contam só as interiores
     function currentIds() {
@@ -611,6 +613,21 @@
       };
     }
 
+    function journalOf(aid) { return ((inst.activities || {})[aid] || {}).journal || []; }
+
+    function openJournal(n) {
+      ui.journal.open({
+        title: t('Diário de «{name}»', { name: n.name || n.id }),
+        entries: function () { return journalOf(n.id); },
+        canWrite: can,
+        add: function (text, body) {
+          var me = ui.people.me();
+          return act('addJournal', { activity: n.id, text: text, body: body, by: me, byName: me ? ui.people.name(me) : '' });
+        },
+        remove: function (id) { return act('removeJournal', { activity: n.id, id: id }); }
+      });
+    }
+
     // children: cartões interiores já construídos (sub-processo seguido)
     function card(n, children) {
       var editable = canAct(n) && !n.done;
@@ -649,6 +666,8 @@
       var startDayOnly = !!((inst.activities || {})[n.id] || {}).startedDayOnly;
       var inner = n.follow && innerPlaneElement(n.id);
       if (inner) buttons.push(h('button', { 'data-act': 'inner', onclick: function () { showPlane(inner); } }, t('Ver interior')));
+      var notes = journalOf(n.id).length;
+      buttons.push(h('button', { 'data-act': 'journal', onclick: function () { openJournal(n); } }, notes ? t('Diário ({n})', { n: notes }) : t('Diário')));
       if (canAct(n) && (n.status === 'active' || n.done || (n.follow && n.status === 'waiting'))) {
         buttons.push(h('button', { 'data-act': 'redate-start', onclick: function () {
           editWhen('setStart', { activity: n.id }, t('Data de início de «{name}»', { name: n.name || n.id }), startAt, startDayOnly);

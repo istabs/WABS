@@ -76,6 +76,11 @@ label.btn.file { cursor: pointer; }
 dialog.dlg { border: 1px solid var(--line); border-radius: 10px; padding: 20px; width: min(440px, 92vw); }
 dialog.dlg::backdrop { background: rgba(0,0,0,.35); }
 dialog.dlg label { display: grid; gap: 4px; } dialog.dlg input[type=text] { width: 100%; }
+dialog.dlg.journal { width: min(600px, 94vw); }
+.journal-list { list-style: none; margin: 0 0 12px; padding: 0; max-height: 45vh; overflow: auto; }
+.journal-list li { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.journal-list p { margin: 2px 0; overflow-wrap: anywhere; } .journal-body { white-space: pre-wrap; font-size: 13px; }
+dialog.dlg.journal textarea { width: 100%; resize: vertical; }
 .dlg-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 
 .toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 10; }
