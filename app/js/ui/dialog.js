@@ -42,6 +42,23 @@
     canvas.viewbox({ x: x, y: inner.y - FIT_PAD, width: outer.width, height: outer.height });
   };
 
+  /*
+   * Põe os elementos no centro da vista, sem mudar o zoom. Se não couberem todos, centra o primeiro.
+   * Só conta o que está no plano visível; sem nenhum, a vista fica como está.
+   */
+  ui.centerOn = function (canvas, elements) {
+    var root = canvas.getRootElement();
+    var list = elements.filter(function (e) { return e && canvas.findRoot(e) === root; });
+    if (!list.length) return;
+    var vb = canvas.viewbox();
+    var left = Math.min.apply(null, list.map(function (e) { return e.x; }));
+    var top = Math.min.apply(null, list.map(function (e) { return e.y; }));
+    var width = Math.max.apply(null, list.map(function (e) { return e.x + e.width; })) - left;
+    var height = Math.max.apply(null, list.map(function (e) { return e.y + e.height; })) - top;
+    if (width > vb.width || height > vb.height) { left = list[0].x; top = list[0].y; width = list[0].width; height = list[0].height; }
+    canvas.viewbox({ x: left + (width - vb.width) / 2, y: top + (height - vb.height) / 2, width: vb.width, height: vb.height });
+  };
+
   var ZOOM_STEP = 1.25, ZOOM_MIN = 0.2, ZOOM_MAX = 4;
 
   var PAN_STEP = 2 / 3;   // fração da largura visível
