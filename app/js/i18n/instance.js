@@ -3,6 +3,19 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Diário': { en: 'Log', fr: 'Journal', de: 'Journal' },
+    'Diário ({n})': { en: 'Log ({n})', fr: 'Journal ({n})', de: 'Journal ({n})' },
+    'Diário de «{name}»': { en: 'Log of "{name}"', fr: 'Journal de «{name}»', de: 'Journal von „{name}“' },
+    'Sem entradas no diário.': { en: 'No log entries.', fr: 'Aucune entrée au journal.', de: 'Keine Journaleinträge.' },
+    'O que aconteceu': { en: 'What happened', fr: 'Ce qui s\'est passé', de: 'Was geschehen ist' },
+    'Notas (opcional)': { en: 'Notes (optional)', fr: 'Notes (facultatif)', de: 'Notizen (optional)' },
+    'Registar': { en: 'Log it', fr: 'Enregistrer', de: 'Eintragen' },
+    'Apagar esta entrada do diário?': { en: 'Delete this log entry?', fr: 'Supprimer cette entrée du journal ?', de: 'Diesen Journaleintrag löschen?' },
+    'Entrada de diário': { en: 'Log entry', fr: 'Entrée de journal', de: 'Journaleintrag' },
+    'Entrada de diário apagada': { en: 'Log entry deleted', fr: 'Entrée de journal supprimée', de: 'Journaleintrag gelöscht' },
+    'Escreva o que aconteceu.': { en: 'Write what happened.', fr: 'Écrivez ce qui s\'est passé.', de: 'Schreiben Sie, was geschehen ist.' },
+    'O texto tem mais de {max} caracteres.': { en: 'The text is longer than {max} characters.', fr: 'Le texte dépasse {max} caractères.', de: 'Der Text ist länger als {max} Zeichen.' },
+    'As notas têm mais de {max} caracteres.': { en: 'The notes are longer than {max} characters.', fr: 'Les notes dépassent {max} caractères.', de: 'Die Notizen sind länger als {max} Zeichen.' },
     '{n}.ª passagem': { en: 'Pass {n}', fr: 'Passage {n}', de: 'Durchlauf {n}' },
     'Data de uma passagem alterada': { en: 'Date of an earlier pass changed', fr: 'Date d\'un passage modifiée', de: 'Datum eines Durchlaufs geändert' },
     'Data do retrabalho': { en: 'Rework date', fr: 'Date de la reprise', de: 'Datum der Nacharbeit' },

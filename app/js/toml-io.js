@@ -28,6 +28,8 @@
   function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date); }
   function obj(v) { return isObj(v) ? v : {}; }
 
+  var JOURNAL_TEXT_MAX = 300;
+
   function checkSchema(raw, what) {
     var s = raw.schema == null ? 1 : raw.schema;
     if (s !== 1) throw new Error(what === 'workflow' ? t('workflow: versão de esquema não suportada ({s})', { s: s }) : t('instância: versão de esquema não suportada ({s})', { s: s }));
@@ -180,6 +182,18 @@
     return out;
   }
 
+  // Entradas do diário de uma atividade: sem id (ou repetido) ou sem texto, a entrada ignora-se
+  function parseJournal(list) {
+    var seen = Object.create(null);
+    return (Array.isArray(list) ? list : []).map(function (raw) {
+      var e = obj(raw), text = Array.from(str(e.text)).slice(0, JOURNAL_TEXT_MAX).join('');
+      var id = str(e.id);
+      if (!id || !text || seen[id]) return null;
+      seen[id] = true;
+      return { id: id, at: dateStr(e.at), by: str(e.by), byName: str(e.by_name), text: text, body: notesStr(e.body) };
+    }).filter(Boolean);
+  }
+
   function parseInstance(text) {
     var raw = T.parse(text);
     checkSchema(raw, 'instância');
@@ -268,6 +282,8 @@
         act.checks[cid] = { checked: c.checked === true, at: dateStr(c.at), uri: str(c.uri), note: str(c.note), value: str(c.value) };
         if (Array.isArray(c.values)) act.checks[cid].values = c.values.map(str);
       });
+      var journal = parseJournal(a.journal);
+      if (journal.length) act.journal = journal;
       inst.activities[aid] = act;
     });
     (Array.isArray(raw.log) ? raw.log : []).forEach(function (e) {
@@ -495,6 +511,15 @@
         if (c.values && c.values.length) cl.push('values = [' + c.values.map(q).join(', ') + ']');
         if (c.note) cl.push(kv('note', q(c.note)));
         blocks.push(cl.join('\n'));
+      });
+      (a.journal || []).slice().sort(function (x, y) { return x.at < y.at ? -1 : x.at > y.at ? 1 : 0; }).forEach(function (e) {
+        var jl = ['[[activities.' + key(aid) + '.journal]]', kv('id', q(e.id))];
+        if (e.at) jl.push(kv('at', dt(e.at)));
+        if (e.by) jl.push(kv('by', q(e.by)));
+        if (e.byName) jl.push(kv('by_name', q(e.byName)));
+        jl.push(kv('text', q(e.text)));
+        if (e.body) jl.push(kv('body', mq(e.body)));
+        blocks.push(jl.join('\n'));
       });
     });
 
