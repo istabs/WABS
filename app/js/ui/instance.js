@@ -45,6 +45,7 @@
       case 'assign': return t('Responsáveis alterados');
       case 'call': return t('Instância chamada ligada');
       case 'uncall': return t('Instância chamada desligada');
+      case 'redate_created': return t('Data de início da instância alterada');
       default: return code;
     }
   }
@@ -780,7 +781,7 @@
         note = +e.note === 1 ? t('{count} órfão removido', { count: e.note }) : t('{count} órfãos removidos', { count: e.note });
       } else if (e.event === 'assign') {
         note = !e.note || e.note === '—' ? t('Sem responsável') : ui.people.names(e.note.split(', '));
-      } else if (e.event === 'redate' || e.event === 'redate_start' || e.event === 'redate_event') {
+      } else if (e.event === 'redate' || e.event === 'redate_start' || e.event === 'redate_event' || e.event === 'redate_created') {
         var pr = /^(\S+) → (\S+)$/.exec(String(e.note || ''));
         if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) {
           var when = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x) ? ui.fmtDay(x) : ui.fmtDate(x); };
@@ -938,6 +939,25 @@
         } }, t('Apagar')));
     }
 
+    // Datas do início da instância e de cada evento de fim alcançado
+    function datesSection() {
+      function row(label, at, dayOnly, attrs, edit) {
+        return h('div', { class: 'note-line' }, label + ': ' + (at ? ui.fmtWhen(at, dayOnly) : '—') + ' ',
+          edit && h('button', Object.assign({ type: 'button', class: 'link small', onclick: edit }, attrs), t('Editar data')));
+      }
+      var ends = Object.keys(d.nodes).map(function (k) { return d.nodes[k]; }).filter(function (n) { return n.kind === 'end' && n.status === 'done'; });
+      return h('div', { class: 'run-dates' },
+        row(t('Início'), inst.created, !!inst.createdDayOnly, { 'data-act': 'redate-created' }, can() && function () {
+          editWhen('setCreated', {}, t('Data de início da instância'), inst.created, !!inst.createdDayOnly);
+        }),
+        ends.map(function (n) {
+          var name = n.name || t('Fim');
+          return row((n.parent ? nameOf(n.parent) + ' › ' : '') + t('Fim') + (n.name ? ' «' + n.name + '»' : ''), n.at, n.atDayOnly, { 'data-redate-end': n.id }, canAct(n) && function () {
+            editWhen('setEndDate', { event: n.id }, t('Data do fim «{name}»', { name: name }), n.at, n.atDayOnly);
+          });
+        }));
+    }
+
     function paintPanel() {
       var top = panelEl.parentNode.scrollTop;
       tree = calledTree({ d: d, graph: graph }, 1, Object.assign(Object.create(null), { [inst.workflow + '/' + inst.id]: true }));
@@ -955,6 +975,7 @@
         d.status === 'done' && !inst.cancelled && h('div', { class: 'banner ok' }, t('Instância concluída.')),
         d.status === 'stuck' && !inst.cancelled && h('div', { class: 'banner warn' }, t('Instância bloqueada: nenhuma atividade ativa e o fim não foi alcançado. Reabra uma atividade ou decisão.')),
         warnings.length > 0 && h('ul', { class: 'banner warn' }, warnings.map(function (m) { return h('li', null, m); })),
+        datesSection(),
         cards,
         activitiesList(),
         orphansSection(),

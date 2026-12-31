@@ -3,6 +3,11 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Data de início da instância alterada': { en: 'Instance start date changed', fr: 'Date de début de l\'instance modifiée', de: 'Startdatum der Instanz geändert' },
+    'Data de início da instância': { en: 'Instance start date', fr: 'Date de début de l\'instance', de: 'Startdatum der Instanz' },
+    'Data do fim «{name}»': { en: 'Date of end "{name}"', fr: 'Date de fin «{name}»', de: 'Enddatum „{name}“' },
+    'Início': { en: 'Start', fr: 'Début', de: 'Beginn' },
+    'Fim': { en: 'End', fr: 'Fin', de: 'Ende' },
     'Abrir a instância chamada': { en: 'Open the called instance', fr: 'Ouvrir l\'instance appelée', de: 'Aufgerufene Instanz öffnen' },
     'Velocidade da reprodução': { en: 'Replay speed', fr: 'Vitesse de lecture', de: 'Wiedergabegeschwindigkeit' },
     'Percurso': { en: 'Replay', fr: 'Parcours', de: 'Verlauf' },

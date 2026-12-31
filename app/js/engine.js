@@ -187,6 +187,7 @@
       if (s.kind === 'activity') { at = s.done; day = s.doneDayOnly; }
       else if (s.kind === 'xor' && s.decision) { at = decisionAt(instance, id); day = !!(instance.gatewayDayOnly || {})[id]; }
       else if (s.kind === 'boundary') { at = s.firedAt; day = s.firedDayOnly; }
+      else if (s.kind === 'end') { at = s.at; day = s.atDayOnly; }
       if (at > out.at) out = { at: at, dayOnly: !!day };
     });
     if (!out.at) out.at = instance.updated || instance.created || '';
@@ -367,7 +368,7 @@
       graph.nodes[sid].children.forEach(function (k) {
         var s = st[k];
         if (s.status !== 'done') return;
-        var x = s.kind === 'activity' ? s.done : s.kind === 'xor' && s.decision ? decisionAt(instance, k) : '';
+        var x = s.kind === 'activity' ? s.done : s.kind === 'xor' && s.decision ? decisionAt(instance, k) : s.kind === 'end' ? (instance.endDates || {})[k] || '' : '';
         if (x > at) at = x;
       });
       return at || instance.created || util.nowIso();
@@ -399,6 +400,30 @@
     // Interior fechado: não corre, mas o que já estava concluído continua a mostrar-se concluído
     Object.keys(st).forEach(function (id) {
       if (st[id].closedBy && st[id].kind === 'activity' && st[id].done) st[id].status = 'done';
+    });
+
+    // Eventos de fim alcançados: `reachedAt` é quando o fluxo lá chegou; `at` é a data indicada à mão, se não for anterior
+    function arrived(id, seen) {
+      var out = { at: '', dayOnly: false };
+      (graph.nodes[id].incoming || []).forEach(function (fid) {
+        if (!takenFlows[fid]) return;
+        var k = graph.flows[fid].source, s = st[k], x = null;
+        if (s.kind === 'start') x = { at: instance.created || '', dayOnly: !!instance.createdDayOnly };
+        else if (s.kind === 'activity' && s.done) x = { at: s.done, dayOnly: s.doneDayOnly };
+        else if (s.kind === 'boundary') x = { at: s.firedAt, dayOnly: s.firedDayOnly };
+        else if (s.kind === 'xor' && s.decision) x = { at: decisionAt(instance, k), dayOnly: !!(instance.gatewayDayOnly || {})[k] };
+        else if (!seen[k]) { seen[k] = true; x = arrived(k, seen); }
+        if (x && x.at > out.at) out = x;
+      });
+      return out;
+    }
+    Object.keys(st).forEach(function (id) {
+      var s = st[id];
+      if (s.kind !== 'end' || s.status !== 'done') return;
+      var x = arrived(id, {}), set = (instance.endDates || {})[id] || '', day = !!(instance.endDayOnly || {})[id];
+      s.reachedAt = x.at; s.reachedDayOnly = !!x.dayOnly;
+      var use = !!set && !(x.at && earlier(set, x.at, day || x.dayOnly));
+      s.at = use ? set : x.at; s.atDayOnly = use ? day : !!x.dayOnly;
     });
 
     var deadlines = computeDeadlines(graph, wfActs, instance, function (id) { return st[id].done; });
@@ -1042,6 +1067,53 @@
     return finish(ctx, 'redate', args.gateway, (old ? logDate(old, oldDayOnly) : '—') + ' → ' + logDate(at, dayOnly));
   }
 
+  function checkedWhen(args) {
+    var at = String(args.at || '');
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || isNaN(Date.parse(at))) throw new Error(t('Data/hora inválida.'));
+    return at;
+  }
+
+  // Data de início da instância (`created`). As atividades que começaram com ela acompanham-na. args: {at, dayOnly?}
+  function setCreated(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var at = checkedWhen(args), dayOnly = !!args.dayOnly, old = instance.created || '', oldDay = !!instance.createdDayOnly;
+    if (at === old && dayOnly === oldDay) return instance;
+    var first = Object.keys(graph.nodes).filter(function (id) { return graph.nodes[id].kind === 'activity' && old && startOf(instance, id) === old; });
+    function notAfter(x, day) { if (x && earlier(x, at, dayOnly || day)) throw new Error(t('O início da instância não pode ser posterior ao que já aconteceu.')); }
+    segments(instance).forEach(function (g) { notAfter(g.end, g.endDayOnly); if (first.indexOf(g.id) < 0) notAfter(g.start, g.startDayOnly); });
+    Object.keys(instance.activities || {}).forEach(function (id) { var f = instance.activities[id]; notAfter(f.done, f.doneDayOnly); });
+    Object.keys(instance.gateways || {}).forEach(function (id) { notAfter(decisionAt(instance, id), (instance.gatewayDayOnly || {})[id]); });
+    Object.keys(instance.boundaries || {}).forEach(function (id) { notAfter(instance.boundaries[id], (instance.boundaryDayOnly || {})[id]); });
+    var ctx = begin(instance, args);
+    ctx.inst.created = at;
+    if (dayOnly) ctx.inst.createdDayOnly = true; else delete ctx.inst.createdDayOnly;
+    first.forEach(function (id) {
+      var a = factsOf(ctx.inst, id);
+      a.started = at;
+      if (dayOnly) a.startedDayOnly = true; else delete a.startedDayOnly;
+    });
+    return finish(ctx, 'redate_created', '', (old ? logDate(old, oldDay) : '—') + ' → ' + logDate(at, dayOnly));
+  }
+
+  // Data de um evento de fim já alcançado; não pode ser anterior à chegada do fluxo. args: {event, at, dayOnly?}
+  function setEndDate(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var n = graph.nodes[args.event];
+    if (!n || n.kind !== 'end') throw new Error(t('Evento de fim inexistente: {id}', { id: args.event }));
+    notClosed(graph, instance, args.event);
+    var s = derive(graph, workflow, instance, args.called).nodes[args.event];
+    if (s.status !== 'done') throw new Error(t('Este evento de fim ainda não foi alcançado.'));
+    var at = checkedWhen(args), dayOnly = !!args.dayOnly;
+    if (at === s.at && dayOnly === s.atDayOnly) return instance;
+    if (s.reachedAt && earlier(at, s.reachedAt, dayOnly || s.reachedDayOnly)) throw new Error(t('A data do fim não pode ser anterior à chegada do fluxo.'));
+    var ctx = begin(instance, args);
+    ctx.inst.endDates = ctx.inst.endDates || {};
+    ctx.inst.endDates[args.event] = at;
+    if (dayOnly) { ctx.inst.endDayOnly = ctx.inst.endDayOnly || {}; ctx.inst.endDayOnly[args.event] = true; }
+    else if (ctx.inst.endDayOnly) delete ctx.inst.endDayOnly[args.event];
+    return finish(ctx, 'redate', args.event, (s.at ? logDate(s.at, s.atDayOnly) : '—') + ' → ' + logDate(at, dayOnly));
+  }
+
   function cancel(graph, workflow, instance, args) {
     notCancelled(instance);
     var ctx = begin(instance, args);
@@ -1308,7 +1380,8 @@
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
     complete: complete, fireBoundary: fireBoundary, setFired: setFired, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
     reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes, setDescription: setDescription,
-    setAssignees: setAssignees, setCalled: setCalled, clearCalled: clearCalled
+    setAssignees: setAssignees, setCalled: setCalled, clearCalled: clearCalled,
+    setCreated: setCreated, setEndDate: setEndDate
   };
   var actions = {};
   Object.keys(rawActions).forEach(function (name) {

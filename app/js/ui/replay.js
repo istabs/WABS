@@ -76,6 +76,7 @@
       if (n.kind === 'xor') at = ms(E.decisionAt(inst, id));
       else if (n.kind === 'boundary') at = ms((inst.boundaries || {})[id]);
       else if (n.kind === 'start' && !n.parent) at = ms(inst.created);
+      else if (n.kind === 'end') at = ms((inst.endDates || {})[id]);
       return { arrive: at, leave: at };
     }
     all = all.filter(function (v) { return v !== null; });
