@@ -148,6 +148,38 @@
     return wf;
   }
 
+  // Passagens anteriores de um ciclo, como estavam no momento do retrabalho. Entradas sem data, gateway ou fluxo são ignoradas.
+  function parsePass(raw) {
+    var p = obj(raw), out = { at: dateStr(p.at), gateway: str(p.gateway), flow: str(p.flow), activities: {}, gateways: {}, boundaries: {} };
+    if (!out.at || !out.gateway || !out.flow) return null;
+    if (p.at_day_only === true) out.atDayOnly = true;
+    var acts = obj(p.activities);
+    Object.keys(acts).forEach(function (id) {
+      var a = obj(acts[id]), x = { started: dateStr(a.started), done: dateStr(a.done) };
+      if (x.started && a.started_day_only === true) x.startedDayOnly = true;
+      if (x.done && a.done_day_only === true) x.doneDayOnly = true;
+      if (a.forced === true) x.forced = true;
+      if (a.skipped === true) x.skipped = true;
+      if (x.done && a.auto === true) x.auto = true;
+      if (x.started || x.done) out.activities[id] = x;
+    });
+    var gws = obj(p.gateways);
+    Object.keys(gws).forEach(function (id) {
+      var g = obj(gws[id]);
+      if (!str(g.flow)) return;
+      var x = out.gateways[id] = { flow: str(g.flow), at: dateStr(g.at) };
+      if (x.at && g.day_only === true) x.dayOnly = true;
+    });
+    var bds = obj(p.boundaries), bdo = obj(p.boundary_day_only);
+    Object.keys(bds).forEach(function (id) {
+      var at = dateStr(bds[id]);
+      if (!at) return;
+      out.boundaries[id] = at;
+      if (bdo[id] === true) (out.boundaryDayOnly = out.boundaryDayOnly || {})[id] = true;
+    });
+    return out;
+  }
+
   function parseInstance(text) {
     var raw = T.parse(text);
     checkSchema(raw, 'instância');
@@ -180,6 +212,8 @@
         days.forEach(function (b) { inst.boundaryDayOnly[b] = true; });
       }
     }
+    var passes = (Array.isArray(raw.passes) ? raw.passes : []).map(parsePass).filter(Boolean);
+    if (passes.length) inst.passes = passes;
     // datas de eventos de fim indicadas à mão
     var eds = obj(raw.end_dates);
     if (Object.keys(eds).length) {
@@ -462,6 +496,34 @@
         if (c.note) cl.push(kv('note', q(c.note)));
         blocks.push(cl.join('\n'));
       });
+    });
+
+    (inst.passes || []).forEach(function (p) {
+      var l = ['[[passes]]', kv('at', dt(p.at))];
+      if (p.atDayOnly) l.push('at_day_only = true');
+      l.push(kv('gateway', q(p.gateway)), kv('flow', q(p.flow)));
+      blocks.push(l.join('\n'));
+      Object.keys(p.activities || {}).forEach(function (id) {
+        var a = p.activities[id], al = ['[passes.activities.' + key(id) + ']'];
+        if (a.started) al.push(kv('started', dt(a.started)));
+        if (a.started && a.startedDayOnly) al.push('started_day_only = true');
+        if (a.done) al.push(kv('done', dt(a.done)));
+        if (a.done && a.doneDayOnly) al.push('done_day_only = true');
+        if (a.forced) al.push('forced = true');
+        if (a.skipped) al.push('skipped = true');
+        if (a.done && a.auto) al.push('auto = true');
+        blocks.push(al.join('\n'));
+      });
+      Object.keys(p.gateways || {}).forEach(function (id) {
+        var g = p.gateways[id], gl = ['[passes.gateways.' + key(id) + ']', kv('flow', q(g.flow))];
+        if (g.at) gl.push(kv('at', dt(g.at)));
+        if (g.at && g.dayOnly) gl.push('day_only = true');
+        blocks.push(gl.join('\n'));
+      });
+      var bk = Object.keys(p.boundaries || {});
+      if (bk.length) blocks.push(['[passes.boundaries]'].concat(bk.map(function (b) { return kv(key(b), dt(p.boundaries[b])); })).join('\n'));
+      var bdk = bk.filter(function (b) { return (p.boundaryDayOnly || {})[b]; });
+      if (bdk.length) blocks.push(['[passes.boundary_day_only]'].concat(bdk.map(function (b) { return kv(key(b), 'true'); })).join('\n'));
     });
 
     (inst.log || []).forEach(function (e) {

@@ -46,6 +46,7 @@
       case 'call': return t('Instância chamada ligada');
       case 'uncall': return t('Instância chamada desligada');
       case 'redate_created': return t('Data de início da instância alterada');
+      case 'redate_pass': return t('Data de uma passagem alterada');
       default: return code;
     }
   }
@@ -781,7 +782,7 @@
         note = +e.note === 1 ? t('{count} órfão removido', { count: e.note }) : t('{count} órfãos removidos', { count: e.note });
       } else if (e.event === 'assign') {
         note = !e.note || e.note === '—' ? t('Sem responsável') : ui.people.names(e.note.split(', '));
-      } else if (e.event === 'redate' || e.event === 'redate_start' || e.event === 'redate_event' || e.event === 'redate_created') {
+      } else if (e.event === 'redate' || e.event === 'redate_start' || e.event === 'redate_event' || e.event === 'redate_created' || e.event === 'redate_pass') {
         var pr = /^(\S+) → (\S+)$/.exec(String(e.note || ''));
         if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) {
           var when = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x) ? ui.fmtDay(x) : ui.fmtDate(x); };
@@ -958,6 +959,47 @@
         }));
     }
 
+    var passesOpen = false;
+    // As passagens anteriores de um ciclo, com todas as datas editáveis
+    function passesSection() {
+      var passes = inst.passes || [];
+      if (!passes.length) return null;
+      function date(label, at, dayOnly, k, kind, id, title) {
+        return h('span', { class: 'pass-date' }, label ? label + ' ' : '', at ? ui.fmtWhen(at, !!dayOnly) : '—', ' ',
+          can() && h('button', { type: 'button', class: 'link small', 'data-pass-date': k + ':' + kind + ':' + (id || ''), onclick: function () {
+            editWhen('setPassDate', { pass: k, kind: kind, id: id }, title, at, !!dayOnly);
+          } }, t('Editar data')));
+      }
+      return h('details', { class: 'passes', open: passesOpen, ontoggle: function (e) { passesOpen = e.target.open; } },
+        h('summary', null, t('Passagens anteriores') + ' (' + passes.length + ')'),
+        passes.map(function (p, i) {
+          var k = i + 1, rows = [];
+          Object.keys(p.activities).sort(function (a, b) { var x = p.activities[a], y = p.activities[b]; return (x.started || x.done) < (y.started || y.done) ? -1 : 1; })
+            .forEach(function (id) {
+              var a = p.activities[id], name = nameOf(id);
+              rows.push(h('li', null, h('strong', null, name), a.skipped ? ' (' + t('Saltada') + ')' : a.forced ? ' (' + t('Forçada') + ')' : '', h('div', null,
+                date(t('Início'), a.started, a.startedDayOnly, k, 'start', id, t('Data de início de «{name}»', { name: name })),
+                a.done && date(t('Fim'), a.done, a.doneDayOnly, k, 'done', id, t('Data de conclusão de «{name}»', { name: name })))));
+            });
+          Object.keys(p.gateways).forEach(function (id) {
+            var g = p.gateways[id], name = nameOf(id), f = graph.flows[g.flow];
+            rows.push(h('li', null, h('strong', null, '◇ ' + name), f ? ' → ' + (f.name || nameOf(f.target)) : '',
+              h('div', null, date('', g.at, g.dayOnly, k, 'gateway', id, t('Data da decisão de «{name}»', { name: name })))));
+          });
+          Object.keys(p.boundaries).forEach(function (id) {
+            var name = nameOf(id);
+            rows.push(h('li', null, h('strong', null, '⚡ ' + name),
+              h('div', null, date('', p.boundaries[id], (p.boundaryDayOnly || {})[id], k, 'boundary', id, t('Data do evento «{name}»', { name: name })))));
+          });
+          var f = graph.flows[p.flow];
+          return h('div', { class: 'pass' },
+            h('h4', null, t('{n}.ª passagem', { n: k })),
+            h('div', { class: 'note-line small' }, '↺ ' + nameOf(p.gateway) + (f ? ' → ' + (f.name || nameOf(f.target)) : '') + ': ',
+              date('', p.at, p.atDayOnly, k, 'rework', '', t('Data do retrabalho'))),
+            h('ul', null, rows));
+        }));
+    }
+
     function paintPanel() {
       var top = panelEl.parentNode.scrollTop;
       tree = calledTree({ d: d, graph: graph }, 1, Object.assign(Object.create(null), { [inst.workflow + '/' + inst.id]: true }));
@@ -978,6 +1020,7 @@
         datesSection(),
         cards,
         activitiesList(),
+        passesSection(),
         orphansSection(),
         deliverablesSection(),
         ganttSection(),

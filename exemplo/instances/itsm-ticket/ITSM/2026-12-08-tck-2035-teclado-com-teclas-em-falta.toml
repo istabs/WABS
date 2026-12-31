@@ -64,6 +64,23 @@ at = 2026-12-10T10:00:00Z
 checked = true
 at = 2026-12-10T10:00:00Z
 
+[[passes]]
+at = 2026-12-10T10:05:00Z
+gateway = "Gateway_Confirma"
+flow = "Flow_Confirma_N2"
+
+[passes.activities.Activity_N2]
+started = 2026-12-08T10:05:00Z
+done = 2026-12-09T11:00:00Z
+
+[passes.activities.Activity_Validar]
+started = 2026-12-09T11:05:00Z
+done = 2026-12-10T10:00:00Z
+
+[passes.gateways.Gateway_Change]
+flow = "Flow_Change_Validar"
+at = 2026-12-09T11:05:00Z
+
 [[log]]
 at = 2026-12-08T09:00:00Z
 event = "create"

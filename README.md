@@ -119,6 +119,7 @@ opens the sub-process in the diagram; the breadcrumb at the top of the diagram g
 view to follow it. Parallel branches are shown one after the other. Dragging the diagram stops the view from following. The selector next to it sets the speed (0.5× to 4×), also while it runs, and **Stop** ends the replay.
 A timeline across the bottom of the diagram shows the date the token is at, with a bar for each activity; the longer an activity took, the longer the token
 stays on it. It stays after the replay ends, until you close it (×).
+With loops, the token walks each pass with its own dates and goes back along the loop flow (see **Loops**).
 
 Above the cards, **Start** shows when the case began and **End** when each reached end event was reached; **Edit date** changes them
 (`created`, `end_dates` in the `.toml`). Changing the start moves the activities that began with the instance and the deadlines counted from it;
@@ -328,6 +329,17 @@ uri = "https://drive.example.com/joao/id.pdf"   # this instance's document
 called = { workflow = "itsm-ticket", instance = "2026-12-02-new-account" }
 called_past = [{ workflow = "itsm-ticket", instance = "2026-12-01-new-account" }]   # earlier passes of a loop
 
+[[passes]]                                      # one per loop taken: what it reopened, as it was
+at = 2026-12-05T10:00:00Z                       # when the loop was taken
+gateway = "Gateway_Valid"
+flow = "Flow_Nao"
+[passes.activities.Activity_Docs]
+started = 2026-12-01T09:00:00Z
+done = 2026-12-04T17:00:00Z
+[passes.gateways.Gateway_Other]                 # decisions inside the loop; [passes.boundaries] has the fired events
+flow = "Flow_Sim"
+at = 2026-12-04T18:00:00Z
+
 [[log]]                                         # history, always at the end
 at = 2026-12-02T10:00:00Z
 event = "complete"
@@ -405,7 +417,13 @@ a real instance of that workflow, with its own deliverables, dates, assignees an
 
 **Loops.** Draw a loop with a flow that goes back from an exclusive gateway. Choosing it reopens the activities in the loop:
 their ticks, values and links are kept, the decisions inside the loop are erased and each activity has to be completed again.
-There is no limit or counter of passes; the history records each one. Deadlines are recalculated, not restarted.
+There is no limit of passes. Deadlines are recalculated, not restarted.
+
+Each time a loop is taken, the pass is **saved as it was** (`[[passes]]` in the `.toml`): the dates of the activities, decisions and boundary
+events that the loop reopens, with the corrections made until then. **Replay** and the **Timeline** read these records, not the history, so
+**Reopen**, **Change decision** and date edits are corrections that add nothing to the path. Under **Earlier passes** every date of a saved
+pass can be edited; a start cannot be after its completion, nor anything in a pass after the rework that closed it. Deliverable ticks and
+values are not saved per pass. Loops taken before passes were saved have no record: the timeline still shows their periods, the replay does not repeat them.
 
 **Not supported** (the app warns you):
 

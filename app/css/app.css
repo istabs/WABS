@@ -299,3 +299,9 @@ details.log li.of-called { border-left: 3px solid var(--line); padding-left: 6px
 .replay-axis { position: relative; height: 16px; color: var(--muted); }
 .replay-axis span { position: absolute; white-space: nowrap; }
 .replay-timeline .replay-close { position: absolute; top: 4px; right: 6px; font-size: 18px; line-height: 1; }
+
+/* passagens anteriores de um ciclo */
+.pass h4 { margin: 10px 0 2px; font-size: 13px; }
+.pass ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+.pass li { margin: 4px 0; }
+.pass-date { display: inline-block; margin-right: 12px; }

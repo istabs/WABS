@@ -3,6 +3,9 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    '{n}.ª passagem': { en: 'Pass {n}', fr: 'Passage {n}', de: 'Durchlauf {n}' },
+    'Data de uma passagem alterada': { en: 'Date of an earlier pass changed', fr: 'Date d\'un passage modifiée', de: 'Datum eines Durchlaufs geändert' },
+    'Data do retrabalho': { en: 'Rework date', fr: 'Date de la reprise', de: 'Datum der Nacharbeit' },
     'Data de início da instância alterada': { en: 'Instance start date changed', fr: 'Date de début de l\'instance modifiée', de: 'Startdatum der Instanz geändert' },
     'Data de início da instância': { en: 'Instance start date', fr: 'Date de début de l\'instance', de: 'Startdatum der Instanz' },
     'Data do fim «{name}»': { en: 'Date of end "{name}"', fr: 'Date de fin «{name}»', de: 'Enddatum „{name}“' },

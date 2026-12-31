@@ -992,6 +992,47 @@
     return seen;
   }
 
+  // Atividades e gateways do ciclo que o retrabalho de `gid` para `target` reabre
+  function loopNodes(graph, gid, target) {
+    var back = reach(graph, gid, false), fwd = reach(graph, target, true);
+    return Object.keys(fwd).filter(function (id) { return back[id] || id === gid; });
+  }
+
+  // Registo da passagem que o retrabalho vai apagar: o estado final (com as correções feitas) do que é reaberto.
+  // `d` é a derivação antes do retrabalho; `at` o momento dele.
+  function passRecord(graph, instance, d, ids, gid, flow, at) {
+    var pass = { at: at, gateway: gid, flow: flow, activities: {}, gateways: {}, boundaries: {} };
+    var fresh = splitPasses(instance, d).current;   // sem o histórico das passagens já guardadas
+    function activity(id) {
+      var f = (instance.activities || {})[id] || {}, s = d.nodes[id], x = { started: '', done: f.done || (s.auto && s.done) || '' };
+      if (x.done || s.status === 'active' || s.status === 'waiting') {
+        var start = startOf(fresh, id);
+        if (start && !(x.done && start > x.done)) x.started = start;
+      }
+      if (x.started && f.started && f.startedDayOnly) x.startedDayOnly = true;
+      if (x.done && (f.done ? f.doneDayOnly : s.doneDayOnly)) x.doneDayOnly = true;
+      if (x.done && !f.done) x.auto = true;   // concluída pelo interior ou pela instância chamada
+      if (x.done && f.forced) x.forced = true;
+      if (x.done && f.skipped) x.skipped = true;
+      if (x.started || x.done) pass.activities[id] = x;
+      firedOf(graph, instance, id).forEach(function (b) {
+        pass.boundaries[b.id] = b.at;
+        if (b.dayOnly) (pass.boundaryDayOnly = pass.boundaryDayOnly || {})[b.id] = true;
+      });
+      if (graph.nodes[id].follow) graph.nodes[id].children.forEach(node);
+    }
+    function node(id) {
+      var kind = graph.nodes[id].kind, flowId = (instance.gateways || {})[id];
+      if (kind === 'activity') activity(id);
+      if (kind === 'xor' && flowId) {
+        var x = pass.gateways[id] = { flow: flowId, at: decisionAt(instance, id) };
+        if (x.at && (instance.gatewayDayOnly || {})[id]) x.dayOnly = true;
+      }
+    }
+    ids.forEach(node);
+    return pass;
+  }
+
   /*
    * Decisão num gateway exclusivo que aguarda decisão.
    * Se o fluxo escolhido volta a um nó já alcançado que está num ciclo com o gateway (retrabalho),
@@ -1009,9 +1050,9 @@
     var ctx = begin(instance, args);
     var back = reach(graph, g.id, false);
     if (d.nodes[target].reached && back[target]) {
-      var fwd = reach(graph, target, true);
-      Object.keys(fwd).forEach(function (id) {
-        if (!(back[id] || id === g.id)) return;
+      var loop = loopNodes(graph, g.id, target);
+      ctx.inst.passes = (ctx.inst.passes || []).concat(passRecord(graph, instance, d, loop, g.id, args.flow, ctx.now));
+      loop.forEach(function (id) {
         var kind = graph.nodes[id].kind;
         if (kind === 'activity') resetActivity(graph, ctx.inst, id);
         if (kind === 'xor') clearDecision(ctx.inst, id);
@@ -1112,6 +1153,51 @@
     if (dayOnly) { ctx.inst.endDayOnly = ctx.inst.endDayOnly || {}; ctx.inst.endDayOnly[args.event] = true; }
     else if (ctx.inst.endDayOnly) delete ctx.inst.endDayOnly[args.event];
     return finish(ctx, 'redate', args.event, (s.at ? logDate(s.at, s.atDayOnly) : '—') + ' → ' + logDate(at, dayOnly));
+  }
+
+  // Corrige uma data de uma passagem guardada. O que a compõe não muda.
+  // args: {pass: 1.., kind: 'start'|'done'|'gateway'|'boundary'|'rework', id?, at, dayOnly?}
+  // O início não fica depois da conclusão, e nada na passagem fica depois do momento do retrabalho.
+  function setPassDate(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var pass = (instance.passes || [])[args.pass - 1], gone = t('Essa passagem não tem essa data.');
+    if (!pass) throw new Error(gone);
+    var at = checkedWhen(args), dayOnly = !!args.dayOnly, kind = args.kind, id = args.id;
+    var ctx = begin(instance, args), p = ctx.inst.passes[args.pass - 1], old = '', oldDay = false;
+    function after(a, aDay, b, bDay) { return !!a && !!b && earlier(b, a, aDay || bDay); }
+    function inPass(x, day) { if (after(x, day, p.at, p.atDayOnly)) throw new Error(t('Nada numa passagem pode ser posterior ao retrabalho que a fechou.')); }
+    function flag(obj, key, on) { if (on) obj[key] = true; else delete obj[key]; }
+    if (kind === 'start' || kind === 'done') {
+      var a = p.activities[id];
+      if (!a || (kind === 'done' && !a.done)) throw new Error(gone);
+      var key = kind === 'start' ? 'started' : 'done';
+      old = a[key]; oldDay = !!a[key + 'DayOnly'];
+      a[key] = at; flag(a, key + 'DayOnly', dayOnly);
+      if (after(a.started, a.startedDayOnly, a.done, a.doneDayOnly)) throw new Error(t('O início não pode ser posterior à conclusão.'));
+      inPass(at, dayOnly);
+    } else if (kind === 'gateway') {
+      var g = p.gateways[id];
+      if (!g) throw new Error(gone);
+      old = g.at; oldDay = !!g.dayOnly;
+      g.at = at; flag(g, 'dayOnly', dayOnly);
+      inPass(at, dayOnly);
+    } else if (kind === 'boundary') {
+      if (!p.boundaries[id]) throw new Error(gone);
+      old = p.boundaries[id]; oldDay = !!(p.boundaryDayOnly || {})[id];
+      p.boundaries[id] = at;
+      p.boundaryDayOnly = p.boundaryDayOnly || {};
+      flag(p.boundaryDayOnly, id, dayOnly);
+      if (!Object.keys(p.boundaryDayOnly).length) delete p.boundaryDayOnly;
+      inPass(at, dayOnly);
+    } else if (kind === 'rework') {
+      old = p.at; oldDay = !!p.atDayOnly; id = p.gateway;
+      p.at = at; flag(p, 'atDayOnly', dayOnly);
+      Object.keys(p.activities).forEach(function (k) { var x = p.activities[k]; inPass(x.started, x.startedDayOnly); inPass(x.done, x.doneDayOnly); });
+      Object.keys(p.gateways).forEach(function (k) { inPass(p.gateways[k].at, p.gateways[k].dayOnly); });
+      Object.keys(p.boundaries).forEach(function (k) { inPass(p.boundaries[k], (p.boundaryDayOnly || {})[k]); });
+    } else throw new Error(gone);
+    if (at === old && dayOnly === oldDay) return instance;
+    return finish(ctx, 'redate_pass', id, (old ? logDate(old, oldDay) : '—') + ' → ' + logDate(at, dayOnly));
   }
 
   function cancel(graph, workflow, instance, args) {
@@ -1291,59 +1377,173 @@
     return out;
   }
 
+  /*
+   * Passagens guardadas de um ciclo: a instância sem os eventos do histórico que já estão nelas, e os períodos de cada uma
+   * {atividade: [segmentos]}. Os `passes` correspondem aos últimos retrabalhos do histórico, pela ordem (as datas deles
+   * podem ter sido corrigidas; os retrabalhos anteriores à existência dos registos ficam como estão no histórico).
+   */
+  function splitPasses(instance, d) {
+    var passes = instance.passes || [], log = instance.log || [], past = {};
+    if (!passes.length) return { current: instance, past: past, older: '' };
+    var reworks = [];
+    log.forEach(function (e, k) { if (e.event === 'rework') reworks.push(k); });
+    // o que está antes do último retrabalho sem registo fica como o histórico o tem
+    var from = reworks.length > passes.length ? reworks[reworks.length - passes.length - 1] : -1;
+    reworks = reworks.slice(-passes.length);
+    var cut = {};   // atividade -> posição no histórico do último retrabalho que a arquivou
+    passes.forEach(function (p, i) {
+      var k = reworks[i - (passes.length - reworks.length)];
+      Object.keys(p.activities).forEach(function (id) {
+        var a = p.activities[id];
+        if (k !== undefined) cut[id] = k;
+        (past[id] = past[id] || []).push({ id: id, pass: i + 1, start: a.started || a.done, end: a.done || p.at,
+          kind: !a.done ? 'restart' : a.skipped ? 'skip' : a.forced ? 'force' : 'complete',
+          startDayOnly: !!(a.started ? a.startedDayOnly : a.doneDayOnly), endDayOnly: !!(a.done ? a.doneDayOnly : p.atDayOnly) });
+      });
+    });
+    // em curso sem ter recomeçado depois do retrabalho (não foi interrompida por ele): o período é o atual
+    Object.keys(cut).forEach(function (id) {
+      var restarted = log.some(function (e, k) { return k > cut[id] && e.event === 'start' && e.element === id; });
+      if (!restarted && d.nodes[id] && d.nodes[id].status === 'active') delete cut[id];
+    });
+    var current = Object.assign({}, instance, { log: log.filter(function (e, k) { return !(k > from && k < cut[e.element]); }) });
+    return { current: current, past: past, older: from >= 0 ? log[from].at : '' };
+  }
+
   // Dados para o gráfico de Gantt: uma linha por atividade (sequência do fluxo), com os respetivos segmentos
   function timeline(graph, workflow, instance, now, called) {
-    var segs = segments(instance), d = derive(graph, workflow, instance, called);
+    var d = derive(graph, workflow, instance, called), split = splitPasses(instance, d), segs = segments(split.current);
+    var past = split.past, now2 = (instance.passes || []).length + 1;
     // chamada que terminou sem que nada tenha ainda sido feito nesta instância: o período fecha na conclusão derivada
     segs.forEach(function (g) { var n = d.nodes[g.id]; if (!g.end && n && n.calls && n.auto) { g.end = n.done; g.kind = 'complete'; } });
     var t0 = instance.created || '', end = now || util.nowIso();
     // fora do caminho: o fluxo não passou pela atividade nem vai passar (ex.: ramo que a decisão deixou de seguir),
     // mesmo que tenha ficado registada como concluída
     var onPath = function (id) { return d.nodes[id].reached || d.nodes[id].reachable; };
-    var rows = flowOrder(graph).filter(function (id) { return graph.nodes[id].kind === 'activity' && onPath(id); }).map(function (id) {
+    var rows = flowOrder(graph).filter(function (id) { return graph.nodes[id].kind === 'activity' && (onPath(id) || past[id]); }).map(function (id) {
       // só o que foi ou está a ser realizado: sem saltos, nem períodos por fechar de atividades que já não estão ativas
-      var mine = segs.filter(function (g) { return g.id === id && g.kind !== 'skip' && (g.end || d.nodes[id].status === 'active'); }), last = mine[mine.length - 1];
+      var mine = onPath(id) ? segs.filter(function (g) { return g.id === id && g.kind !== 'skip' && (g.end || d.nodes[id].status === 'active'); }) : [], last = mine[mine.length - 1];
       if (d.nodes[id].auto && last && last.end) last.end = d.nodes[id].done;
+      // passagem de cada período: 1.. as guardadas, a seguinte é a atual, 0 as anteriores aos registos
+      if (instance.passes) mine.forEach(function (g) { g.pass = split.older && g.end && g.end <= split.older ? 0 : now2; });
+      if (past[id]) mine = past[id].filter(function (g) { return g.kind !== 'skip'; }).concat(mine).sort(function (a, b) { return Date.parse(a.start) - Date.parse(b.start); });
       var row = { id: id, name: graph.nodes[id].name || id, status: d.nodes[id].status, segments: mine };
       if (graph.nodes[id].parent) row.parent = graph.nodes[id].parent;
       return row;
     }).filter(function (r) { return r.segments.length; });
-    segs.forEach(function (g) { if (g.start && (!t0 || g.start < t0)) t0 = g.start; if (g.end && g.end > end && instance.cancelled) end = g.end; });
+    var all = segs;
+    Object.keys(past).forEach(function (id) { all = all.concat(past[id]); });
+    all.forEach(function (g) { if (g.start && (!t0 || g.start < t0)) t0 = g.start; if (g.end && g.end > end && instance.cancelled) end = g.end; });
     return { start: t0, end: end, rows: rows };
+  }
+
+  // A instância como estava antes do retrabalho que fechou `pass`: o ciclo com os factos do registo, o resto como está.
+  // Aplica-se do último retrabalho para o primeiro.
+  function rewind(graph, instance, pass) {
+    var inst = clone(instance), set = {};
+    ['activities', 'gateways', 'gatewayDates', 'gatewayDayOnly', 'boundaries', 'boundaryDayOnly', 'endDates'].forEach(function (k) { inst[k] = inst[k] || {}; });
+    function add(id) {
+      if (set[id] || !graph.nodes[id]) return;
+      set[id] = true;
+      (graph.nodes[id].children || []).forEach(add);
+    }
+    if (validPass(graph, pass)) loopNodes(graph, pass.gateway, graph.flows[pass.flow].target).forEach(add);
+    Object.keys(pass.activities).concat(Object.keys(pass.gateways)).forEach(add);
+    Object.keys(set).forEach(function (id) {
+      var kind = graph.nodes[id].kind, a = pass.activities[id], g = pass.gateways[id];
+      if (kind === 'activity') {
+        clearBoundaries(graph, inst, id);
+        var f = inst.activities[id] = { done: '', forced: false, skipped: false, checks: (inst.activities[id] || {}).checks || {} };
+        if (a && a.started) { f.started = a.started; f.startedDayOnly = !!a.startedDayOnly; }
+        // um sub-processo que terminou pelo interior volta a terminar por ele
+        if (a && a.done && !(a.auto && graph.nodes[id].follow)) { f.done = a.done; f.doneDayOnly = !!a.doneDayOnly; f.forced = !!a.forced; f.skipped = !!a.skipped; }
+      }
+      if (kind === 'xor') {
+        clearDecision(inst, id);
+        if (g) { inst.gateways[id] = g.flow; if (g.at) inst.gatewayDates[id] = g.at; if (g.dayOnly) inst.gatewayDayOnly[id] = true; }
+      }
+      if (kind === 'end') delete inst.endDates[id];
+    });
+    Object.keys(pass.boundaries).forEach(function (id) {
+      if (!graph.nodes[id]) return;
+      inst.boundaries[id] = pass.boundaries[id];
+      if ((pass.boundaryDayOnly || {})[id]) inst.boundaryDayOnly[id] = true;
+    });
+    inst.log = (inst.log || []).filter(function (e) { return !set[e.element]; });   // as datas são as do registo
+    return inst;
+  }
+
+  // O gateway e o fluxo do retrabalho ainda existem no diagrama?
+  function validPass(graph, p) { return !!graph.nodes[p.gateway] && !!graph.flows[p.flow] && graph.flows[p.flow].source === p.gateway; }
+
+  // Nós que o token pode voltar a percorrer depois de um retrabalho: os do ciclo, também pelos eventos de fronteira e por dentro
+  function againNodes(graph, gid, target) {
+    var back = reach(graph, gid, false), out = {}, seen = {}, stack = [target];
+    var hosted = {};
+    Object.keys(graph.nodes).forEach(function (id) { var h = graph.nodes[id].attachedTo; if (h) (hosted[h] = hosted[h] || []).push(id); });
+    function add(id) {
+      if (out[id]) return;
+      out[id] = true;
+      (graph.nodes[id].children || []).forEach(add);
+      (hosted[id] || []).forEach(add);
+    }
+    seen[target] = true;
+    while (stack.length) {
+      var id = stack.pop();
+      if (back[id]) add(id);
+      graph.nodes[id].outgoing.map(function (f) { return graph.flows[f].target; }).concat(hosted[id] || []).forEach(function (k) {
+        if (!seen[k]) { seen[k] = true; stack.push(k); }
+      });
+    }
+    return out;
   }
 
   /*
    * Percurso de um token do arranque à atividade atual, pelos fluxos que a instância seguiu.
-   *   { steps: [{ via, from, to, flow? }], current: [ids] }
+   *   { steps: [{ via, from, to, flow?, pass, arrive, leave, rework? }], current: [ids] }
    * via: start | flow | boundary (da atividade para o evento disparado) | enter/exit (interior de um sub-processo) | jump
    * O token é um só: os ramos paralelos seguem-se um após outro, o que leva à atividade atual no fim. Quando um ramo
    * acaba (na junção que espera pelos outros, num fim, numa atividade em curso), o passo seguinte parte de outro
    * sítio (`from` não é o `to` anterior). `current`: onde o fluxo está parado (vazio se chegou ao fim).
+   * Ciclos: cada passagem guardada (`passes`) percorre-se até ao gateway do retrabalho; o passo `rework` segue o fluxo que
+   * volta atrás e daí repete-se só o que está no ciclo. `pass`: 1.. (a última é a atual), como em timeline().
+   * arrive/leave: datas (ISO) de chegada e saída nessa passagem; '' se o elemento não tem data própria, ou ainda em curso.
    */
   function route(graph, workflow, instance, called) {
-    var d = derive(graph, workflow, instance, called), st = d.nodes, ids = Object.keys(st);
-    var steps = [], pos = '', visited = {}, arrived = {};
+    var now = derive(graph, workflow, instance, called), ids = Object.keys(now.nodes);
+    var steps = [], pos = '', visited = {}, arrived = {}, exited = {};
     // um sub-processo seguido não conta: o token está no interior
-    function stopped(status) { return ids.filter(function (id) { return st[id].status === status && !graph.nodes[id].follow; }); }
+    function stopped(status) { return ids.filter(function (id) { return now.nodes[id].status === status && !graph.nodes[id].follow; }); }
     var current = stopped('active');
     if (!current.length) current = stopped('waiting');
-    var isCurrent = {};
-    current.forEach(function (id) { isCurrent[id] = true; });
+
+    // As vistas a percorrer, por ordem: o estado antes de cada retrabalho e, no fim, o atual. goal: onde cada uma acaba
+    var passes = instance.passes || [], inst = splitPasses(instance, now).current, goal = {};
+    current.forEach(function (id) { goal[id] = true; });
+    var views = [{ inst: inst, d: now, goal: goal, pass: passes.length + 1 }];
+    for (var k = passes.length - 1; k >= 0; k--) {
+      inst = rewind(graph, inst, passes[k]);
+      if (!validPass(graph, passes[k])) continue;
+      goal = {};
+      goal[passes[k].gateway] = true;
+      views.unshift({ inst: inst, d: derive(graph, workflow, inst, called), goal: goal, pass: k + 1, rework: passes[k] });
+    }
+    var view = views[0], st = view.d.nodes;
 
     function exits(id) {
       var n = graph.nodes[id], out = [];
       if (n.follow) innerStarts(graph, id).forEach(function (k) { if (st[k].reached) out.push({ via: 'enter', from: id, to: k }); });
       if (n.kind === 'activity') ids.forEach(function (b) { if (st[b].attachedTo === id && st[b].reached) out.push({ via: 'boundary', from: id, to: b }); });
-      n.outgoing.forEach(function (f) { if (d.takenFlows[f]) out.push({ via: 'flow', from: id, to: graph.flows[f].target, flow: f }); });
+      n.outgoing.forEach(function (f) { if (view.d.takenFlows[f]) out.push({ via: 'flow', from: id, to: graph.flows[f].target, flow: f }); });
       return out;
     }
-    // Para ordenar os ramos: '' se não leva a nada em curso, senão o início mais recente do que está em curso
+    // Para ordenar os ramos: '' se não leva ao fim da vista, senão o início mais recente do que lá está em curso
     function rank(from) {
       var seen = {}, stack = [from], best = '';
       seen[from] = true;
       while (stack.length) {
         var id = stack.pop();
-        if (isCurrent[id]) { var r = '1' + (st[id].kind === 'activity' ? startOf(instance, id) : ''); if (r > best) best = r; }
+        if (view.goal[id]) { var r = '1' + (st[id].kind === 'activity' ? startOf(view.inst, id) : ''); if (r > best) best = r; }
         exits(id).forEach(function (x) { if (!seen[x.to]) { seen[x.to] = true; stack.push(x.to); } });
       }
       return best;
@@ -1355,22 +1555,63 @@
         .sort(function (a, b) { return a.r < b.r ? -1 : a.r > b.r ? 1 : a.i - b.i; })
         .map(function (o) { return o.x; });
     }
-    function step(x) { steps.push(x); pos = x.to; }
+    function when(x) {
+      var s = st[x.to], n = graph.nodes[x.to], at = '', rework = view.rework;
+      if (rework && x.to === rework.gateway) at = rework.at;
+      else if (n.kind === 'activity') {
+        var start = startOf(view.inst, x.to) || s.done;
+        // o tempo de um sub-processo seguido conta no interior
+        if (n.follow && !s.closedBy) return x.via === 'exit' ? [s.done, s.done] : [start, start];
+        return [start, s.done || (rework && goalOpen(x.to) ? rework.at : '')];
+      }
+      else if (n.kind === 'xor') at = s.decision ? decisionAt(view.inst, x.to) : '';
+      else if (n.kind === 'boundary') at = s.firedAt;
+      else if (n.kind === 'start' && !n.parent) at = instance.created;
+      else if (n.kind === 'end') at = s.at;
+      return [at || '', at || ''];
+    }
+    // Atividade do ciclo que estava em curso quando o retrabalho a reabriu: o período acaba aí
+    function goalOpen(id) { var a = view.rework.activities[id]; return !!a && !a.done; }
+    function step(x) {
+      var t = when(x);
+      x.pass = view.pass; x.arrive = t[0]; x.leave = t[1];
+      steps.push(x);
+      pos = x.to;
+    }
+    function leaveSub(id) { exited[id] = true; step({ via: 'exit', from: pos, to: id }); }
     function walk(list) {
       var inside = list.filter(function (x) { return x.via === 'enter'; }).length;
       ordered(list).forEach(function (x) {
         step(x);
-        arrived[x.to] = (arrived[x.to] || 0) + 1;
-        var n = graph.nodes[x.to];
+        var n = graph.nodes[x.to], by = arrived[x.to] = arrived[x.to] || {};
+        by[x.flow || x.from] = true;
         // uma junção paralela só segue com a última chegada
-        if (!visited[x.to] && !(n.kind === 'and' && arrived[x.to] < n.incoming.length)) { visited[x.to] = true; walk(exits(x.to)); }
-        if (x.via === 'enter' && !--inside && st[x.from].status === 'done') step({ via: 'exit', from: pos, to: x.from });
+        if (!visited[x.to] && !(n.kind === 'and' && Object.keys(by).length < n.incoming.length)) { visited[x.to] = true; walk(exits(x.to)); }
+        if (x.via === 'enter' && !--inside && st[x.from].status === 'done') leaveSub(x.from);
       });
     }
     walk(ids.filter(function (id) { return graph.nodes[id].kind === 'start' && !graph.nodes[id].parent; })
       .map(function (id) { return { via: 'start', from: '', to: id }; }));
+    views.slice(1).forEach(function (next) {
+      if (!steps.length) return;
+      var p = view.rework, target = graph.flows[p.flow].target, again = againNodes(graph, p.gateway, target);
+      Object.keys(again).forEach(function (id) {
+        delete visited[id];
+        delete exited[id];
+        // na junção continua a contar o que chegou de fora do ciclo
+        Object.keys(arrived[id] || {}).forEach(function (f) { if (again[graph.flows[f] ? graph.flows[f].source : f]) delete arrived[id][f]; });
+      });
+      view = next; st = view.d.nodes;
+      walk([{ via: 'flow', from: p.gateway, to: target, flow: p.flow, rework: true }]);
+      // o ciclo estava dentro de um sub-processo que agora terminou: sai-se dele e segue-se
+      for (var s = graph.nodes[target].parent; s; s = graph.nodes[s].parent) {
+        if (st[s].status !== 'done' || exited[s] || !visited[s]) continue;
+        leaveSub(s);
+        walk(exits(s).filter(function (x) { return x.via === 'flow'; }));
+      }
+    });
     // o último ramo pode acabar noutro sítio (ex.: um evento que não interrompe a atividade em curso)
-    if (steps.length && current.length && !isCurrent[pos]) {
+    if (steps.length && current.length && !view.goal[pos]) {
       step({ via: 'jump', from: pos, to: current.slice().sort(function (a, b) { return rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0; }).pop() });
     }
     return { steps: steps, current: current };
@@ -1381,7 +1622,7 @@
     complete: complete, fireBoundary: fireBoundary, setFired: setFired, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
     reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes, setDescription: setDescription,
     setAssignees: setAssignees, setCalled: setCalled, clearCalled: clearCalled,
-    setCreated: setCreated, setEndDate: setEndDate
+    setCreated: setCreated, setEndDate: setEndDate, setPassDate: setPassDate
   };
   var actions = {};
   Object.keys(rawActions).forEach(function (name) {
