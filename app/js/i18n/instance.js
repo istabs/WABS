@@ -3,6 +3,7 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Abrir a instância chamada': { en: 'Open the called instance', fr: 'Ouvrir l\'instance appelée', de: 'Aufgerufene Instanz öffnen' },
     'Velocidade da reprodução': { en: 'Replay speed', fr: 'Vitesse de lecture', de: 'Wiedergabegeschwindigkeit' },
     'Percurso': { en: 'Replay', fr: 'Parcours', de: 'Verlauf' },
     'Parar': { en: 'Stop', fr: 'Arrêter', de: 'Stopp' },

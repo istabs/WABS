@@ -109,7 +109,14 @@
     var wf = loaded.wf, graph = loaded.graph;
     var inst = await repo.loadInstance(params.wf, params.inst);
     var folder = await repo.instanceFolder(params.wf, params.inst);
-    var called = await repo.calledOf(inst);   // estado das instâncias chamadas pelas atividades de chamada
+    // Estado das instâncias chamadas; `memo` guarda o que foi lido delas, para as secções as poderem incluir
+    var memo, called;
+    async function loadCalled() {
+      memo = repo.calledMemo();
+      memo.workflows[wf.id] = loaded;
+      called = await repo.calledOf(inst, memo);
+    }
+    await loadCalled();
     var d = E.derive(graph, wf, inst, called);
     var callNames = {};   // id do workflow chamado -> nome, ou null se não existir
     for (var cid in d.nodes) {
@@ -274,7 +281,7 @@
 
     async function linkCalled(activity, workflow, instance) {
       await act('setCalled', { activity: activity, workflow: workflow, instance: instance });
-      called = await repo.calledOf(inst);
+      await loadCalled();
       d = E.derive(graph, wf, inst, called);
       stopReplay();
       repaint();
@@ -309,6 +316,38 @@
       await linkCalled(n.id, n.calls, id);
     }
 
+    // As instâncias ligadas (e as que estas chamam), pela ordem do diagrama:
+    // [{activity, name, level, inst, wf, graph, d, al, called, subs}]
+    function calledTree(src, level, seen) {
+      var out = [];
+      Object.keys(src.d.nodes).forEach(function (id) {
+        var c = src.d.nodes[id].called;
+        if (!c) return;
+        var key = c.workflow + '/' + c.instance, other = memo.instances[key], w = memo.workflows[c.workflow];
+        if (!other || !w || !w.graph || seen[key]) return;
+        seen[key] = true;
+        var states = E.resolveCalled(other, function (wfId, iid) {
+          var i = memo.instances[wfId + '/' + iid], l = memo.workflows[wfId];
+          return i ? { graph: l && l.graph, wf: l && l.wf, inst: i } : null;
+        });
+        var sd = E.derive(w.graph, w.wf, other, states);
+        var item = { activity: id, name: (src.graph.nodes[id] && src.graph.nodes[id].name) || id, level: level,
+          inst: other, wf: w.wf, graph: w.graph, d: sd, al: E.alerts(sd, ui.today()), called: states };
+        item.subs = calledTree(item, level + 1, seen);
+        out.push(item);
+      });
+      return out;
+    }
+    var tree = [];   // recalculada em cada pintura
+    function allCalled(list) {
+      return (list || tree).reduce(function (out, s) { return out.concat(s, allCalled(s.subs)); }, []);
+    }
+    function calledTitle(s) { return s.inst.title || s.inst.id; }
+    function calledHref(s) { return ui.router.href('instance', { wf: s.inst.workflow, inst: s.inst.id }); }
+    function calledHead(s) {
+      return h('h4', { class: 'called-head' }, '↳ ' + s.name + ': ', h('a', { href: calledHref(s) }, calledTitle(s)));
+    }
+
     function instanceLink(l, text) { return h('a', { href: ui.router.href('instance', { wf: l.workflow, inst: l.instance }) }, text || l.instance); }
 
     function callBox(n) {
@@ -331,6 +370,8 @@
       if (free && name != null && canAct(n) && n.status === 'active') parts.push(h('div', { class: 'card-actions' },
         h('button', { type: 'button', class: 'primary', 'data-act': 'call-create', onclick: function () { createCalled(n); } }, t('Criar instância chamada')),
         h('button', { type: 'button', 'data-act': 'call-link', onclick: function () { pickCalled(n); } }, t('Ligar existente…'))));
+      if (c && c.exists !== false) parts.push(h('a', { class: 'btn big-btn', 'data-act': 'open-called', href: ui.router.href('instance', { wf: c.workflow, inst: c.instance }) },
+        t('Abrir a instância chamada') + ' →'));
       if (n.calledPast.length) parts.push(h('div', { class: 'note-line muted small' }, t('Passagens anteriores') + ': ',
         n.calledPast.map(function (l, k) { return [k > 0 && ', ', instanceLink(l)]; })));
       return h('div', { class: 'call-box' }, parts);
@@ -659,24 +700,41 @@
     }
 
     var actsOpen = false;
+    function taskIds(src) {
+      return Object.keys(src.d.nodes).filter(function (id) {
+        var n = src.d.nodes[id];
+        return n.kind === 'activity' || (n.kind === 'xor' && src.graph.nodes[id].outgoing.length >= 2);
+      });
+    }
+    function countTasks(src) { return taskIds(src).filter(function (id) { return !src.d.nodes[id].follow; }).length; }
+    // Linhas das atividades; `s` é a instância chamada (só de leitura: clicar abre-a) ou null para a própria
+    function activityRows(src, s) {
+      var alerts = s ? s.al : al, rows = [];
+      taskIds(src).forEach(function (id) {
+        var n = src.d.nodes[id], dec = n.kind === 'xor', depth = (s ? s.level : 0);
+        for (var p = n.parent; p; p = src.d.nodes[p].parent) depth++;
+        var target = dec && n.decision && src.graph.flows[n.decision];
+        rows.push(h('li', { class: 'act-row st-' + n.status + (dec ? ' decision' : '') + (s ? ' of-called' : '') + (alerts.byId[id] ? ' al-' + alerts.byId[id] : '') + (!s && selected === id ? ' selected' : ''),
+          'data-row': s ? null : id, 'data-called-row': s ? id : null, title: s ? calledTitle(s) : null,
+          style: depth ? 'padding-left:' + (8 + depth * 18) + 'px' : null,
+          onclick: s ? function () { location.hash = calledHref(s); }
+                     : function () { selected = selected === id ? null : id; repaint(); if (selected) showPlane(id); } },
+          h('span', { class: 'act-name' }, (s ? '↳ ' : '') + (dec ? '◇ ' : '') + (n.name || (dec ? t('Decisão') : id))),
+          target && h('span', { class: 'muted small' }, '→ ' + (target.name || (src.graph.nodes[target.target] || {}).name || target.target)),
+          !dec && !n.follow && n.assignees.length > 0 && h('span', { class: 'muted small' }, ui.people.names(n.assignees)),
+          !dec && n.deadline && !n.done && h('span', { class: 'muted small', title: deadlineText(n) }, ui.fmtDay(n.deadline.due) + (n.deadline.estimated ? '*' : '')),
+          !dec && n.total > 0 && h('span', { class: 'muted small' }, n.checked + '/' + n.total),
+          n.follow && n.innerTotal > 0 && h('span', { class: 'muted small' }, n.innerDone + '/' + n.innerTotal),
+          n.stale && h('span', { class: 'warn', title: t('A condição atual já não está cumprida') }, '⚠'),
+          dec ? decisionBadge(n) : stateBadge(n)));
+        (s ? s.subs : tree).filter(function (x) { return x.activity === id; }).forEach(function (x) { rows = rows.concat(activityRows(x, x)); });
+      });
+      return rows;
+    }
     function activitiesList() {
-      var acts = Object.keys(d.nodes).filter(isTask);
-      var count = acts.filter(function (id) { return !d.nodes[id].follow; }).length;
+      var count = allCalled().reduce(function (k, s) { return k + countTasks(s); }, countTasks({ d: d, graph: graph }));
       return h('details', { class: 'activities', open: actsOpen, ontoggle: function (e) { actsOpen = e.target.open; } }, h('summary', null, t('Atividades') + ' (' + count + ')'),
-        h('ul', { class: 'act-list' }, acts.map(function (id) {
-          var n = d.nodes[id], dec = n.kind === 'xor';
-          return h('li', { class: 'act-row st-' + n.status + (dec ? ' decision' : '') + (al.byId[id] ? ' al-' + al.byId[id] : '') + (selected === id ? ' selected' : ''), 'data-row': id,
-            style: depthOf(id) ? 'padding-left:' + (8 + depthOf(id) * 18) + 'px' : null,
-            onclick: function () { selected = selected === id ? null : id; repaint(); if (selected) showPlane(id); } },
-            h('span', { class: 'act-name' }, (dec ? '◇ ' : '') + (n.name || (dec ? t('Decisão') : id))),
-            dec && n.decision && graph.flows[n.decision] && h('span', { class: 'muted small' }, '→ ' + flowName(n.decision)),
-            !dec && !n.follow && n.assignees.length > 0 && h('span', { class: 'muted small' }, ui.people.names(n.assignees)),
-            !dec && n.deadline && !n.done && h('span', { class: 'muted small', title: deadlineText(n) }, ui.fmtDay(n.deadline.due) + (n.deadline.estimated ? '*' : '')),
-            !dec && n.total > 0 && h('span', { class: 'muted small' }, n.checked + '/' + n.total),
-            n.follow && n.innerTotal > 0 && h('span', { class: 'muted small' }, n.innerDone + '/' + n.innerTotal),
-            n.stale && h('span', { class: 'warn', title: t('A condição atual já não está cumprida') }, '⚠'),
-            dec ? decisionBadge(n) : stateBadge(n));
-        })));
+        h('ul', { class: 'act-list' }, activityRows({ d: d, graph: graph }, null)));
     }
 
     function orphansSection() {
@@ -698,39 +756,50 @@
 
     var notesOpen = null; // decidido na primeira pintura: aberto só se já houver notas
     function notesSection() {
-      if (notesOpen === null) notesOpen = !!(inst.notes && inst.notes.trim());
+      var others = allCalled().filter(function (s) { return s.inst.notes && s.inst.notes.trim(); });
+      if (notesOpen === null) notesOpen = !!(inst.notes && inst.notes.trim()) || others.length > 0;
       return h('details', { class: 'notes-sec', open: notesOpen, ontoggle: function (e) { notesOpen = e.target.open; } }, h('summary', null, t('Notas')),
         h('textarea', { rows: 4, class: 'notes', disabled: !can(), value: inst.notes || '', placeholder: t('Notas livres sobre esta instância'),
-          onchange: function (e) { act('setNotes', { notes: e.target.value }, { quiet: true }); } }));
+          onchange: function (e) { act('setNotes', { notes: e.target.value }, { quiet: true }); } }),
+        others.map(function (s) { return h('div', { class: 'called-notes' }, calledHead(s), h('p', { class: 'small' }, s.inst.notes)); }));
     }
 
     var logOpen = false, ganttOpen = false;
+    // Uma linha do histórico; `src` é a instância a que pertence ({d, graph})
+    function logLine(e, src, s) {
+      var name = function (id) { var n = src.graph.nodes[id]; return (n && n.name) || id; };
+      var who = e.element ? name(e.element) : '';
+      var note = e.note;
+      if (e.event === 'check' || e.event === 'uncheck') {
+        var n = src.d.nodes[e.element];
+        var inp = n && n.inputs && n.inputs.filter(function (i) { return i.id === e.note; })[0];
+        note = inp ? inp.label : e.note;
+      } else if ((e.event === 'decide' || e.event === 'undecide' || e.event === 'rework') && src.graph.flows[e.note]) {
+        var f = src.graph.flows[e.note]; note = f.name || name(f.target);
+      } else if (e.event === 'cleanup' && /^\d+$/.test(String(e.note))) {
+        note = +e.note === 1 ? t('{count} órfão removido', { count: e.note }) : t('{count} órfãos removidos', { count: e.note });
+      } else if (e.event === 'assign') {
+        note = !e.note || e.note === '—' ? t('Sem responsável') : ui.people.names(e.note.split(', '));
+      } else if (e.event === 'redate' || e.event === 'redate_start' || e.event === 'redate_event') {
+        var pr = /^(\S+) → (\S+)$/.exec(String(e.note || ''));
+        if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) {
+          var when = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x) ? ui.fmtDay(x) : ui.fmtDate(x); };
+          note = when(pr[1]) + ' → ' + when(pr[2]);
+        }
+      }
+      return h('li', { class: s ? 'of-called' : null }, h('span', { class: 'muted' }, ui.fmtDate(e.at)), ' ',
+        s && h('a', { class: 'log-called', href: calledHref(s), title: s.name }, '↳ ' + calledTitle(s)), s && ' ',
+        h('strong', null, eventLabel(e.event)), who && (' — ' + who), note && (': ' + note));
+    }
     function logSection() {
-      var rows = inst.log.slice().reverse();
+      // o da instância e os das chamadas, juntos, do mais recente para o mais antigo
+      var rows = [];
+      function add(log, src, s) { log.slice().reverse().forEach(function (e) { rows.push({ e: e, src: src, s: s }); }); }
+      add(inst.log, { d: d, graph: graph }, null);
+      allCalled().forEach(function (s) { add(s.inst.log || [], s, s); });
+      rows.sort(function (a, b) { return a.e.at < b.e.at ? 1 : a.e.at > b.e.at ? -1 : 0; });
       return h('details', { class: 'log', open: logOpen, ontoggle: function (e) { logOpen = e.target.open; } }, h('summary', null, t('Histórico ({count})', { count: rows.length })),
-        h('ul', null, rows.map(function (e) {
-          var who = e.element ? nameOf(e.element) : '';
-          var note = e.note;
-          if (e.event === 'check' || e.event === 'uncheck') {
-            var n = d.nodes[e.element];
-            var inp = n && n.inputs && n.inputs.filter(function (i) { return i.id === e.note; })[0];
-            note = inp ? inp.label : e.note;
-          } else if ((e.event === 'decide' || e.event === 'undecide' || e.event === 'rework') && graph.flows[e.note]) {
-            var f = graph.flows[e.note]; note = f.name || nameOf(f.target);
-          } else if (e.event === 'cleanup' && /^\d+$/.test(String(e.note))) {
-            note = +e.note === 1 ? t('{count} órfão removido', { count: e.note }) : t('{count} órfãos removidos', { count: e.note });
-          } else if (e.event === 'assign') {
-            note = !e.note || e.note === '—' ? t('Sem responsável') : ui.people.names(e.note.split(', '));
-          } else if (e.event === 'redate' || e.event === 'redate_start' || e.event === 'redate_event') {
-            var pr = /^(\S+) → (\S+)$/.exec(String(e.note || ''));
-            if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) {
-              var when = function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) ? ui.fmtDay(s) : ui.fmtDate(s); };
-              note = when(pr[1]) + ' → ' + when(pr[2]);
-            }
-          }
-          return h('li', null, h('span', { class: 'muted' }, ui.fmtDate(e.at)), ' ', h('strong', null, eventLabel(e.event)),
-            who && (' — ' + who), note && (': ' + note));
-        })));
+        h('ul', null, rows.map(function (r) { return logLine(r.e, r.src, r.s); })));
     }
 
     function fmtDur(ms) {
@@ -742,30 +811,35 @@
     }
 
     var delivOpen = false;
-    // Resumo dos entregáveis marcados (concretizados) de toda a instância, por atividade
+    // Resumo dos entregáveis marcados (concretizados) de toda a instância e das chamadas, por atividade
     function deliverablesSection() {
       var groups = [], done = 0, total = 0;
-      Object.keys(d.nodes).forEach(function (id) {
-        var n = d.nodes[id];
-        if (n.kind !== 'activity') return;
-        var rows = [];
-        (n.inputs || []).forEach(function (i) {
-          total++;
-          var c = n.checks[i.id];
-          if (!c || !c.checked) return;
-          done++;
-          var eff = c.value || (n.calc && n.calc[i.id]) || '';
-          var val = i.type === 'checklist' ? (c.values || []).join(', ')
-            : WF.model.displayValue(i.type, eff);
-          rows.push(h('li', null,
-            h('strong', null, (c.uri && link(c.uri, i.label || t('(sem nome)'), 'doc-link')) || i.label || t('(sem nome)')),
-            val && h('span', { class: 'deliv-val' }, ': ' + val),
-            i.type === 'money' && rangeMsg(i, eff),
-            c.note && h('span', { class: 'muted' }, ' — ' + c.note),
-            itemLinks(i, c)));
+      function collect(src, s) {
+        Object.keys(src.d.nodes).forEach(function (id) {
+          var n = src.d.nodes[id];
+          if (n.kind !== 'activity') return;
+          var rows = [];
+          (n.inputs || []).forEach(function (i) {
+            total++;
+            var c = n.checks[i.id];
+            if (!c || !c.checked) return;
+            done++;
+            var eff = c.value || (n.calc && n.calc[i.id]) || '';
+            var val = i.type === 'checklist' ? (c.values || []).join(', ')
+              : WF.model.displayValue(i.type, eff);
+            rows.push(h('li', null,
+              h('strong', null, (c.uri && link(c.uri, i.label || t('(sem nome)'), 'doc-link')) || i.label || t('(sem nome)')),
+              val && h('span', { class: 'deliv-val' }, ': ' + val),
+              i.type === 'money' && rangeMsg(i, eff),
+              c.note && h('span', { class: 'muted' }, ' — ' + c.note),
+              itemLinks(i, c)));
+          });
+          if (rows.length) groups.push(h('div', { class: 'deliv-group' + (s ? ' of-called' : '') },
+            h('h4', null, s ? ['↳ ', h('a', { href: calledHref(s) }, calledTitle(s)), ' › '] : null, ui.nodeName(src.d, id)), h('ul', null, rows)));
+          (s ? s.subs : tree).filter(function (x) { return x.activity === id; }).forEach(function (x) { collect(x, x); });
         });
-        if (rows.length) groups.push(h('div', { class: 'deliv-group' }, h('h4', null, ui.nodeName(d, id)), h('ul', null, rows)));
-      });
+      }
+      collect({ d: d }, null);
       return h('details', { class: 'deliverables', open: delivOpen, ontoggle: function (e) { delivOpen = e.target.open; } },
         h('summary', null, t('Entregáveis concretizados') + ' (' + done + '/' + total + ')'),
         groups.length ? groups : h('p', { class: 'muted small' }, t('Nenhum entregável marcado.')));
@@ -773,23 +847,48 @@
 
     function ganttSection() {
       var now = WF.util.nowIso();
-      var tl = E.timeline(graph, wf, inst, now, called);
-      if (!tl.rows.length) return null;
-      var t0 = Date.parse(tl.start), t1 = Math.max(Date.parse(tl.end), t0 + 60000), span = t1 - t0;
+      var own = E.timeline(graph, wf, inst, now, called);
+      var subs = allCalled().map(function (s) { return { s: s, tl: E.timeline(s.graph, s.wf, s.inst, now, s.called) }; })
+        .filter(function (x) { return x.tl.rows.length; });
+      var lines = own.rows.length ? [own].concat(subs.map(function (x) { return x.tl; })) : subs.map(function (x) { return x.tl; });
+      if (!lines.length) return null;
+      // um só eixo de tempo: uma instância ligada depois de começar pode ser anterior a esta
+      var t0 = Math.min.apply(null, lines.map(function (l) { return Date.parse(l.start); }));
+      var t1 = Math.max(Math.max.apply(null, lines.map(function (l) { return Date.parse(l.end); })), t0 + 60000), span = t1 - t0;
       var pct = function (iso) { return Math.max(0, Math.min(100, (Date.parse(iso) - t0) / span * 100)); };
+      function row(r, name, depth, of, s) {
+        return h('div', { class: 'gantt-row' + (s ? ' of-called' : '') }, h('div', { class: 'gantt-name', title: s ? calledTitle(s) + ' — ' + name : name, style: depth ? 'padding-left:' + (depth * 10) + 'px' : null }, (s ? '↳ ' : '') + name),
+          h('div', { class: 'gantt-track' }, r.segments.map(function (g) {
+            var end = g.end || (of.cancelled ? of.updated : now);
+            var l = pct(g.start), w = Math.max(pct(end) - l, 0.8);
+            var tip = name + ' — ' + kindLabel(g.kind) + '\n' + ui.fmtWhen(g.start, g.startDayOnly) + ' → ' + (g.end ? ui.fmtWhen(g.end, g.endDayOnly) : t('agora')) +
+              '\n' + fmtDur(Date.parse(end) - Date.parse(g.start));
+            return h('div', { class: 'gantt-bar k-' + (g.kind || 'open'), title: tip, style: 'left:' + l + '%;width:' + w + '%' });
+          })));
+      }
+      // as linhas de cada instância chamada ficam debaixo da atividade que a chamou
+      var placed = [];
+      function below(list, activity) {
+        var out = [];
+        list.filter(function (s) { return !activity || s.activity === activity; }).forEach(function (s) {
+          var x = subs.filter(function (y) { return y.s === s; })[0];
+          if (!x || placed.indexOf(s) >= 0) return;
+          placed.push(s);
+          x.tl.rows.forEach(function (r) {
+            var depth = s.level;
+            for (var p = s.graph.nodes[r.id] && s.graph.nodes[r.id].parent; p; p = s.graph.nodes[p].parent) depth++;
+            out.push(row(r, r.name, depth, s.inst, s));
+            out = out.concat(below(s.subs, r.id));
+          });
+        });
+        return out;
+      }
+      var rows = [];
+      own.rows.forEach(function (r) { rows.push(row(r, r.name, depthOf(r.id), inst, null)); rows = rows.concat(below(tree, r.id)); });
+      rows = rows.concat(below(tree, ''));
       return h('details', { class: 'gantt', open: ganttOpen, ontoggle: function (e) { ganttOpen = e.target.open; } }, h('summary', null, t('Cronograma')),
-        h('div', { class: 'gantt-axis' }, h('span', null, ui.fmtDate(tl.start)), h('span', null, ui.fmtDate(tl.end))),
-        tl.rows.map(function (r) {
-          var depth = depthOf(r.id);
-          return h('div', { class: 'gantt-row' }, h('div', { class: 'gantt-name', title: r.name, style: depth ? 'padding-left:' + (depth * 10) + 'px' : null }, r.name),
-            h('div', { class: 'gantt-track' }, r.segments.map(function (g) {
-              var end = g.end || (inst.cancelled ? inst.updated : now);
-              var l = pct(g.start), w = Math.max(pct(end) - l, 0.8);
-              var tip = r.name + ' — ' + kindLabel(g.kind) + '\n' + ui.fmtWhen(g.start, g.startDayOnly) + ' → ' + (g.end ? ui.fmtWhen(g.end, g.endDayOnly) : t('agora')) +
-                '\n' + fmtDur(Date.parse(end) - Date.parse(g.start));
-              return h('div', { class: 'gantt-bar k-' + (g.kind || 'open'), title: tip, style: 'left:' + l + '%;width:' + w + '%' });
-            })));
-        }));
+        h('div', { class: 'gantt-axis' }, h('span', null, ui.fmtDate(new Date(t0).toISOString())), h('span', null, ui.fmtDate(new Date(t1).toISOString()))),
+        rows);
     }
 
     // Cartões a mostrar: as atividades ativas e a escolhida, cada uma dentro do cartão dos sub-processos que a contêm
@@ -841,6 +940,7 @@
 
     function paintPanel() {
       var top = panelEl.parentNode.scrollTop;
+      tree = calledTree({ d: d, graph: graph }, 1, Object.assign(Object.create(null), { [inst.workflow + '/' + inst.id]: true }));
       var cards = expandedCards();
       var warnings = d.warnings.map(function (w) { return w.message; });
       fill(panelEl,
@@ -848,8 +948,8 @@
         h('input', { type: 'text', class: 'inst-desc-input', maxlength: 200, disabled: !can(), value: inst.description || '',
           placeholder: t('Descrição (opcional)'), 'aria-label': t('Descrição'),
           onchange: function (e) { act('setDescription', { description: e.target.value }, { quiet: true }); } }),
-        caller && h('p', { class: 'small called-by' }, (caller.past ? t('Chamada antes por') : t('Chamada por')) + ' ',
-          instanceLink(caller, caller.title), ' › ' + caller.activity),
+        caller && h('a', { class: 'btn big-btn called-by', href: ui.router.href('instance', { wf: caller.workflow, inst: caller.instance }) },
+          '← ' + (caller.past ? t('Chamada antes por') : t('Chamada por')) + ' ' + caller.title + ' › ' + caller.activity),
         ro && h('div', { class: 'banner warn' }, t('Pasta aberta só para leitura: não é possível alterar a instância.')),
         inst.cancelled && h('div', { class: 'banner error' }, t('Esta instância está cancelada. Reative-a para continuar.')),
         d.status === 'done' && !inst.cancelled && h('div', { class: 'banner ok' }, t('Instância concluída.')),

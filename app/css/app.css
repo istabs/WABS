@@ -275,3 +275,13 @@ table.list tr.al-late > td:first-child { box-shadow: inset 4px 0 0 var(--bad); }
 .wf-tokens.arrived .halo { animation: wf-token-pulse 1.3s ease-out infinite; }
 @keyframes wf-token-pulse { from { transform: scale(1); opacity: .5; } to { transform: scale(3); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wf-tokens.arrived .halo { animation: none; } }
+
+/* atividades de chamada: botões para saltar entre instâncias e informação da instância chamada */
+a.big-btn { display: block; margin-top: 10px; padding: 10px 14px; text-align: center; font-weight: 600; font-size: 15px; background: var(--accent); border-color: var(--accent); color: #fff; }
+a.big-btn:hover { background: #1d4fd0; color: #fff; text-decoration: none; }
+a.big-btn.called-by { margin: 0 0 10px; }
+.act-row.of-called .act-name, .gantt-row.of-called .gantt-name { color: var(--muted); }
+.deliv-group.of-called, .called-notes { border-left: 3px solid var(--line); padding-left: 8px; }
+.called-head { margin: 10px 0 2px; font-size: 13px; }
+.called-notes p { margin: 2px 0; white-space: pre-wrap; }
+details.log li.of-called { border-left: 3px solid var(--line); padding-left: 6px; }
