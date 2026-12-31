@@ -168,7 +168,7 @@
       ui.fitOriginal(canvas);
       ui.centerOn(canvas, currentIds().map(function (id) { return registry.get(id); }));
     };
-    ctx.cleanup = function () { ui.journal.close(); stopReplay(); viewer.destroy(); if (WF.ctx.viewer === viewer) WF.ctx.viewer = null; };
+    ctx.cleanup = function () { ui.journal.leave(); stopReplay(); viewer.destroy(); if (WF.ctx.viewer === viewer) WF.ctx.viewer = null; };
 
     // Atividades e decisões ativas (ou, sem nenhuma, à espera); de um sub-processo aberto contam só as interiores
     function currentIds() {
@@ -615,18 +615,31 @@
 
     function journalOf(aid) { return ((inst.activities || {})[aid] || {}).journal || []; }
 
-    function openJournal(n) {
-      ui.journal.open({
-        title: t('Diário de «{name}»', { name: n.name || n.id }),
+    var journalOpen = new Set();   // atividades com o diário aberto (o painel é reconstruído a cada ação)
+
+    function journalSection(n) {
+      return ui.journal.section({
         ref: { workflow: wf.id, instance: inst.id, activity: n.id },
-        onFolder: ctx.paintHeader,
         entries: function () { return journalOf(n.id); },
         canWrite: can,
+        remove: function (id) { return act('removeJournal', { activity: n.id, id: id }); },
+        onFolder: ctx.paintHeader,
+        open: journalOpen.has(n.id),
+        onToggle: function (open) { if (open) journalOpen.add(n.id); else journalOpen.delete(n.id); }
+      });
+    }
+
+    function newJournalEntry(n) {
+      ui.journal.open({
+        title: t('Registar no diário de «{name}»', { name: n.name || n.id }),
         add: function (text, body) {
-          var me = ui.people.me();
-          return act('addJournal', { activity: n.id, text: text, body: body, by: me, byName: me ? ui.people.name(me) : '' });
-        },
-        remove: function (id) { return act('removeJournal', { activity: n.id, id: id }); }
+          var me = ui.people.me(), before = journalOf(n.id).length, was = journalOpen.has(n.id);
+          journalOpen.add(n.id);   // para a entrada nova se ver
+          act('addJournal', { activity: n.id, text: text, body: body, by: me, byName: me ? ui.people.name(me) : '' });
+          var added = journalOf(n.id).length > before;
+          if (!added && !was) journalOpen.delete(n.id);
+          return added;
+        }
       });
     }
 
@@ -668,8 +681,7 @@
       var startDayOnly = !!((inst.activities || {})[n.id] || {}).startedDayOnly;
       var inner = n.follow && innerPlaneElement(n.id);
       if (inner) buttons.push(h('button', { 'data-act': 'inner', onclick: function () { showPlane(inner); } }, t('Ver interior')));
-      var notes = journalOf(n.id).length;
-      buttons.push(h('button', { 'data-act': 'journal', onclick: function () { openJournal(n); } }, notes ? t('Diário ({n})', { n: notes }) : t('Diário')));
+      if (can()) buttons.push(h('button', { 'data-act': 'journal', onclick: function () { newJournalEntry(n); } }, t('Registar no diário…')));
       if (canAct(n) && (n.status === 'active' || n.done || (n.follow && n.status === 'waiting'))) {
         buttons.push(h('button', { 'data-act': 'redate-start', onclick: function () {
           editWhen('setStart', { activity: n.id }, t('Data de início de «{name}»', { name: n.name || n.id }), startAt, startDayOnly);
@@ -711,6 +723,7 @@
         startAt && h('div', { class: 'note-line' }, t('Iniciada em {date}', { date: ui.fmtWhen(startAt, startDayOnly) })),
         n.done && h('div', { class: 'note-line' }, t('Concluída em {date}', { date: ui.fmtWhen(n.done, n.doneDayOnly) })),
         meta, n.calls ? callBox(n) : !n.follow && (n.inputs.length ? checklist(n, editable) : h('p', { class: 'muted small' }, t('Sem entregáveis.'))),
+        journalSection(n),
         buttons.length > 0 && h('div', { class: 'card-actions' }, buttons),
         children && children.length > 0 && h('div', { class: 'card-children' }, children));
     }

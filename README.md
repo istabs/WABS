@@ -388,11 +388,12 @@ structure. The folder choice is stored in this browser only.
 
 ## Activity journal and ContractMgr
 
-**Journal**, on each activity card, opens the activity's journal: what happened, when, who wrote it and optional notes. The entries are
+Each activity card has its **journal**: what happened, when, who wrote it and optional notes. **Add journal entry…** records a new one, and
+the entries are listed in a section of the card, collapsed until you open it, newest first. They are
 kept in the instance file and never change its state. They survive reopening and rework, and clearing orphans keeps them.
 
 **ContractMgr (Chrome, Edge).** ContractMgr keeps tenders in a data folder of its own, and a tender can name
-the instance that runs its procedure (its *Sync with WABS*). Choose that folder with **ContractMgr folder…** in the header, or in the journal itself.
+the instance that runs its procedure (its *Sync with WABS*). Choose that folder with **ContractMgr folder…** in the header, or in the journal section itself.
 Each entry then says where it stands: *not synced yet*, *in the journal of* a tender (shown as it reads there), or *imported; no longer in the journal*.
 An imported entry can no longer be deleted here.
 
