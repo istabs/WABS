@@ -3,6 +3,10 @@
   factory(typeof module === 'object' && module.exports ? require('../i18n.js') : root.WF.i18n);
 })(typeof self !== 'undefined' ? self : globalThis, function (i18n) {
   i18n.add({
+    'Percurso': { en: 'Replay', fr: 'Parcours', de: 'Verlauf' },
+    'Parar': { en: 'Stop', fr: 'Arrêter', de: 'Stopp' },
+    'Parar a reprodução': { en: 'Stop the replay', fr: 'Arrêter la lecture', de: 'Wiedergabe stoppen' },
+    'Ver o percurso da instância, do arranque à atividade atual': { en: 'Watch the path of the instance, from the start to the current activity', fr: 'Voir le parcours de l\'instance, du départ à l\'activité actuelle', de: 'Den Weg der Instanz vom Start bis zur aktuellen Aktivität ansehen' },
     'Instância chamada ligada': { en: 'Called instance linked', fr: 'Instance appelée liée', de: 'Aufgerufene Instanz verknüpft' },
     'Instância chamada desligada': { en: 'Called instance unlinked', fr: 'Instance appelée déliée', de: 'Aufgerufene Instanz gelöst' },
     'Criar instância chamada': { en: 'Create called instance', fr: 'Créer l\'instance appelée', de: 'Aufgerufene Instanz erstellen' },

@@ -1240,6 +1240,70 @@
     return { start: t0, end: end, rows: rows };
   }
 
+  /*
+   * Percurso de um token do arranque à atividade atual, pelos fluxos que a instância seguiu.
+   *   { steps: [{ via, from, to, flow? }], current: [ids] }
+   * via: start | flow | boundary (da atividade para o evento disparado) | enter/exit (interior de um sub-processo) | jump
+   * O token é um só: os ramos paralelos seguem-se um após outro, o que leva à atividade atual no fim. Quando um ramo
+   * acaba (na junção que espera pelos outros, num fim, numa atividade em curso), o passo seguinte parte de outro
+   * sítio (`from` não é o `to` anterior). `current`: onde o fluxo está parado (vazio se chegou ao fim).
+   */
+  function route(graph, workflow, instance, called) {
+    var d = derive(graph, workflow, instance, called), st = d.nodes, ids = Object.keys(st);
+    var steps = [], pos = '', visited = {}, arrived = {};
+    // um sub-processo seguido não conta: o token está no interior
+    function stopped(status) { return ids.filter(function (id) { return st[id].status === status && !graph.nodes[id].follow; }); }
+    var current = stopped('active');
+    if (!current.length) current = stopped('waiting');
+    var isCurrent = {};
+    current.forEach(function (id) { isCurrent[id] = true; });
+
+    function exits(id) {
+      var n = graph.nodes[id], out = [];
+      if (n.follow) innerStarts(graph, id).forEach(function (k) { if (st[k].reached) out.push({ via: 'enter', from: id, to: k }); });
+      if (n.kind === 'activity') ids.forEach(function (b) { if (st[b].attachedTo === id && st[b].reached) out.push({ via: 'boundary', from: id, to: b }); });
+      n.outgoing.forEach(function (f) { if (d.takenFlows[f]) out.push({ via: 'flow', from: id, to: graph.flows[f].target, flow: f }); });
+      return out;
+    }
+    // Para ordenar os ramos: '' se não leva a nada em curso, senão o início mais recente do que está em curso
+    function rank(from) {
+      var seen = {}, stack = [from], best = '';
+      seen[from] = true;
+      while (stack.length) {
+        var id = stack.pop();
+        if (isCurrent[id]) { var r = '1' + (st[id].kind === 'activity' ? startOf(instance, id) : ''); if (r > best) best = r; }
+        exits(id).forEach(function (x) { if (!seen[x.to]) { seen[x.to] = true; stack.push(x.to); } });
+      }
+      return best;
+    }
+    // Ordem estável: em caso de empate, o interior, os eventos de fronteira e os fluxos, pela ordem do diagrama
+    function ordered(list) {
+      if (list.length < 2) return list;
+      return list.map(function (x, i) { return { x: x, i: i, r: rank(x.to) }; })
+        .sort(function (a, b) { return a.r < b.r ? -1 : a.r > b.r ? 1 : a.i - b.i; })
+        .map(function (o) { return o.x; });
+    }
+    function step(x) { steps.push(x); pos = x.to; }
+    function walk(list) {
+      var inside = list.filter(function (x) { return x.via === 'enter'; }).length;
+      ordered(list).forEach(function (x) {
+        step(x);
+        arrived[x.to] = (arrived[x.to] || 0) + 1;
+        var n = graph.nodes[x.to];
+        // uma junção paralela só segue com a última chegada
+        if (!visited[x.to] && !(n.kind === 'and' && arrived[x.to] < n.incoming.length)) { visited[x.to] = true; walk(exits(x.to)); }
+        if (x.via === 'enter' && !--inside && st[x.from].status === 'done') step({ via: 'exit', from: pos, to: x.from });
+      });
+    }
+    walk(ids.filter(function (id) { return graph.nodes[id].kind === 'start' && !graph.nodes[id].parent; })
+      .map(function (id) { return { via: 'start', from: '', to: id }; }));
+    // o último ramo pode acabar noutro sítio (ex.: um evento que não interrompe a atividade em curso)
+    if (steps.length && current.length && !isCurrent[pos]) {
+      step({ via: 'jump', from: pos, to: current.slice().sort(function (a, b) { return rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0; }).pop() });
+    }
+    return { steps: steps, current: current };
+  }
+
   var rawActions = {
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
     complete: complete, fireBoundary: fireBoundary, setFired: setFired, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
@@ -1265,6 +1329,7 @@
     decisionAt: decisionAt,
     segments: segments,
     timeline: timeline,
+    route: route,
     ruleOk: ruleOk,
     ruleText: ruleText,
     derive: derive,

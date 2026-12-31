@@ -263,3 +263,15 @@ table.list tr.al-late > td:first-child { box-shadow: inset 4px 0 0 var(--bad); }
 .wf-risk .djs-visual > :first-child { stroke: #9a6700 !important; stroke-width: 3px !important; fill: #fff3c4 !important; }
 .wf-late .djs-visual > :first-child { stroke: #cf222e !important; stroke-width: 3px !important; fill: #ffd8d3 !important; }
 .wf-timer-due .djs-visual > :first-child { stroke: #cf222e !important; stroke-width: 3px !important; fill: #ffd8d3 !important; }
+
+/* Reprodução do percurso de uma instância (app/js/ui/replay.js) */
+.play-btn { display: inline-flex; align-items: center; gap: 6px; }
+.play-btn .play-icon { display: inline-flex; color: var(--accent); }
+.play-btn.on .play-icon { color: var(--bad); }
+.wf-tokens { pointer-events: none; }
+.wf-token .dot { fill: var(--accent); stroke: #fff; stroke-width: 2.5px; }
+.wf-token .halo { fill: var(--accent); opacity: .22; transform: scale(1.7); }
+.wf-token.flying { opacity: .4; }
+.wf-tokens.arrived .halo { animation: wf-token-pulse 1.3s ease-out infinite; }
+@keyframes wf-token-pulse { from { transform: scale(1); opacity: .5; } to { transform: scale(3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wf-tokens.arrived .halo { animation: none; } }

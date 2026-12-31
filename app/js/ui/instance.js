@@ -129,6 +129,8 @@
     var panelEl = h('div', { class: 'instance-panel-body' });
     var barState = h('span');
     var barBtns = h('span', { class: 'btns' });
+    var replay = null;   // reprodução em curso (ou o token que ficou à vista no fim)
+    var playBtn = h('button', { class: 'play-btn', 'data-act': 'replay', onclick: function () { if (playBtn.classList.contains('on')) stopReplay(); else startReplay(); } });
     var folderEl = h('span', { class: 'folder' });
     function paintFolder() { folderEl.textContent = folder.length ? folder.join(' › ') + ' › ' : ''; }
     paintFolder();
@@ -140,7 +142,7 @@
         h('p', { class: 'crumbs' }, h('a', { href: '#/' }, t('Workflows')), ' › ',
           h('a', { href: ui.router.href('workflow', { wf: wf.id }) }, wf.name || wf.id), ' › ',
           folderEl, inst.title || inst.id),
-        h('span', { class: 'spacer' }), barState, barBtns),
+        h('span', { class: 'spacer' }), barState, playBtn, barBtns),
       h('div', { class: 'designer-main' }, canvasEl, ui.splitter(panelAside, function () { if (canvas) canvas.resized(); }), panelAside)));
 
     /* ---------- viewer ---------- */
@@ -151,7 +153,7 @@
     WF.ctx.viewer = viewer;
 
     ctx.afterMount = function () { ui.fitOriginal(canvas); };
-    ctx.cleanup = function () { viewer.destroy(); if (WF.ctx.viewer === viewer) WF.ctx.viewer = null; };
+    ctx.cleanup = function () { stopReplay(); viewer.destroy(); if (WF.ctx.viewer === viewer) WF.ctx.viewer = null; };
 
     function nameOf(id) { var n = graph.nodes[id]; return (n && n.name) || id; }
     function depthOf(id) { var k = 0; for (var p = graph.nodes[id] && graph.nodes[id].parent; p; p = graph.nodes[p].parent) k++; return k; }
@@ -227,12 +229,29 @@
       }
     });
 
+    /* ---------- reprodução do percurso ---------- */
+    function paintPlay(on) {
+      playBtn.classList.toggle('on', on);
+      playBtn.title = on ? t('Parar a reprodução') : t('Ver o percurso da instância, do arranque à atividade atual');
+      fill(playBtn, h('span', { class: 'play-icon', 'aria-hidden': 'true', innerHTML: '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">' + (on ? '<rect x="1.5" y="1.5" width="9" height="9" rx="1"/>' : '<path d="M2.5 1v10l8-5z"/>') + '</svg>' }),
+        on ? t('Parar') : t('Percurso'));
+    }
+    function stopReplay() { if (replay) replay.stop(); replay = null; }
+    function startReplay() {
+      stopReplay();
+      var route = E.route(graph, wf, inst, called);
+      if (!route.steps.length) { ui.toast(t('O diagrama não tem evento de início.'), 'error'); return; }
+      replay = ui.replay(viewer, { graph: graph, route: route, onEnd: function () { paintPlay(false); } });
+      paintPlay(true);
+    }
+    paintPlay(false);
+
     /* ---------- gravar ---------- */
     var chain = Promise.resolve();
     function commit(next, opts) {
       inst = next;
       d = E.derive(graph, wf, inst, called);
-      if (!(opts && opts.quiet)) repaint();
+      if (!(opts && opts.quiet)) { stopReplay(); repaint(); }   // o percurso pode ter mudado
       var snapshot = next;
       chain = chain.then(async function () {
         var saved = await ui.saveWithConflict(function (force) { return repo.saveInstance(snapshot, { force: force }); });
@@ -257,6 +276,7 @@
       await act('setCalled', { activity: activity, workflow: workflow, instance: instance });
       called = await repo.calledOf(inst);
       d = E.derive(graph, wf, inst, called);
+      stopReplay();
       repaint();
     }
 
