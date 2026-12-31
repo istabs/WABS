@@ -140,6 +140,25 @@
 
     var panelAside = h('aside', { class: 'designer-panel' + (ro ? ' readonly' : '') }, panelEl, warnEl);
     var canvas;
+
+    // Esconder o painel dá toda a largura ao diagrama; a escolha fica guardada neste browser
+    var PANEL_KEY = 'wabs.panelHidden', panelHidden = false;
+    try { panelHidden = localStorage.getItem(PANEL_KEY) === '1'; } catch (e) { /* sem armazenamento */ }
+    var panelBtn = h('button', { type: 'button', 'data-act': 'toggle-panel', onclick: function () {
+      panelHidden = !panelHidden;
+      try { localStorage.setItem(PANEL_KEY, panelHidden ? '1' : '0'); } catch (e) { /* ignora */ }
+      applyPanel();
+      if (canvas) canvas.resized();
+    } });
+    function applyPanel() {
+      mainEl.classList.toggle('panel-hidden', panelHidden);
+      panelBtn.textContent = panelHidden ? t('Mostrar painel') : t('Esconder painel');
+      panelBtn.setAttribute('aria-expanded', String(!panelHidden));
+    }
+    var mainEl = h('div', { class: 'designer-main' }, canvasEl,
+      ui.splitter(panelAside, function () { if (canvas) canvas.resized(); }), panelAside);
+    applyPanel();
+
     fill(el, h('div', { class: 'designer' },
       h('div', { class: 'designer-bar' },
         h('p', { class: 'crumbs' }, h('a', { href: '#/' }, t('Workflows')), ' › ',
@@ -148,10 +167,10 @@
         stateEl,
         !ro && h('label', { class: 'btn file', title: t('Substituir o diagrama por um ficheiro .bpmn') }, t('Importar .bpmn…'), importInput),
         h('button', { onclick: exportBpmn }, t('Descarregar .bpmn')),
-        !ro && saveBtn),
+        !ro && saveBtn,
+        panelBtn),
       loaded.missingDiagram && h('div', { class: 'banner warn' }, t('O ficheiro .bpmn não existia; foi criado um diagrama mínimo. Grave para o criar.')),
-      h('div', { class: 'designer-main' }, canvasEl,
-        ui.splitter(panelAside, function () { if (canvas) canvas.resized(); }), panelAside)));
+      mainEl));
 
     /* ---------- bpmn-js ---------- */
     var Ctor = ro ? window.BpmnViewer : window.BpmnModeler;

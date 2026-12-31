@@ -54,6 +54,7 @@ To read and write a folder you need **Chrome or Edge** (File System Access API).
 ### 1. Design the workflow
 
 **New workflow** creates a diagram with a start event and opens the editor. Draw the process, then select an activity to describe what it needs.
+**Hide panel** gives the diagram the whole width, and **Show panel** brings it back.
 Save with the button or Ctrl/Cmd+S. When saving, the app lists the instances whose state would change and asks for confirmation.
 
 **Deliverables.** Each activity has a list of deliverables. Each one has a type, an optional reference link (e.g. a template) and a **Required** checkbox:

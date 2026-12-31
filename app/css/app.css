@@ -93,6 +93,7 @@ table.list td .act-tag { white-space: normal; }
 .designer > .banner { margin: 8px 16px; }
 .designer-main { flex: 1; display: flex; min-height: 0; }
 .designer-canvas { flex: 1; min-width: 0; position: relative; }
+.designer-main.panel-hidden > .splitter, .designer-main.panel-hidden > .designer-panel { display: none; }
 .fit-btn { position: absolute; left: 12px; bottom: 12px; z-index: 10; width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
 .fit-btn-1 { left: 52px; font-size: 12px; font-weight: 600; }
 .fit-btn-2 { left: 92px; }
