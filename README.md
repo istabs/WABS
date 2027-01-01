@@ -459,7 +459,7 @@ There is no limit of passes. Deadlines are recalculated, not restarted.
 Each time a loop is taken, the pass is **saved as it was** (`[[passes]]` in the `.toml`): the dates of the activities, decisions and boundary
 events that the loop reopens, with the corrections made until then. **Replay** and the **Timeline** read these records, not the history, so
 **Reopen**, **Change decision** and date edits are corrections that add nothing to the path. Under **Earlier passes** every date of a saved
-pass can be edited; a start cannot be after its completion, nor anything in a pass after the rework that closed it. Deliverable ticks and
+pass can be edited, including that of the decision that closed it (a warning shows if it is later than the next pass, which would make the replay jump forward and back); a start cannot be after its completion, nor anything in a pass after the rework that closed it. Deliverable ticks and
 values are not saved per pass; journal entries are shown in the pass of their date.
 The activity card, the **Activities** list and the **Timeline** write the dates of each saved pass of an activity. Loops taken before passes were saved have no record: the timeline still shows their periods, the replay does not repeat them.
 

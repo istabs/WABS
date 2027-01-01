@@ -35,6 +35,16 @@ test('datas de uma atividade por passagem: as guardadas e a atual', () => {
   assert.deepEqual(dates(i), [[1, at(1), at(2)], [2, at(4), at(7)], [0, at(9), '']]);
 });
 
+test('data do retrabalho posterior à passagem seguinte', () => {
+  let i = run(fresh(), round(10));
+  assert.equal(E.reworkAfterNext(g, i, 1), false);
+  i = run(i, [['setStart', { activity: 'A', at: at(5), now: at(20) }]]);
+  assert.equal(E.reworkAfterNext(g, i, 1), true);
+  i.passes[0].activities.A = { started: at(1), done: at(2) };
+  i.passes[0].activities.B = { started: at(2), done: at(3) };
+  assert.equal(E.reworkAfterNext(g, run(i, [['setPassDate', { pass: 1, kind: 'rework', at: at(4), now: at(20) }]]), 1), false);
+});
+
 test('toml: passagens', () => {
   const i = run(fresh(), round(2));
   i.passes[0].atDayOnly = true;

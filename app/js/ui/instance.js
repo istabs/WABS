@@ -1108,12 +1108,12 @@
             rows.push(h('li', null, h('strong', null, '⚡ ' + name),
               h('div', null, date('', p.boundaries[id], (p.boundaryDayOnly || {})[id], k, 'boundary', id, t('Data do evento «{name}»', { name: name })))));
           });
+          // a decisão que fechou a passagem: com as outras datas, no fim
           var f = graph.flows[p.flow];
-          return h('div', { class: 'pass' },
-            h('h4', null, t('{n}.ª passagem', { n: k })),
-            h('div', { class: 'note-line small' }, '↺ ' + nameOf(p.gateway) + (f ? ' → ' + (f.name || nameOf(f.target)) : '') + ': ',
-              date('', p.at, p.atDayOnly, k, 'rework', '', t('Data do retrabalho'))),
-            h('ul', null, rows));
+          rows.push(h('li', { class: 'pass-rework' }, h('strong', null, '↺ ' + nameOf(p.gateway)), f ? ' → ' + (f.name || nameOf(f.target)) : '',
+            h('div', null, date(t('Retrabalho'), p.at, p.atDayOnly, k, 'rework', '', t('Data do retrabalho'))),
+            E.reworkAfterNext(graph, inst, k) && h('div', { class: 'note-line warn' }, t('⚠ Posterior ao que aconteceu na passagem seguinte: reveja esta data.'))));
+          return h('div', { class: 'pass' }, h('h4', null, t('{n}.ª passagem', { n: k })), h('ul', null, rows));
         }));
     }
 

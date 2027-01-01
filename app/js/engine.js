@@ -1525,6 +1525,28 @@
       end: node.done || '', endDayOnly: !!node.doneDayOnly, forced: !!node.forced, skipped: !!node.skipped, active: node.status === 'active' });
   }
 
+  // A data do retrabalho que fechou a passagem `k` (1..) é posterior a algo da passagem seguinte? Acontece quando as
+  // datas são revistas e a do retrabalho fica para trás: o percurso avançaria até ela e voltaria atrás.
+  function reworkAfterNext(graph, instance, k) {
+    var p = (instance.passes || [])[k - 1];
+    if (!p) return false;
+    var next = instance.passes[k], dates = [], started = {};
+    // na passagem atual, só o que começou depois do último retrabalho: os 'start' anteriores são da que ele fechou
+    var log = instance.log || [];
+    log.slice(log.map(function (e) { return e.event; }).lastIndexOf('rework') + 1).forEach(function (e) { if (e.event === 'start') started[e.element] = e.at; });
+    Object.keys(passNodes(graph, p)).forEach(function (id) {
+      if (next) {
+        var a = next.activities[id], g = next.gateways[id];
+        if (a) dates.push([a.started, a.startedDayOnly], [a.done, a.doneDayOnly]);
+        if (g) dates.push([g.at, g.dayOnly]);
+      } else if (graph.nodes[id].kind === 'activity') {
+        var f = (instance.activities || {})[id] || {};
+        dates.push([f.started || started[id], f.startedDayOnly], [f.done, f.doneDayOnly]);
+      } else if ((instance.gateways || {})[id]) dates.push([decisionAt(instance, id), (instance.gatewayDayOnly || {})[id]]);
+    });
+    return dates.some(function (x) { return !!x[0] && earlier(x[0], p.at, x[1] || p.atDayOnly); });
+  }
+
   // Dados para o gráfico de Gantt: uma linha por atividade (sequência do fluxo), com os respetivos segmentos
   function timeline(graph, workflow, instance, now, called) {
     var d = derive(graph, workflow, instance, called), split = splitPasses(instance, d), segs = segments(split.current);
@@ -1764,7 +1786,7 @@
     finishedAt: finishedAt,
     startOf: startOf,
     decisionAt: decisionAt,
-    segments: segments, journalPasses: journalPasses, journalPass: journalPass, activityPasses: activityPasses,
+    segments: segments, journalPasses: journalPasses, journalPass: journalPass, activityPasses: activityPasses, reworkAfterNext: reworkAfterNext,
     timeline: timeline,
     route: route,
     ruleOk: ruleOk,
