@@ -311,6 +311,8 @@ details.log li.of-called { border-left: 3px solid var(--line); padding-left: 6px
 .replay-axis span { position: absolute; white-space: nowrap; }
 .replay-timeline .replay-close { position: absolute; top: 4px; right: 6px; font-size: 18px; line-height: 1; }
 
+details.disorder { margin: 10px 0; } details.disorder summary { cursor: pointer; font-weight: 600; color: var(--warn); }
+.disorder ul { margin: 4px 0; padding-left: 18px; font-size: 13px; } .disorder li { margin: 8px 0; }
 /* passagens anteriores de um ciclo */
 .pass h4 { margin: 10px 0 2px; font-size: 13px; }
 .pass ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
