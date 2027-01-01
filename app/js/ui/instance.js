@@ -618,17 +618,24 @@
 
     var journalOpen = new Set();   // atividades com o diário aberto (o painel é reconstruído a cada ação)
 
-    function journalSection(n) {
-      return ui.journal.section({
+    // O que a secção do cartão e as passagens anteriores têm em comum. n: {id, name}
+    function journalSource(n) {
+      return {
         ref: { workflow: wf.id, instance: inst.id, activity: n.id },
         entries: function () { return journalOf(n.id); },
+        passes: function () { return E.journalPasses(graph, inst, n.id); },
         canWrite: can,
         edit: function (id) { editJournalEntry(n, id); },
-        remove: function (id) { return act('removeJournal', { activity: n.id, id: id }); },
+        remove: function (id) { return act('removeJournal', { activity: n.id, id: id }); }
+      };
+    }
+
+    function journalSection(n) {
+      return ui.journal.section(Object.assign(journalSource(n), {
         onFolder: ctx.paintHeader,
         open: journalOpen.has(n.id),
         onToggle: function (open) { if (open) journalOpen.add(n.id); else journalOpen.delete(n.id); }
-      });
+      }));
     }
 
     function newJournalEntry(n) {
@@ -638,6 +645,7 @@
         ok: t('Registar'),
         by: me ? ui.people.name(me) : '',
         people: ui.people.list(),
+        passes: E.journalPasses(graph, inst, n.id),
         save: function (values) {
           var before = journalOf(n.id).length, was = journalOpen.has(n.id);
           journalOpen.add(n.id);   // para a entrada nova se ver
@@ -657,6 +665,7 @@
         ok: t('Guardar'),
         entry: entry,
         people: ui.people.list(),
+        passes: E.journalPasses(graph, inst, n.id),
         save: function (values) {
           try { E.actions.editJournal(graph, wf, inst, Object.assign({ activity: n.id, id: id }, values)); }
           catch (e) { ui.toast(e.message, 'error'); return false; }
@@ -849,6 +858,7 @@
       var name = function (id) { var n = src.graph.nodes[id]; return (n && n.name) || id; };
       var who = e.element ? name(e.element) : '';
       var note = e.note;
+      var when = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x) ? ui.fmtDay(x) : ui.fmtDate(x); };
       if (e.event === 'check' || e.event === 'uncheck') {
         var n = src.d.nodes[e.element];
         var inp = n && n.inputs && n.inputs.filter(function (i) { return i.id === e.note; })[0];
@@ -862,9 +872,12 @@
       } else if (e.event === 'redate' || e.event === 'redate_start' || e.event === 'redate_event' || e.event === 'redate_created' || e.event === 'redate_pass') {
         var pr = /^(\S+) → (\S+)$/.exec(String(e.note || ''));
         if (pr && !isNaN(Date.parse(pr[1])) && !isNaN(Date.parse(pr[2]))) {
-          var when = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x) ? ui.fmtDay(x) : ui.fmtDate(x); };
           note = when(pr[1]) + ' → ' + when(pr[2]);
         }
+      } else if (e.event === 'rejournal') {
+        // com a data alterada, a nota é «de → para · texto»
+        var mv = /^(—|\d{4}-\d{2}-\d{2}\S*) → (\d{4}-\d{2}-\d{2}\S*) · ([\s\S]*)$/.exec(String(e.note || ''));
+        if (mv) note = (mv[1] === '—' ? mv[1] : when(mv[1])) + ' → ' + when(mv[2]) + ' · ' + mv[3];
       }
       return h('li', { class: s ? 'of-called' : null }, h('span', { class: 'muted' }, ui.fmtDate(e.at)), ' ',
         s && h('a', { class: 'log-called', href: calledHref(s), title: s.name }, '↳ ' + calledTitle(s)), s && ' ',
@@ -1048,16 +1061,26 @@
           } }, t('Editar data')));
       }
       return h('details', { class: 'passes', open: passesOpen, ontoggle: function (e) { passesOpen = e.target.open; } },
-        h('summary', null, t('Passagens anteriores') + ' (' + passes.length + ')'),
+        h('summary', { onclick: function () { if (!passesOpen && Object.keys(inst.activities || {}).some(function (id) { return journalOf(id).length; })) ui.journal.consult(); } }, t('Passagens anteriores') + ' (' + passes.length + ')'),
         passes.map(function (p, i) {
           var k = i + 1, rows = [];
+          function entries(id, onPaint) {
+            return ui.journal.passEntries(Object.assign(journalSource({ id: id, name: nameOf(id) }), { pass: k, open: function () { return passesOpen; }, onPaint: onPaint }));
+          }
           Object.keys(p.activities).sort(function (a, b) { var x = p.activities[a], y = p.activities[b]; return (x.started || x.done) < (y.started || y.done) ? -1 : 1; })
             .forEach(function (id) {
               var a = p.activities[id], name = nameOf(id);
               rows.push(h('li', null, h('strong', null, name), a.skipped ? ' (' + t('Saltada') + ')' : a.forced ? ' (' + t('Forçada') + ')' : '', h('div', null,
                 date(t('Início'), a.started, a.startedDayOnly, k, 'start', id, t('Data de início de «{name}»', { name: name })),
-                a.done && date(t('Fim'), a.done, a.doneDayOnly, k, 'done', id, t('Data de conclusão de «{name}»', { name: name })))));
+                a.done && date(t('Fim'), a.done, a.doneDayOnly, k, 'done', id, t('Data de conclusão de «{name}»', { name: name }))), entries(id, function () {})));
             });
+          // atividades do ciclo que não chegaram a começar nesta passagem, mas em que se escreveu no diário
+          Object.keys(inst.activities || {}).forEach(function (id) {
+            if (p.activities[id] || !journalOf(id).length) return;
+            var li = h('li', null, h('strong', null, nameOf(id)));
+            li.append(entries(id, function (n) { li.hidden = !n; }));
+            rows.push(li);
+          });
           Object.keys(p.gateways).forEach(function (id) {
             var g = p.gateways[id], name = nameOf(id), f = graph.flows[g.flow];
             rows.push(h('li', null, h('strong', null, '◇ ' + name), f ? ' → ' + (f.name || nameOf(f.target)) : '',

@@ -109,41 +109,60 @@
     return isNaN(d) ? null : { at: WF.util.nowIso(d), dayOnly: !time };
   }
 
+  // As entradas a mostrar, já com o que chegou ao journal do concurso ligado, e a passagem de cada uma (0 = a atual)
+  function rowsOf(o) {
+    var passes = o.passes();
+    return CM.merge(o.entries(), reading && reading.data && reading.data.tenders, o.ref).map(function (r) {
+      r.pass = WF.engine.journalPass(passes, r.at || r.date, r.dayOnly);
+      return r;
+    });
+  }
+
+  function line(o, r) {
+    // o que já foi importado altera-se no ContractMgr
+    var own = o.canWrite() && r.state !== 'journal' && r.state !== 'gone';
+    var notes = r.html ? plain(r.html) : r.body;
+    return h('li', { 'data-entry': r.id, 'data-state': r.state },
+      h('div', { class: 'muted small' }, r.at ? ui.fmtWhen(r.at, r.dayOnly) : r.date ? ui.fmtDay(r.date) : '', r.byName && ' · ' + r.byName, ' ', stateText(r),
+        own && [' ', h('button', { type: 'button', class: 'link small', 'data-act': 'edit-entry', onclick: function () { o.edit(r.id); } }, t('Editar'))],
+        own && [' ', h('button', { type: 'button', class: 'link danger small', onclick: async function () {
+          if (await ui.confirm({ title: t('Apagar'), message: t('Apagar esta entrada do diário?'), ok: t('Apagar'), danger: true })) await o.remove(r.id);
+        } }, t('Apagar'))]),
+      h('p', null, r.text),
+      notes && h('p', { class: 'journal-body' }, notes));
+  }
+
+  function passDay(passes, k) { return ui.fmtDay(WF.util.localDate(passes.filter(function (p) { return p.pass === k; })[0].at)); }
+
   ui.journal = {
     /*
      * A secção colapsável do cartão, ou null se a atividade não tem entradas. Abrir com um clique lê a pasta do ContractMgr.
      * o: {ref: {workflow, instance, activity}, entries() -> diário da atividade, canWrite() -> bool,
+     *     passes() -> passagens guardadas da atividade (engine.journalPasses): com elas, as entradas separam-se por passagem,
      *     edit(id), remove(id) -> Promise, onFolder() quando se escolhe outra pasta do ContractMgr, open, onToggle(open)}
      * Tudo o que vem das pastas entra como texto, nunca como HTML.
      */
     section: function (o) {
-      function merged() { return CM.merge(o.entries(), reading && reading.data && reading.data.tenders, o.ref); }
-      if (!merged().length) return null;
+      if (!rowsOf(o).length) return null;
 
       var summary = h('summary', { onclick: function () { if (!el.open) consult(); } });
       var context = h('p', { class: 'muted small journal-context' });
-      var list = h('ul', { class: 'journal-list' });
+      var list = h('div', { class: 'journal-list' });
       var el = h('details', { class: 'journal', open: o.open, ontoggle: function () { o.onToggle(el.open); } }, summary, context, list);
 
       async function choose() { if (await ui.contractmgr.pick()) { if (o.onFolder) o.onFolder(); await consult(); } }
-      function line(r) {
-        // o que já foi importado altera-se no ContractMgr
-        var own = o.canWrite() && r.state !== 'journal' && r.state !== 'gone';
-        var notes = r.html ? plain(r.html) : r.body;
-        return h('li', { 'data-entry': r.id, 'data-state': r.state },
-          h('div', { class: 'muted small' }, r.at ? ui.fmtWhen(r.at, r.dayOnly) : r.date ? ui.fmtDay(r.date) : '', r.byName && ' · ' + r.byName, ' ', stateText(r),
-            own && [' ', h('button', { type: 'button', class: 'link small', 'data-act': 'edit-entry', onclick: function () { o.edit(r.id); } }, t('Editar'))],
-            own && [' ', h('button', { type: 'button', class: 'link danger small', onclick: async function () {
-              if (await ui.confirm({ title: t('Apagar'), message: t('Apagar esta entrada do diário?'), ok: t('Apagar'), danger: true })) await o.remove(r.id);
-            } }, t('Apagar'))]),
-          h('p', null, r.text),
-          notes && h('p', { class: 'journal-body' }, notes));
-      }
       function paint() {
-        var rows = merged(), last = rows.length && (rows[0].at ? WF.util.localDate(rows[0].at) : rows[0].date);
+        var rows = rowsOf(o), passes = o.passes(), last = rows.length && (rows[0].at ? WF.util.localDate(rows[0].at) : rows[0].date);
         fill(summary, last ? t('Diário ({n}) · última em {date}', { n: rows.length, date: ui.fmtDay(last) }) : t('Diário ({n})', { n: rows.length }));
         fill(context, contextLine(o.ref, choose));
-        fill(list, rows.map(line));
+        // a atual primeiro, depois as guardadas, da última para a primeira
+        var groups = [0].concat(passes.map(function (p) { return p.pass; }).reverse());
+        fill(list, groups.map(function (k) {
+          var mine = rows.filter(function (r) { return r.pass === k; });
+          return mine.length > 0 && [
+            passes.length > 0 && h('h4', { 'data-pass': k }, k ? t('{n}.ª passagem (até {date})', { n: k, date: passDay(passes, k) }) : t('Passagem atual')),
+            h('ul', null, mine.map(function (r) { return line(o, r); }))];
+        }));
       }
 
       paint();
@@ -154,8 +173,30 @@
     },
 
     /*
+     * As entradas de uma atividade numa passagem guardada, para «Passagens anteriores».
+     * o: como em `section` (sem onFolder nem onToggle), e pass: 1.., open() -> bool, onPaint(n) com o número de entradas
+     */
+    passEntries: function (o) {
+      var el = h('ul', { class: 'journal-pass' });
+      function paint() {
+        var mine = rowsOf(o).filter(function (r) { return r.pass === o.pass; });
+        fill(el, mine.map(function (r) { return line(o, r); }));
+        el.hidden = !mine.length;
+        o.onPaint(mine.length);
+      }
+      function look() { if (o.open() && !reading && o.entries().length) consult(); }
+      paint();
+      sections.add({ el: el, paint: function () { paint(); look(); } });
+      look();
+      return el;
+    },
+    // Lê a pasta do ContractMgr (a partir de um clique)
+    consult: consult,
+
+    /*
      * O diálogo de uma entrada, nova ou a editar.
      * o: {title, ok, entry? (a editar), by (nome proposto numa entrada nova), people: [{id, name}],
+     *     passes: passagens guardadas da atividade (com elas, diz em que passagem a data deixa a entrada),
      *     save({text, body, by, byName, at?, dayOnly?}) -> bool (ficou gravada)}
      * Uma data que não se mexeu não vai em `save`: fica o instante exato (o de agora, numa entrada nova).
      */
@@ -165,6 +206,19 @@
       var e = o.entry, was = whenFields(e ? e.at : WF.util.nowIso(), !!(e && e.atDayOnly)), name = e ? e.byName : o.by;
       var date = h('input', { type: 'date', name: 'date', value: was.date, required: !e || !!e.at, min: '0001-01-01', max: '9999-12-31' });
       var time = h('input', { type: 'time', name: 'time', value: was.time });
+      // em que passagem fica a entrada, com a data que está no formulário
+      var place = h('p', { class: 'muted small journal-place', role: 'status' });
+      function touched() { return date.value !== was.date || time.value !== was.time; }
+      function showPlace() {
+        var when = touched() ? readWhen(date.value, time.value) : e ? { at: e.at, dayOnly: !!e.atDayOnly } : { at: WF.util.nowIso(), dayOnly: false };
+        var k = when && when.at ? WF.engine.journalPass(o.passes, when.at, when.dayOnly) : -1;
+        place.textContent = k < 0 ? '' : k ? t('Fica na {n}.ª passagem, que durou até {date}.', { n: k, date: passDay(o.passes, k) }) : t('Fica na passagem atual.');
+      }
+      if (o.passes.length) {
+        date.addEventListener('input', showPlace);
+        time.addEventListener('input', showPlace);
+        showPlace();
+      }
       var who = h('input', { type: 'text', name: 'who', value: name, maxlength: 200, list: 'journal-people', autocomplete: 'off' });
       var text = h('input', { type: 'text', name: 'text', value: e ? e.text : '', maxlength: 300, required: true });
       var body = h('textarea', { name: 'body', rows: 3, maxlength: 10000 }, e ? e.body : '');
@@ -174,7 +228,7 @@
         // o mesmo nome mantém a pessoa; outro nome liga-se ao utilizador que o tiver, se houver
         var user = o.people.filter(function (u) { return u.name === byName; })[0];
         var values = { text: text.value, body: body.value, by: e && byName === e.byName ? e.by : user ? user.id : '', byName: byName };
-        if (date.value !== was.date || time.value !== was.time) {
+        if (touched()) {
           var when = readWhen(date.value, time.value);
           if (!when) { ui.toast(t('Data/hora inválida.'), 'error'); return; }
           Object.assign(values, when);
@@ -183,6 +237,7 @@
         if (o.save(values)) dlg.close();
       } },
         h('div', { class: 'journal-when' }, h('label', null, t('Data'), date), h('label', null, t('Hora (opcional)'), time)),
+        o.passes.length > 0 && place,
         h('label', null, t('Quem fez'), who),
         h('datalist', { id: 'journal-people' }, o.people.map(function (u) { return h('option', { value: u.name }); })),
         h('label', null, t('O que aconteceu'), text),

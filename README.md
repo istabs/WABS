@@ -393,6 +393,11 @@ who did it (you by default; any name can be typed), what happened and the notes.
 The entries are listed in a section of the card, collapsed until you open it, newest first. They are
 kept in the instance file and never change its state. They survive reopening and rework, and clearing orphans keeps them.
 
+In an activity that a loop reopened, the entries are separated **by pass**, and **Earlier passes** shows those of each saved pass next to its dates.
+The pass is not stored: it is the one that was running on the date of the entry, so changing the date can move the entry to another pass (the
+dialog says to which), and so can correcting the date of the rework. An entry without a time, on the day of the rework, belongs to the pass that the rework closed.
+Passes are not part of what is agreed with ContractMgr: in the journal of a tender the entries are simply in order of date.
+
 **ContractMgr (Chrome, Edge).** ContractMgr keeps tenders in a data folder of its own, and a tender can name
 the instance that runs its procedure (its *Sync with WABS*). Choose that folder with **ContractMgr folder…** in the header, or in the journal section itself.
 Each entry then says where it stands: *not synced yet*, *in the journal of* a tender (shown as it reads there), or *imported; no longer in the journal*.
@@ -455,7 +460,7 @@ Each time a loop is taken, the pass is **saved as it was** (`[[passes]]` in the 
 events that the loop reopens, with the corrections made until then. **Replay** and the **Timeline** read these records, not the history, so
 **Reopen**, **Change decision** and date edits are corrections that add nothing to the path. Under **Earlier passes** every date of a saved
 pass can be edited; a start cannot be after its completion, nor anything in a pass after the rework that closed it. Deliverable ticks and
-values are not saved per pass. Loops taken before passes were saved have no record: the timeline still shows their periods, the replay does not repeat them.
+values are not saved per pass; journal entries are shown in the pass of their date. Loops taken before passes were saved have no record: the timeline still shows their periods, the replay does not repeat them.
 
 **Not supported** (the app warns you):
 

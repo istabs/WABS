@@ -59,6 +59,48 @@ test('addJournal e editJournal: data, quem fez e conteúdo', () => {
   assert.deepEqual(parseInstance(text).activities.A.journal, journal(i));
 });
 
+// Um dia e hora locais em ISO UTC, para os testes não dependerem do fuso
+const local = (d, hh) => new Date(2026, 11, d, hh === undefined ? 12 : hh).toISOString().replace('.000', '');
+
+test('passagem de uma entrada: a que decorria na data dela', () => {
+  let i = blank();
+  assert.deepEqual(E.journalPasses(graph, i, 'A'), []);
+  assert.equal(E.journalPass([], local(1)), 0);
+  const round = (d) => {
+    i = run(i, 'complete', { activity: 'A', now: local(d, 9) });
+    i = run(i, 'complete', { activity: 'B', now: local(d, 10) });
+    i = run(i, 'decide', { gateway: 'X', flow: 'X_A', now: local(d, 15) });
+  };
+  round(5); round(10);
+  const passes = () => E.journalPasses(graph, i, 'A');
+  assert.deepEqual(passes(), [{ pass: 1, at: local(5, 15), dayOnly: false }, { pass: 2, at: local(10, 15), dayOnly: false }]);
+  const of = (at, dayOnly) => E.journalPass(passes(), at, dayOnly);
+  assert.deepEqual([of(local(1)), of(local(5, 15)), of(local(5, 16)), of(local(10, 14)), of(local(10, 16)), of('')], [1, 1, 2, 2, 0, 0]);
+  // só o dia, no dia do retrabalho: a passagem que ele fechou (na entrada, no journal do concurso ou no próprio retrabalho)
+  assert.deepEqual([of(local(5), true), of('2026-12-05'), of('2026-12-06'), of('2026-12-11')], [1, 1, 2, 0]);
+  i = run(i, 'setPassDate', { pass: 2, kind: 'rework', at: local(12), dayOnly: true });
+  assert.deepEqual([of(local(12, 18)), of(local(13))], [2, 0]);
+});
+
+test('passagem de uma entrada: só contam os ciclos de que a atividade faz parte, mesmo sem ter começado neles', () => {
+  // A > X (volta a A); X > B > Y (volta a B) | C; o ciclo de Y tem B e, em alternativa, C
+  const two = G.assemble([node('S', 'start'), node('A', 'activity'), node('X', 'xor'), node('B', 'activity'), node('Z', 'xor'), node('C', 'activity'), node('Y', 'xor'), node('E', 'end')],
+    [flow('S', 'A'), flow('A', 'X'), flow('X', 'A'), flow('X', 'B'), flow('B', 'Z'), flow('Z', 'C'), flow('Z', 'Y'), flow('C', 'Y'), flow('Y', 'B'), flow('Y', 'E')]);
+  const go = (i, list) => list.reduce((x, [name, args], k) => E.actions[name](two, wf, x, Object.assign({ now: local(2 + k) }, args)), i);
+  const i = go(blank(), [['complete', { activity: 'A' }], ['decide', { gateway: 'X', flow: 'X_A' }], ['complete', { activity: 'A' }], ['decide', { gateway: 'X', flow: 'X_B' }],
+    ['complete', { activity: 'B' }], ['decide', { gateway: 'Z', flow: 'Z_Y' }], ['decide', { gateway: 'Y', flow: 'Y_B' }]]);
+  const of = (id) => E.journalPasses(two, i, id).map((p) => p.pass);
+  assert.ok(!i.passes[1].activities.C);
+  assert.deepEqual([of('A'), of('B'), of('C')], [[1], [2], [2]]);
+});
+
+test('editJournal: uma data alterada fica no histórico, de → para', () => {
+  const i = add(blank(), { at: local(3), dayOnly: true }), id = journal(i)[0].id;
+  const note = (args) => run(i, 'editJournal', Object.assign({ activity: 'A', id }, args)).log.at(-1).note;
+  assert.equal(note({ at: local(4, 9) }), '2026-12-03 → ' + local(4, 9) + ' · Esclarecimentos pedidos');
+  assert.equal(note({ text: 'Outro' }), 'Outro');
+});
+
 test('removeJournal: apaga só a entrada indicada; sem factos, a atividade sai do ficheiro', () => {
   const two = add(add(blank(), { text: 'um' }), { text: 'dois' });
   const [a, b] = journal(two);
