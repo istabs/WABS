@@ -752,6 +752,7 @@
       return h('section', { class: 'card st-' + n.status + (n.follow ? ' subprocess' : '') + (al.byId[n.id] ? ' al-' + al.byId[n.id] : '') + (selected === n.id ? ' selected' : ''), 'data-activity': n.id, onclick: pickCard(n.id) },
         h('div', { class: 'card-head' }, h('h3', null, n.name || n.id), stateBadge(n)),
         !n.follow && peopleLine(n),
+        passDates(inst, n, false),
         startAt && h('div', { class: 'note-line' }, t('Iniciada em {date}', { date: ui.fmtWhen(startAt, startDayOnly) })),
         n.done && h('div', { class: 'note-line' }, t('Concluída em {date}', { date: ui.fmtWhen(n.done, n.doneDayOnly) })),
         meta, n.calls ? callBox(n) : !n.follow && (n.inputs.length ? checklist(n, editable) : h('p', { class: 'muted small' }, t('Sem entregáveis.'))),
@@ -794,6 +795,19 @@
         return n.kind === 'activity' || (n.kind === 'xor' && src.graph.nodes[id].outgoing.length >= 2);
       });
     }
+    // Uma linha por passagem com as datas da atividade, ou null se o ciclo não a repetiu.
+    // `current`: incluir a passagem atual (o cartão já a mostra por extenso)
+    function passDates(instance, node, current) {
+      var list = E.activityPasses(instance, node).filter(function (p) { return current || p.pass; });
+      if (!list.length) return null;
+      return h('div', { class: 'pass-dates muted small' }, list.map(function (p) {
+        var start = p.start ? ui.fmtWhen(p.start, p.startDayOnly) : '—';
+        var end = p.end ? ui.fmtWhen(p.end, p.endDayOnly) : !p.pass ? (p.active ? t('agora') : '—') : t('não concluída');
+        return h('div', { 'data-pass': p.pass }, (p.pass ? t('{n}.ª passagem', { n: p.pass }) : t('Passagem atual')) + ': ' +
+          (p.start || p.end || p.active ? start + ' → ' + end : '—') + (p.skipped ? ' (' + t('Saltada') + ')' : p.forced ? ' (' + t('Forçada') + ')' : ''));
+      }));
+    }
+
     function countTasks(src) { return taskIds(src).filter(function (id) { return !src.d.nodes[id].follow; }).length; }
     // Linhas das atividades; `s` é a instância chamada (só de leitura: clicar abre-a) ou null para a própria
     function activityRows(src, s) {
@@ -814,7 +828,8 @@
           !dec && n.total > 0 && h('span', { class: 'muted small' }, n.checked + '/' + n.total),
           n.follow && n.innerTotal > 0 && h('span', { class: 'muted small' }, n.innerDone + '/' + n.innerTotal),
           n.stale && h('span', { class: 'warn', title: t('A condição atual já não está cumprida') }, '⚠'),
-          dec ? decisionBadge(n) : stateBadge(n)));
+          dec ? decisionBadge(n) : stateBadge(n),
+          !dec && passDates(s ? s.inst : inst, n, true)));
         (s ? s.subs : tree).filter(function (x) { return x.activity === id; }).forEach(function (x) { rows = rows.concat(activityRows(x, x)); });
       });
       return rows;
@@ -949,7 +964,8 @@
       var t1 = Math.max(Math.max.apply(null, lines.map(function (l) { return Date.parse(l.end); })), t0 + 60000), span = t1 - t0;
       var pct = function (iso) { return Math.max(0, Math.min(100, (Date.parse(iso) - t0) / span * 100)); };
       function row(r, name, depth, of, s) {
-        return h('div', { class: 'gantt-row' + (s ? ' of-called' : '') }, h('div', { class: 'gantt-name', title: s ? calledTitle(s) + ' — ' + name : name, style: depth ? 'padding-left:' + (depth * 10) + 'px' : null }, (s ? '↳ ' : '') + name),
+        var dates = passDates(of, (s ? s.d : d).nodes[r.id], true);
+        var bars = h('div', { class: 'gantt-row' + (s ? ' of-called' : '') }, h('div', { class: 'gantt-name', title: s ? calledTitle(s) + ' — ' + name : name, style: depth ? 'padding-left:' + (depth * 10) + 'px' : null }, (s ? '↳ ' : '') + name),
           h('div', { class: 'gantt-track' }, r.segments.map(function (g) {
             var end = g.end || (of.cancelled ? of.updated : now);
             var l = pct(g.start), w = Math.max(pct(end) - l, 0.8);
@@ -957,6 +973,7 @@
               '\n' + fmtDur(Date.parse(end) - Date.parse(g.start));
             return h('div', { class: 'gantt-bar k-' + (g.kind || 'open'), title: tip, style: 'left:' + l + '%;width:' + w + '%' });
           })));
+        return dates ? h('div', { class: 'gantt-item' }, bars, dates) : bars;
       }
       // as linhas de cada instância chamada ficam debaixo da atividade que a chamou
       var placed = [];

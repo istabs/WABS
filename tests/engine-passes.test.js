@@ -28,6 +28,13 @@ test('retrabalho: cada ciclo acrescenta uma passagem; reabrir não cria nenhuma'
   assert.equal(run(fresh(), [['complete', { activity: 'A', now: at(2) }], ['reopen', { activity: 'A', now: at(3) }]]).passes, undefined);
 });
 
+test('datas de uma atividade por passagem: as guardadas e a atual', () => {
+  const dates = i => E.activityPasses(i, E.derive(g, w, i).nodes.A).map(p => [p.pass, p.start, p.end]);
+  assert.deepEqual(dates(fresh()), []);
+  const i = run(run(fresh(), round(2)), round(7));
+  assert.deepEqual(dates(i), [[1, at(1), at(2)], [2, at(4), at(7)], [0, at(9), '']]);
+});
+
 test('toml: passagens', () => {
   const i = run(fresh(), round(2));
   i.passes[0].atDayOnly = true;
