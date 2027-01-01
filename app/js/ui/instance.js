@@ -752,7 +752,7 @@
       return h('section', { class: 'card st-' + n.status + (n.follow ? ' subprocess' : '') + (al.byId[n.id] ? ' al-' + al.byId[n.id] : '') + (selected === n.id ? ' selected' : ''), 'data-activity': n.id, onclick: pickCard(n.id) },
         h('div', { class: 'card-head' }, h('h3', null, n.name || n.id), stateBadge(n)),
         !n.follow && peopleLine(n),
-        passDates(inst, n, false),
+        passLines({ graph: graph, inst: inst }, n.id, n, { edit: true }),
         startAt && h('div', { class: 'note-line' }, t('Iniciada em {date}', { date: ui.fmtWhen(startAt, startDayOnly) })),
         n.done && h('div', { class: 'note-line' }, t('Concluída em {date}', { date: ui.fmtWhen(n.done, n.doneDayOnly) })),
         meta, n.calls ? callBox(n) : !n.follow && (n.inputs.length ? checklist(n, editable) : h('p', { class: 'muted small' }, t('Sem entregáveis.'))),
@@ -770,6 +770,7 @@
       var pending = n.awaitingDecision;
       return h('section', { class: 'card decision st-' + n.status + (selected === n.id ? ' selected' : ''), 'data-gateway': n.id, onclick: pickCard(n.id) },
         h('div', { class: 'card-head' }, h('h3', null, '◇ ' + (n.name || t('Decisão'))), decisionBadge(n)),
+        passLines({ graph: graph, inst: inst }, n.id, n, { edit: true }),
         pending
           ? h('div', { class: 'card-actions' }, graph.nodes[n.id].outgoing.map(function (fid) {
               return h('button', { 'data-flow': fid, disabled: !canAct(n), onclick: function () { act('decide', { gateway: n.id, flow: fid }); } }, flowName(fid));
@@ -795,17 +796,59 @@
         return n.kind === 'activity' || (n.kind === 'xor' && src.graph.nodes[id].outgoing.length >= 2);
       });
     }
-    // Uma linha por passagem com as datas da atividade, ou null se o ciclo não a repetiu.
-    // `current`: incluir a passagem atual (o cartão já a mostra por extenso)
-    function passDates(instance, node, current) {
-      var list = E.activityPasses(instance, node).filter(function (p) { return current || p.pass; });
+    // Abre a edição de uma data, esteja na instância ou numa passagem guardada. r: {id, field, at, dayOnly, record}
+    function editRef(r) {
+      var name = nameOf(r.id);
+      var title = { start: t('Data de início de «{name}»', { name: name }), done: t('Data de conclusão de «{name}»', { name: name }),
+        gateway: t('Data da decisão de «{name}»', { name: name }), boundary: t('Data do evento «{name}»', { name: name }),
+        rework: t('Data do retrabalho'), created: t('Data de início da instância'), end: t('Data do fim «{name}»', { name: name }) }[r.field];
+      if (r.record) return editWhen('setPassDate', { pass: r.record, kind: r.field, id: r.field === 'rework' ? '' : r.id }, title, r.at, r.dayOnly);
+      var action = { start: ['setStart', { activity: r.id }], done: ['setDone', { activity: r.id }], gateway: ['setDecisionDate', { gateway: r.id }],
+        boundary: ['setFired', { event: r.id }], created: ['setCreated', {}], end: ['setEndDate', { event: r.id }] }[r.field];
+      return editWhen(action[0], action[1], title, r.at, r.dayOnly);
+    }
+    function refKey(r) { return r.record + ':' + r.field + ':' + r.id; }
+
+    var KEEP_PASSES = 3;             // linhas à vista; as passagens mais antigas ficam recolhidas
+    var olderOpen = new Set();       // elementos com elas abertas (o painel é reconstruído a cada ação)
+    /*
+     * Uma linha por passagem com as datas de uma atividade ou decisão, ou null se nenhum ciclo a repetiu.
+     * src: {graph, inst} da instância a que pertence; node: o derivado, ou null se já não está no diagrama
+     * o: {current: incluir a passagem atual (os cartões já a mostram), edit: com os botões, brief: só as datas, sem os eventos}
+     */
+    function passLines(src, id, node, o) {
+      var list = E.elementPasses(src.graph, src.inst, id, node).filter(function (p) { return o.current || p.pass; });
       if (!list.length) return null;
-      return h('div', { class: 'pass-dates muted small' }, list.map(function (p) {
-        var start = p.start ? ui.fmtWhen(p.start, p.startDayOnly) : '—';
-        var end = p.end ? ui.fmtWhen(p.end, p.endDayOnly) : !p.pass ? (p.active ? t('agora') : '—') : t('não concluída');
-        return h('div', { 'data-pass': p.pass }, (p.pass ? t('{n}.ª passagem', { n: p.pass }) : t('Passagem atual')) + ': ' +
-          (p.start || p.end || p.active ? start + ' → ' + end : '—') + (p.skipped ? ' (' + t('Saltada') + ')' : p.forced ? ' (' + t('Forçada') + ')' : ''));
-      }));
+      var own = src.inst === inst;
+      function when(r) { return r && r.at ? ui.fmtWhen(r.at, r.dayOnly) : '—'; }
+      function button(r, label) {
+        if (!o.edit || !r || r.fixed || !(r.record || !node ? can() : canAct(node))) return null;
+        return [' ', h('button', { type: 'button', class: 'link small', 'data-date': refKey(r), onclick: function (e) { e.stopPropagation(); editRef(r); } }, label)];
+      }
+      function warn(refs) {
+        return own && refs.some(function (r) { return r && misplaced.has(refKey(r)); }) &&
+          [' ', h('span', { class: 'warn', title: t('Faz parte de um par em «Datas fora de ordem»') }, '⚠ ' + t('fora de ordem'))];
+      }
+      function line(p) {
+        var by = function (field) { return p.dates.filter(function (r) { return r.field === field; })[0]; };
+        var body, start = by('start'), done = by('done'), decided = by('rework') || by('gateway'), events = p.dates.filter(function (r) { return r.field === 'boundary'; });
+        if (decided) {
+          var f = src.graph.flows[p.flow], to = f && (f.name || (src.graph.nodes[f.target] || {}).name || f.target);
+          body = [(p.rework ? '↺ ' : '') + (to ? '→ ' + to + ' · ' : '') + when(decided), button(decided, t('Editar data')), warn([decided])];
+        } else if (start || done) {
+          body = [when(start) + ' → ' + (done ? when(done) : !p.pass ? t('agora') : t('não concluída')) +
+            (p.skipped ? ' (' + t('Saltada') + ')' : p.forced ? ' (' + t('Forçada') + ')' : ''),
+            button(start, t('Editar início')), button(done, t('Editar fim')), warn([start, done])];
+        } else body = [events.length ? '' : node && node.awaitingDecision && !p.pass ? t('A decidir') : '—'];
+        return h('div', { 'data-pass': p.pass }, h('span', { class: 'pass-label' }, (p.pass ? t('{n}.ª passagem', { n: p.pass }) : t('Passagem atual')) + ': '), body.flat(),
+          !o.brief && events.map(function (r) { return h('div', { class: 'pass-event' }, '⚡ ' + ((src.graph.nodes[r.id] || {}).name || r.id) + ': ' + when(r), button(r, t('Editar data')), warn([r])); }));
+      }
+      var older = list.slice(0, Math.max(0, list.length - KEEP_PASSES + (o.current ? 0 : 1)));
+      return h('div', { class: 'pass-dates muted small' },
+        older.length > 0 && h('details', { open: olderOpen.has(id), onclick: function (e) { e.stopPropagation(); },
+          ontoggle: function (e) { if (e.target.open) olderOpen.add(id); else olderOpen.delete(id); } },
+          h('summary', null, t('Passagens mais antigas ({n})', { n: older.length })), older.map(line)),
+        list.slice(older.length).map(line));
     }
 
     function countTasks(src) { return taskIds(src).filter(function (id) { return !src.d.nodes[id].follow; }).length; }
@@ -829,7 +872,7 @@
           n.follow && n.innerTotal > 0 && h('span', { class: 'muted small' }, n.innerDone + '/' + n.innerTotal),
           n.stale && h('span', { class: 'warn', title: t('A condição atual já não está cumprida') }, '⚠'),
           dec ? decisionBadge(n) : stateBadge(n),
-          !dec && passDates(s ? s.inst : inst, n, true)));
+          passLines(s || { graph: graph, inst: inst }, id, n, { current: true, edit: !s })));
         (s ? s.subs : tree).filter(function (x) { return x.activity === id; }).forEach(function (x) { rows = rows.concat(activityRows(x, x)); });
       });
       return rows;
@@ -837,7 +880,16 @@
     function activitiesList() {
       var count = allCalled().reduce(function (k, s) { return k + countTasks(s); }, countTasks({ d: d, graph: graph }));
       return h('details', { class: 'activities', open: actsOpen, ontoggle: function (e) { actsOpen = e.target.open; } }, h('summary', null, t('Atividades') + ' (' + count + ')'),
-        h('ul', { class: 'act-list' }, activityRows({ d: d, graph: graph }, null)));
+        h('ul', { class: 'act-list' }, activityRows({ d: d, graph: graph }, null)), goneRows());
+    }
+    // O que já não está no diagrama mas tem datas em passagens guardadas, ou diário: sem isto não se chegava lá
+    function goneRows() {
+      var ids = E.goneElements(graph, inst);
+      return ids.length > 0 && h('div', { class: 'act-gone' }, h('h4', null, t('Já não estão no diagrama')),
+        ids.map(function (id) {
+          return h('div', { class: 'act-row', 'data-gone': id }, h('span', { class: 'act-name' }, nameOf(id)),
+            passLines({ graph: graph, inst: inst }, id, null, { edit: true }), journalSection({ id: id, name: nameOf(id) }));
+        }));
     }
 
     function orphansSection() {
@@ -964,7 +1016,7 @@
       var t1 = Math.max(Math.max.apply(null, lines.map(function (l) { return Date.parse(l.end); })), t0 + 60000), span = t1 - t0;
       var pct = function (iso) { return Math.max(0, Math.min(100, (Date.parse(iso) - t0) / span * 100)); };
       function row(r, name, depth, of, s) {
-        var dates = passDates(of, (s ? s.d : d).nodes[r.id], true);
+        var dates = passLines(s || { graph: graph, inst: inst }, r.id, (s ? s.d : d).nodes[r.id], { current: true, brief: true });
         var bars = h('div', { class: 'gantt-row' + (s ? ' of-called' : '') }, h('div', { class: 'gantt-name', title: s ? calledTitle(s) + ' — ' + name : name, style: depth ? 'padding-left:' + (depth * 10) + 'px' : null }, (s ? '↳ ' : '') + name),
           h('div', { class: 'gantt-track' }, r.segments.map(function (g) {
             var end = g.end || (of.cancelled ? of.updated : now);
@@ -1068,25 +1120,14 @@
 
     var disorderOpen = true;
     // As datas que fazem o percurso saltar, com o botão para corrigir cada uma, esteja ela onde estiver
-    function disorderSection() {
-      var list = E.disorder(graph, wf, inst, called);
+    function disorderSection(list) {
       if (!list.length) return null;
       var fields = { start: t('Início'), done: t('Fim'), gateway: t('Decisão'), boundary: t('Evento disparado'), rework: t('Retrabalho'), created: t('Início'), end: t('Fim') };
-      function edit(r) {
-        var name = nameOf(r.id), record = r.record;
-        var title = { start: t('Data de início de «{name}»', { name: name }), done: t('Data de conclusão de «{name}»', { name: name }),
-          gateway: t('Data da decisão de «{name}»', { name: name }), boundary: t('Data do evento «{name}»', { name: name }),
-          rework: t('Data do retrabalho'), created: t('Data de início da instância'), end: t('Data do fim «{name}»', { name: name }) }[r.field];
-        if (record) return editWhen('setPassDate', { pass: record, kind: r.field, id: r.field === 'rework' ? '' : r.id }, title, r.at, r.dayOnly);
-        var action = { start: ['setStart', { activity: r.id }], done: ['setDone', { activity: r.id }], gateway: ['setDecisionDate', { gateway: r.id }],
-          boundary: ['setFired', { event: r.id }], created: ['setCreated', {}], end: ['setEndDate', { event: r.id }] }[r.field];
-        return editWhen(action[0], action[1], title, r.at, r.dayOnly);
-      }
       function line(r) {
         var pass = r.record || ((inst.passes || []).length ? 0 : null);
         return h('div', { 'data-disorder': r.id + ':' + r.field }, h('strong', null, nameOf(r.id)), ' · ' + fields[r.field] + ': ' + ui.fmtWhen(r.at, r.dayOnly),
           pass === null ? '' : ' · ' + (pass ? t('{n}.ª passagem', { n: pass }) : t('Passagem atual')), ' ',
-          can() && h('button', { type: 'button', class: 'link small', onclick: function () { edit(r); } }, t('Editar data')));
+          can() && h('button', { type: 'button', class: 'link small', onclick: function () { editRef(r); } }, t('Editar data')));
       }
       return h('details', { class: 'disorder', open: disorderOpen, ontoggle: function (e) { disorderOpen = e.target.open; } },
         h('summary', null, t('Datas fora de ordem') + ' (' + list.length + ')'),
@@ -1094,60 +1135,13 @@
         h('ul', null, list.map(function (x) { return h('li', null, line(x.before), line(x.after)); })));
     }
 
-    var passesOpen = false;
-    // As passagens anteriores de um ciclo, com todas as datas editáveis
-    function passesSection() {
-      var passes = inst.passes || [];
-      if (!passes.length) return null;
-      function date(label, at, dayOnly, k, kind, id, title) {
-        return h('span', { class: 'pass-date' }, label ? label + ' ' : '', at ? ui.fmtWhen(at, !!dayOnly) : '—', ' ',
-          can() && h('button', { type: 'button', class: 'link small', 'data-pass-date': k + ':' + kind + ':' + (id || ''), onclick: function () {
-            editWhen('setPassDate', { pass: k, kind: kind, id: id }, title, at, !!dayOnly);
-          } }, t('Editar data')));
-      }
-      return h('details', { class: 'passes', open: passesOpen, ontoggle: function (e) { passesOpen = e.target.open; } },
-        h('summary', { onclick: function () { if (!passesOpen && Object.keys(inst.activities || {}).some(function (id) { return journalOf(id).length; })) ui.journal.consult(); } }, t('Passagens anteriores') + ' (' + passes.length + ')'),
-        passes.map(function (p, i) {
-          var k = i + 1, rows = [];
-          function entries(id, onPaint) {
-            return ui.journal.passEntries(Object.assign(journalSource({ id: id, name: nameOf(id) }), { pass: k, open: function () { return passesOpen; }, onPaint: onPaint }));
-          }
-          Object.keys(p.activities).sort(function (a, b) { var x = p.activities[a], y = p.activities[b]; return (x.started || x.done) < (y.started || y.done) ? -1 : 1; })
-            .forEach(function (id) {
-              var a = p.activities[id], name = nameOf(id);
-              rows.push(h('li', null, h('strong', null, name), a.skipped ? ' (' + t('Saltada') + ')' : a.forced ? ' (' + t('Forçada') + ')' : '', h('div', null,
-                date(t('Início'), a.started, a.startedDayOnly, k, 'start', id, t('Data de início de «{name}»', { name: name })),
-                a.done && date(t('Fim'), a.done, a.doneDayOnly, k, 'done', id, t('Data de conclusão de «{name}»', { name: name }))), entries(id, function () {})));
-            });
-          // atividades do ciclo que não chegaram a começar nesta passagem, mas em que se escreveu no diário
-          Object.keys(inst.activities || {}).forEach(function (id) {
-            if (p.activities[id] || !journalOf(id).length) return;
-            var li = h('li', null, h('strong', null, nameOf(id)));
-            li.append(entries(id, function (n) { li.hidden = !n; }));
-            rows.push(li);
-          });
-          Object.keys(p.gateways).forEach(function (id) {
-            var g = p.gateways[id], name = nameOf(id), f = graph.flows[g.flow];
-            rows.push(h('li', null, h('strong', null, '◇ ' + name), f ? ' → ' + (f.name || nameOf(f.target)) : '',
-              h('div', null, date('', g.at, g.dayOnly, k, 'gateway', id, t('Data da decisão de «{name}»', { name: name })))));
-          });
-          Object.keys(p.boundaries).forEach(function (id) {
-            var name = nameOf(id);
-            rows.push(h('li', null, h('strong', null, '⚡ ' + name),
-              h('div', null, date('', p.boundaries[id], (p.boundaryDayOnly || {})[id], k, 'boundary', id, t('Data do evento «{name}»', { name: name })))));
-          });
-          // a decisão que fechou a passagem: com as outras datas, no fim
-          var f = graph.flows[p.flow];
-          rows.push(h('li', { class: 'pass-rework' }, h('strong', null, '↺ ' + nameOf(p.gateway)), f ? ' → ' + (f.name || nameOf(f.target)) : '',
-            h('div', null, date(t('Retrabalho'), p.at, p.atDayOnly, k, 'rework', '', t('Data do retrabalho'))),
-            E.reworkAfterNext(graph, inst, k) && h('div', { class: 'note-line warn' }, t('⚠ Posterior ao que aconteceu na passagem seguinte: reveja esta data.'))));
-          return h('div', { class: 'pass' }, h('h4', null, t('{n}.ª passagem', { n: k })), h('ul', null, rows));
-        }));
-    }
-
+    var misplaced = new Set();   // as datas de «Datas fora de ordem» (refKey), para as assinalar onde aparecem
     function paintPanel() {
       var top = panelEl.parentNode.scrollTop;
       tree = calledTree({ d: d, graph: graph }, 1, Object.assign(Object.create(null), { [inst.workflow + '/' + inst.id]: true }));
+      var disorder = E.disorder(graph, wf, inst, called);
+      misplaced = new Set();
+      disorder.forEach(function (x) { misplaced.add(refKey(x.before)).add(refKey(x.after)); });
       var cards = expandedCards();
       var warnings = d.warnings.map(function (w) { return w.message; });
       fill(panelEl,
@@ -1164,9 +1158,8 @@
         warnings.length > 0 && h('ul', { class: 'banner warn' }, warnings.map(function (m) { return h('li', null, m); })),
         datesSection(),
         cards,
+        disorderSection(disorder),
         activitiesList(),
-        disorderSection(),
-        passesSection(),
         orphansSection(),
         deliverablesSection(),
         ganttSection(),
