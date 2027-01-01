@@ -28,21 +28,34 @@ test('retrabalho: cada ciclo acrescenta uma passagem; reabrir não cria nenhuma'
   assert.equal(run(fresh(), [['complete', { activity: 'A', now: at(2) }], ['reopen', { activity: 'A', now: at(3) }]]).passes, undefined);
 });
 
-test('datas de uma atividade por passagem: as guardadas e a atual', () => {
-  const dates = i => E.activityPasses(i, E.derive(g, w, i).nodes.A).map(p => [p.pass, p.start, p.end]);
-  assert.deepEqual(dates(fresh()), []);
-  const i = run(run(fresh(), round(2)), round(7));
-  assert.deepEqual(dates(i), [[1, at(1), at(2)], [2, at(4), at(7)], [0, at(9), '']]);
+// «passagem:campo:elemento:dia» de cada data
+const lines = (graph, i, id) => E.elementPasses(graph, i, id, graph.nodes[id] ? E.derive(graph, w, i).nodes[id] : null)
+  .map(p => [p.pass, p.rework ? 'volta' : p.flow || ''].concat(p.dates.map(r => [r.record, r.field, r.id, r.at.slice(8, 10)].join(':'))).join(' '));
+
+test('um elemento por passagem: as guardadas e a atual', () => {
+  assert.deepEqual(lines(g, fresh(), 'A'), []);
+  let i = run(run(fresh(), round(2)), round(7));
+  assert.deepEqual(lines(g, i, 'A'), ['1  1:start:A:01 1:done:A:02', '2  2:start:A:04 2:done:A:07', '0  0:start:A:09']);
+  assert.deepEqual(lines(g, i, 'X'), ['1 volta 1:rework:X:04', '2 volta 2:rework:X:09', '0 ']);
+  i = run(i, [['complete', { activity: 'A', now: at(10) }], ['complete', { activity: 'B', now: at(11) }], ['decide', { gateway: 'X', flow: 'ok', now: at(12) }]]);
+  assert.equal(lines(g, i, 'X')[2], '0 ok 0:gateway:X:12');
 });
 
-test('data do retrabalho posterior à passagem seguinte', () => {
-  let i = run(fresh(), round(10));
-  assert.equal(E.reworkAfterNext(g, i, 1), false);
-  i = run(i, [['setStart', { activity: 'A', at: at(5), now: at(20) }]]);
-  assert.equal(E.reworkAfterNext(g, i, 1), true);
-  i.passes[0].activities.A = { started: at(1), done: at(2) };
-  i.passes[0].activities.B = { started: at(2), done: at(3) };
-  assert.equal(E.reworkAfterNext(g, run(i, [['setPassDate', { pass: 1, kind: 'rework', at: at(4), now: at(20) }]]), 1), false);
+test('por passagem: eventos de fronteira, e o que já não está no diagrama', () => {
+  const nodes = [{ id: 'S', kind: 'start' }, { id: 'A', kind: 'activity' }, { id: 'B', kind: 'activity' }, { id: 'X', kind: 'xor' }, { id: 'E', kind: 'end' },
+    { id: 'T', kind: 'boundary', attachedTo: 'B', interrupting: false }, { id: 'E2', kind: 'end' }];
+  const flows = [{ id: 'f1', source: 'S', target: 'A' }, { id: 'f2', source: 'A', target: 'B' }, { id: 'f3', source: 'B', target: 'X' },
+    { id: 'back', source: 'X', target: 'A' }, { id: 'ok', source: 'X', target: 'E' }, { id: 'ft', source: 'T', target: 'E2' }];
+  const timed = G.assemble(nodes, flows);
+  const i = [['complete', { activity: 'A', now: at(2) }], ['fireBoundary', { event: 'T', now: at(3) }], ['complete', { activity: 'B', now: at(4) }], ['decide', { gateway: 'X', flow: 'back', now: at(5) }]]
+    .reduce((x, [name, args]) => E.actions[name](timed, w, x, args), E.stamp(timed, w, Object.assign(fresh(), { log: [] }), at(1)));
+  assert.deepEqual(lines(timed, i, 'B'), ['1  1:start:B:02 1:done:B:04 1:boundary:T:03', '0 ']);
+  assert.deepEqual(E.goneElements(timed, i), []);
+  const less = G.assemble(nodes.filter(n => n.id !== 'B' && n.id !== 'T'), [flows[0], { id: 'f2', source: 'A', target: 'X' }, flows[3], flows[4]]);
+  assert.deepEqual(E.goneElements(less, i).sort(), ['B', 'T']);
+  assert.deepEqual(lines(less, i, 'B'), ['1  1:start:B:02 1:done:B:04']);
+  assert.deepEqual(lines(less, i, 'T'), ['1  1:boundary:T:03']);
+  assert.equal(E.actions.setPassDate(less, w, i, { pass: 1, kind: 'done', id: 'B', at: at(3), now: at(9) }).passes[0].activities.B.done, at(3));
 });
 
 test('datas fora de ordem: a que ficou para trás, com o que vem depois dela', () => {

@@ -173,27 +173,6 @@
     },
 
     /*
-     * As entradas de uma atividade numa passagem guardada, para «Passagens anteriores».
-     * o: como em `section` (sem onFolder nem onToggle), e pass: 1.., open() -> bool, onPaint(n) com o número de entradas
-     */
-    passEntries: function (o) {
-      var el = h('ul', { class: 'journal-pass' });
-      function paint() {
-        var mine = rowsOf(o).filter(function (r) { return r.pass === o.pass; });
-        fill(el, mine.map(function (r) { return line(o, r); }));
-        el.hidden = !mine.length;
-        o.onPaint(mine.length);
-      }
-      function look() { if (o.open() && !reading && o.entries().length) consult(); }
-      paint();
-      sections.add({ el: el, paint: function () { paint(); look(); } });
-      look();
-      return el;
-    },
-    // Lê a pasta do ContractMgr (a partir de um clique)
-    consult: consult,
-
-    /*
      * O diálogo de uma entrada, nova ou a editar.
      * o: {title, ok, entry? (a editar), by (nome proposto numa entrada nova), people: [{id, name}],
      *     passes: passagens guardadas da atividade (com elas, diz em que passagem a data deixa a entrada),

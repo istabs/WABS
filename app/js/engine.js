@@ -1510,41 +1510,59 @@
     return { current: current, past: past, older: from >= 0 ? log[from].at : '' };
   }
 
-  // As datas de uma atividade em cada passagem de um ciclo: as guardadas (pass 1..) e, no fim, a atual (pass 0).
-  // [] se a atividade não está em nenhuma passagem guardada. `node`: a atividade derivada.
-  function activityPasses(instance, node) {
+  /*
+   * O que um elemento (atividade ou gateway exclusivo) fez em cada passagem de um ciclo: as guardadas (pass 1..) e, no fim,
+   * a atual (pass 0). [] se não está em nenhuma passagem guardada.
+   * -> [{pass, dates: [{id, field, at, dayOnly, record}], forced, skipped, active, flow, rework}]
+   *   dates: as da atividade ('start', 'done') e as dos eventos de fronteira dela ('boundary'), ou a da decisão ('gateway', ou
+   *          'rework' na que fechou a passagem); `at` é '' se não se sabe. Cada uma como em disorder().
+   *   fixed: a data não se edita (a conclusão vem do interior ou da instância chamada)
+   * node: o elemento derivado, ou null se já não está no diagrama (então não há passagem atual).
+   */
+  function elementPasses(graph, instance, id, node) {
     var out = [];
+    function date(k, el, field, at, dayOnly) { return { id: el, field: field, at: at || '', dayOnly: !!dayOnly, record: k }; }
+    function fired(k, map, days) {
+      return Object.keys(map || {}).filter(function (b) { return map[b] && (b === id || (graph.nodes[b] && graph.nodes[b].attachedTo === id)); })
+        .map(function (b) { return date(k, b, 'boundary', map[b], (days || {})[b]); });
+    }
     (instance.passes || []).forEach(function (p, i) {
-      var a = p.activities[node.id];
-      if (a) out.push({ pass: i + 1, start: a.started || '', startDayOnly: !!a.startedDayOnly, end: a.done || '', endDayOnly: !!a.doneDayOnly,
-        forced: !!a.forced, skipped: !!a.skipped });
+      var k = i + 1, a = p.activities[id], g = p.gateways[id], events = fired(k, p.boundaries, p.boundaryDayOnly);
+      if (p.gateway === id) out.push({ pass: k, dates: [date(k, id, 'rework', p.at, p.atDayOnly)], flow: p.flow, rework: true });
+      else if (g) out.push({ pass: k, dates: [date(k, id, 'gateway', g.at, g.dayOnly)], flow: g.flow });
+      else if (a || events.length) out.push({ pass: k, forced: !!(a && a.forced), skipped: !!(a && a.skipped),
+        dates: (a ? [date(k, id, 'start', a.started, a.startedDayOnly)].concat(a.done ? date(k, id, 'done', a.done, a.doneDayOnly) : []) : []).concat(events) });
     });
-    if (!out.length) return out;
-    var f = (instance.activities || {})[node.id] || {};
-    return out.concat({ pass: 0, start: node.status === 'active' || node.done ? startOf(instance, node.id) : '', startDayOnly: !!f.startedDayOnly,
-      end: node.done || '', endDayOnly: !!node.doneDayOnly, forced: !!node.forced, skipped: !!node.skipped, active: node.status === 'active' });
+    if (!out.length || !node) return out;
+    var now = { pass: 0, dates: [] };
+    if (node.kind === 'xor') {
+      if (node.decision && node.status === 'done') {
+        now.flow = node.decision;
+        now.dates.push(date(0, id, 'gateway', decisionAt(instance, id), (instance.gatewayDayOnly || {})[id]));
+      }
+    } else {
+      now.forced = !!node.forced; now.skipped = !!node.skipped; now.active = node.status === 'active';
+      if (now.active || node.done) now.dates.push(date(0, id, 'start', startOf(instance, id), ((instance.activities || {})[id] || {}).startedDayOnly));
+      if (node.done) {
+        var done = date(0, id, 'done', node.done, node.doneDayOnly);
+        if (node.follow || node.auto) done.fixed = true;
+        now.dates.push(done);
+      }
+      now.dates = now.dates.concat(fired(0, instance.boundaries, instance.boundaryDayOnly));
+    }
+    return out.concat(now);
   }
 
-  // A data do retrabalho que fechou a passagem `k` (1..) é posterior a algo da passagem seguinte? Acontece quando as
-  // datas são revistas e a do retrabalho fica para trás: o percurso avançaria até ela e voltaria atrás.
-  function reworkAfterNext(graph, instance, k) {
-    var p = (instance.passes || [])[k - 1];
-    if (!p) return false;
-    var next = instance.passes[k], dates = [], started = {};
-    // na passagem atual, só o que começou depois do último retrabalho: os 'start' anteriores são da que ele fechou
-    var log = instance.log || [];
-    log.slice(log.map(function (e) { return e.event; }).lastIndexOf('rework') + 1).forEach(function (e) { if (e.event === 'start') started[e.element] = e.at; });
-    Object.keys(passNodes(graph, p)).forEach(function (id) {
-      if (next) {
-        var a = next.activities[id], g = next.gateways[id];
-        if (a) dates.push([a.started, a.startedDayOnly], [a.done, a.doneDayOnly]);
-        if (g) dates.push([g.at, g.dayOnly]);
-      } else if (graph.nodes[id].kind === 'activity') {
-        var f = (instance.activities || {})[id] || {};
-        dates.push([f.started || started[id], f.startedDayOnly], [f.done, f.doneDayOnly]);
-      } else if ((instance.gateways || {})[id]) dates.push([decisionAt(instance, id), (instance.gatewayDayOnly || {})[id]]);
+  // Elementos com datas numa passagem guardada, ou com diário, que já não estão no diagrama (ou já não são uma decisão)
+  function goneElements(graph, instance) {
+    var ids = {};
+    (instance.passes || []).forEach(function (p) {
+      Object.keys(p.activities).forEach(function (id) { if (!graph.nodes[id]) ids[id] = true; });
+      Object.keys(p.gateways).concat(p.gateway).forEach(function (id) { if (!graph.nodes[id] || graph.nodes[id].outgoing.length < 2) ids[id] = true; });
+      Object.keys(p.boundaries).forEach(function (id) { if (!graph.nodes[id] || !graph.nodes[graph.nodes[id].attachedTo]) ids[id] = true; });
     });
-    return dates.some(function (x) { return !!x[0] && earlier(x[0], p.at, x[1] || p.atDayOnly); });
+    Object.keys(instance.activities || {}).forEach(function (id) { if (!graph.nodes[id] && (instance.activities[id].journal || []).length) ids[id] = true; });
+    return Object.keys(ids);
   }
 
   // Dados para o gráfico de Gantt: uma linha por atividade (sequência do fluxo), com os respetivos segmentos
@@ -1842,7 +1860,7 @@
     finishedAt: finishedAt,
     startOf: startOf,
     decisionAt: decisionAt,
-    segments: segments, journalPasses: journalPasses, journalPass: journalPass, activityPasses: activityPasses, disorder: disorder, reworkAfterNext: reworkAfterNext,
+    segments: segments, journalPasses: journalPasses, journalPass: journalPass, elementPasses: elementPasses, goneElements: goneElements, disorder: disorder,
     timeline: timeline,
     route: route,
     ruleOk: ruleOk,

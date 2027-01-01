@@ -393,7 +393,7 @@ who did it (you by default; any name can be typed), what happened and the notes.
 The entries are listed in a section of the card, collapsed until you open it, newest first. They are
 kept in the instance file and never change its state. They survive reopening and rework, and clearing orphans keeps them.
 
-In an activity that a loop reopened, the entries are separated **by pass**, and **Earlier passes** shows those of each saved pass next to its dates.
+In an activity that a loop reopened, the entries are separated **by pass**.
 The pass is not stored: it is the one that was running on the date of the entry, so changing the date can move the entry to another pass (the
 dialog says to which), and so can correcting the date of the rework. An entry without a time, on the day of the rework, belongs to the pass that the rework closed.
 Passes are not part of what is agreed with ContractMgr: in the journal of a tender the entries are simply in order of date.
@@ -447,7 +447,7 @@ a real instance of that workflow, with its own deliverables, dates, assignees an
 - **Tasks** shows the tasks of the running called instance, not the call activity.
 - **Open the called instance** on the card takes you there, and the button at the top of the called instance takes you back.
 - The caller's **Activities**, **Delivered items**, **Timeline**, **Notes** and **History** also show those of the linked instance (and of the
-  ones it calls), marked with ↳ and read-only. Earlier passes of a loop are not included.
+  ones it calls), marked with ↳ and read-only.
 - Not available: passing values between the two instances (e.g. into formulas), several instances per call. The `calledElement`
   of the diagram is not used, and saving the called workflow does not report its effect on the callers.
 - A call activity with no called workflow is an ordinary task.
@@ -458,13 +458,15 @@ There is no limit of passes. Deadlines are recalculated, not restarted.
 
 Each time a loop is taken, the pass is **saved as it was** (`[[passes]]` in the `.toml`): the dates of the activities, decisions and boundary
 events that the loop reopens, with the corrections made until then. **Replay** and the **Timeline** read these records, not the history, so
-**Reopen**, **Change decision** and date edits are corrections that add nothing to the path. Under **Earlier passes** every date of a saved
-pass can be edited, including that of the decision that closed it (a warning shows if it is later than the next pass, which would make the replay jump forward and back); a start cannot be after its completion, nor anything in a pass after the rework that closed it. Deliverable ticks and
+**Reopen**, **Change decision** and date edits are corrections that add nothing to the path. In **Activities**, an activity or decision that
+a loop repeated has a line per pass, the saved ones and the current, and every date there can be edited, including that of the decision that closed the pass (↺); a start cannot be after its completion, nor anything in a pass after the rework that closed it. Deliverable ticks and
 values are not saved per pass; journal entries are shown in the pass of their date.
-The activity card, the **Activities** list and the **Timeline** write the dates of each saved pass of an activity. Loops taken before passes were saved have no record: the timeline still shows their periods, the replay does not repeat them.
+The card shows the same lines and the **Timeline** writes the dates; beyond three passes the older ones are folded. What has since left the
+diagram is listed at the end of **Activities**. Loops taken before passes were saved have no record: the timeline still shows their periods, the replay does not repeat them.
 
 **Dates out of order.** When dates are rewritten afterwards, one that was left behind makes the replay jump forward and back. The instance then
-lists each pair under **Dates out of order**: an element whose date is later than that of one that follows it in the flow, with **Edit date** on both.
+lists each pair under **Dates out of order**: an element whose date is later than that of one that follows it in the flow, with **Edit date** on both;
+**Activities** marks the same dates with ⚠.
 Parallel branches are not compared with each other.
 
 **Not supported** (the app warns you):

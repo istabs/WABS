@@ -78,12 +78,12 @@ dialog.dlg::backdrop { background: rgba(0,0,0,.35); }
 dialog.dlg label { display: grid; gap: 4px; } dialog.dlg input[type=text] { width: 100%; }
 dialog.dlg.journal { width: min(600px, 94vw); }
 details.journal { margin-top: 10px; } details.journal summary { cursor: pointer; font-size: 13px; font-weight: 600; }
-.journal-list { max-height: 45vh; overflow: auto; } .journal-list ul, .pass ul.journal-pass { list-style: none; margin: 0; padding: 0; }
+.journal-list { max-height: 45vh; overflow: auto; } .journal-list ul { list-style: none; margin: 0; padding: 0; }
 .journal-list h4 { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
-.journal-list li, .journal-pass li { border-bottom: 1px solid var(--line); padding: 8px 0; }
-.journal-list p, .journal-pass p { margin: 2px 0; overflow-wrap: anywhere; } .journal-body { white-space: pre-wrap; font-size: 13px; }
+.journal-list li { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.journal-list p { margin: 2px 0; overflow-wrap: anywhere; } .journal-body { white-space: pre-wrap; font-size: 13px; }
 .journal-context { margin: 6px 0 0; } .journal-context:empty { display: none; } .journal-context button.link { color: var(--accent); }
-.journal-list .badge.warn, .journal-pass .badge.warn, .journal-context .warn-text { color: var(--warn); } .journal-list .badge.ok, .journal-pass .badge.ok { color: var(--ok); }
+.journal-list .badge.warn, .journal-context .warn-text { color: var(--warn); } .journal-list .badge.ok { color: var(--ok); }
 dialog.dlg.journal textarea { width: 100%; resize: vertical; }
 .journal-place { margin: 4px 0; } .journal-when { display: flex; gap: 12px; flex-wrap: wrap; }
 .dlg-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
@@ -175,7 +175,9 @@ a.ext { font-size: 12px; white-space: nowrap; }
 .decided { list-style: none; padding: 0; margin: 8px 0; font-size: 13px; } .decided li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .card.decision .card-actions button { flex: 1; }
 ul.act-list { list-style: none; padding: 0; margin: 0; }
-.act-row .pass-dates { flex-basis: 100%; } .gantt-item .pass-dates { margin: 0 0 6px 128px; }
+.act-row .pass-dates, .act-row details.journal { flex-basis: 100%; } .pass-dates .warn { color: var(--warn); } .pass-dates summary { cursor: pointer; } .pass-event { padding-left: 14px; }
+.act-gone h4 { margin: 12px 0 2px; font-size: 13px; color: var(--muted); } .act-gone .act-row { cursor: default; }
+ .gantt-item .pass-dates { margin: 0 0 6px 128px; }
 .act-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .act-row:hover { background: var(--bg2); } .act-row.selected { background: #eef3fe; } .act-name { flex: 1; }
 .banner.ok { background: #eefaf1; border-color: #a7d7b3; color: var(--ok); }
@@ -313,8 +315,3 @@ details.log li.of-called { border-left: 3px solid var(--line); padding-left: 6px
 
 details.disorder { margin: 10px 0; } details.disorder summary { cursor: pointer; font-weight: 600; color: var(--warn); }
 .disorder ul { margin: 4px 0; padding-left: 18px; font-size: 13px; } .disorder li { margin: 8px 0; }
-/* passagens anteriores de um ciclo */
-.pass h4 { margin: 10px 0 2px; font-size: 13px; }
-.pass ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
-.pass li { margin: 4px 0; }
-.pass-date { display: inline-block; margin-right: 12px; }
