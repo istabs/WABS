@@ -2,18 +2,23 @@
 	"folders": [
 		{
 			"path": "."
+		},
+		{
+			"path": "../../../../Volumes/GGLSTUFF/WABS-data"
 		}
 	],
 	"settings": {
 		"files.readonlyInclude": {
 			"**/*.csv": true,
 			"/Users/abs/Work/WorkflowsMNE/**": true,
-			"/Users/abs/Projects/ContractMgr2/**": true
+			"/Users/abs/Projects/ContractMgr2/**": true,
+			"/Volumes/GGLSTUFF/WABS-data/**": true
 		},
 		"readonlyPaths.patterns": [
 			"**/*.csv",
 			"/Users/abs/Work/WorkflowsMNE/**",
-			"/Users/abs/Projects/ContractMgr2/**"
+			"/Users/abs/Projects/ContractMgr2/**",
+			"/Volumes/GGLSTUFF/WABS-data/**"
 		],
 		"files.readonlyExclude": {}
 	}
