@@ -1314,7 +1314,28 @@
     var ctx = begin(instance, args);
     var a = ctx.inst.activities[args.activity];
     a.journal = a.journal.map(function (e) { return e.id === args.id ? entry : e; });
-    return finish(ctx, 'rejournal', args.activity, clip(entry.text));
+    var oldDay = !!old.atDayOnly, moved = entry.at !== old.at || dayOnly !== oldDay;
+    return finish(ctx, 'rejournal', args.activity,
+      (moved ? (old.at ? logDate(old.at, oldDay) : '—') + ' → ' + logDate(entry.at, dayOnly) + ' · ' : '') + clip(entry.text));
+  }
+
+  // Passagens guardadas de que a atividade fez parte, pela ordem: [{pass: 1.., at, dayOnly}] (`at` é o retrabalho que a fechou)
+  function journalPasses(graph, instance, aid) {
+    return (instance.passes || []).map(function (p, i) {
+      return (p.activities[aid] || passNodes(graph, p)[aid]) && { pass: i + 1, at: p.at, dayOnly: !!p.atDayOnly };
+    }).filter(Boolean);
+  }
+
+  // Passagem que decorria na data de uma entrada do diário: 1.., ou 0 (a atual, ou sem data). Calcula-se, não se grava.
+  // passes: de journalPasses; at: ISO UTC ou só o dia 'AAAA-MM-DD'.
+  // Se a entrada ou o retrabalho só têm o dia e é o mesmo, a entrada fica na passagem que o retrabalho fechou.
+  function journalPass(passes, at, dayOnly) {
+    if (!at) return 0;
+    var only = /^\d{4}-\d{2}-\d{2}$/.test(at), day = only ? at : util.localDate(at);
+    var hit = passes.filter(function (p) {
+      return only || dayOnly || p.dayOnly ? day <= util.localDate(p.at) : Date.parse(at) <= Date.parse(p.at);
+    })[0];
+    return hit ? hit.pass : 0;
   }
 
   // args: {activity, id}
@@ -1516,11 +1537,9 @@
     return { start: t0, end: end, rows: rows };
   }
 
-  // A instância como estava antes do retrabalho que fechou `pass`: o ciclo com os factos do registo, o resto como está.
-  // Aplica-se do último retrabalho para o primeiro.
-  function rewind(graph, instance, pass) {
-    var inst = clone(instance), set = {};
-    ['activities', 'gateways', 'gatewayDates', 'gatewayDayOnly', 'boundaries', 'boundaryDayOnly', 'endDates'].forEach(function (k) { inst[k] = inst[k] || {}; });
+  // Os nós que o retrabalho que fechou `pass` reabriu, com o interior dos sub-processos: {id: true}
+  function passNodes(graph, pass) {
+    var set = {};
     function add(id) {
       if (set[id] || !graph.nodes[id]) return;
       set[id] = true;
@@ -1528,6 +1547,14 @@
     }
     if (validPass(graph, pass)) loopNodes(graph, pass.gateway, graph.flows[pass.flow].target).forEach(add);
     Object.keys(pass.activities).concat(Object.keys(pass.gateways)).forEach(add);
+    return set;
+  }
+
+  // A instância como estava antes do retrabalho que fechou `pass`: o ciclo com os factos do registo, o resto como está.
+  // Aplica-se do último retrabalho para o primeiro.
+  function rewind(graph, instance, pass) {
+    var inst = clone(instance), set = passNodes(graph, pass);
+    ['activities', 'gateways', 'gatewayDates', 'gatewayDayOnly', 'boundaries', 'boundaryDayOnly', 'endDates'].forEach(function (k) { inst[k] = inst[k] || {}; });
     Object.keys(set).forEach(function (id) {
       var kind = graph.nodes[id].kind, a = pass.activities[id], g = pass.gateways[id];
       if (kind === 'activity') {
@@ -1722,7 +1749,7 @@
     finishedAt: finishedAt,
     startOf: startOf,
     decisionAt: decisionAt,
-    segments: segments,
+    segments: segments, journalPasses: journalPasses, journalPass: journalPass,
     timeline: timeline,
     route: route,
     ruleOk: ruleOk,
