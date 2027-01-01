@@ -1,6 +1,6 @@
 /*
- * Diário de uma atividade: a secção colapsável do cartão, com as entradas (mais recentes primeiro), e o <dialog> de uma
- * entrada nova. Com uma pasta do ContractMgr escolhida (só leitura), a secção mostra também o que já chegou ao journal do
+ * Diário de uma atividade: a secção colapsável do cartão, com as entradas (mais recentes primeiro), e o <dialog> que
+ * regista ou edita uma entrada. Com uma pasta do ContractMgr escolhida (só leitura), a secção mostra também o que já chegou ao journal do
  * concurso ligado.
  */
 (function () {
@@ -93,11 +93,27 @@
       pending && h('span', { class: 'badge warn' }, pending)];
   }
 
+  function pad(x) { return (x < 10 ? '0' : '') + x; }
+  // Campos de data e de hora (locais) de um instante; sem hora se só o dia foi indicado
+  function whenFields(iso, dayOnly) {
+    if (!iso) return { date: '', time: '' };
+    var d = new Date(iso);
+    return { date: WF.util.localDate(iso), time: dayOnly ? '' : pad(d.getHours()) + ':' + pad(d.getMinutes()) };
+  }
+  // -> {at: ISO UTC, dayOnly}; sem hora assumem-se as 12:00 locais. null se não houver data válida
+  function readWhen(date, time) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(date + 'T' + (time || '12:00'));
+    if (!m) return null;
+    var d = new Date(2000, 0, 1, +m[4], +m[5]);
+    d.setFullYear(+m[1], m[2] - 1, +m[3]);   // o construtor de Date lê os anos 0–99 como 1900–1999
+    return isNaN(d) ? null : { at: WF.util.nowIso(d), dayOnly: !time };
+  }
+
   ui.journal = {
     /*
      * A secção colapsável do cartão, ou null se a atividade não tem entradas. Abrir com um clique lê a pasta do ContractMgr.
      * o: {ref: {workflow, instance, activity}, entries() -> diário da atividade, canWrite() -> bool,
-     *     remove(id) -> Promise, onFolder() quando se escolhe outra pasta do ContractMgr, open, onToggle(open)}
+     *     edit(id), remove(id) -> Promise, onFolder() quando se escolhe outra pasta do ContractMgr, open, onToggle(open)}
      * Tudo o que vem das pastas entra como texto, nunca como HTML.
      */
     section: function (o) {
@@ -112,11 +128,12 @@
       async function choose() { if (await ui.contractmgr.pick()) { if (o.onFolder) o.onFolder(); await consult(); } }
       function line(r) {
         // o que já foi importado altera-se no ContractMgr
-        var removable = o.canWrite() && r.state !== 'journal' && r.state !== 'gone';
+        var own = o.canWrite() && r.state !== 'journal' && r.state !== 'gone';
         var notes = r.html ? plain(r.html) : r.body;
         return h('li', { 'data-entry': r.id, 'data-state': r.state },
-          h('div', { class: 'muted small' }, r.at ? ui.fmtDate(r.at) : r.date ? ui.fmtDay(r.date) : '', r.byName && ' · ' + r.byName, ' ', stateText(r),
-            removable && [' ', h('button', { type: 'button', class: 'link danger small', onclick: async function () {
+          h('div', { class: 'muted small' }, r.at ? ui.fmtWhen(r.at, r.dayOnly) : r.date ? ui.fmtDay(r.date) : '', r.byName && ' · ' + r.byName, ' ', stateText(r),
+            own && [' ', h('button', { type: 'button', class: 'link small', 'data-act': 'edit-entry', onclick: function () { o.edit(r.id); } }, t('Editar'))],
+            own && [' ', h('button', { type: 'button', class: 'link danger small', onclick: async function () {
               if (await ui.confirm({ title: t('Apagar'), message: t('Apagar esta entrada do diário?'), ok: t('Apagar'), danger: true })) await o.remove(r.id);
             } }, t('Apagar'))]),
           h('p', null, r.text),
@@ -137,24 +154,42 @@
     },
 
     /*
-     * O diálogo de uma entrada nova.
-     * o: {title, add(text, body) -> bool (ficou registada)}
+     * O diálogo de uma entrada, nova ou a editar.
+     * o: {title, ok, entry? (a editar), by (nome proposto numa entrada nova), people: [{id, name}],
+     *     save({text, body, by, byName, at?, dayOnly?}) -> bool (ficou gravada)}
+     * Uma data que não se mexeu não vai em `save`: fica o instante exato (o de agora, numa entrada nova).
      */
     open: function (o) {
       ui.journal.close();
       var dlg = current = h('dialog', { class: 'dlg journal' });
-      var text = h('input', { type: 'text', name: 'text', maxlength: 300, required: true });
-      var body = h('textarea', { name: 'body', rows: 3, maxlength: 10000 });
+      var e = o.entry, was = whenFields(e ? e.at : WF.util.nowIso(), !!(e && e.atDayOnly)), name = e ? e.byName : o.by;
+      var date = h('input', { type: 'date', name: 'date', value: was.date, required: !e || !!e.at, min: '0001-01-01', max: '9999-12-31' });
+      var time = h('input', { type: 'time', name: 'time', value: was.time });
+      var who = h('input', { type: 'text', name: 'who', value: name, maxlength: 200, list: 'journal-people', autocomplete: 'off' });
+      var text = h('input', { type: 'text', name: 'text', value: e ? e.text : '', maxlength: 300, required: true });
+      var body = h('textarea', { name: 'body', rows: 3, maxlength: 10000 }, e ? e.body : '');
       fill(dlg, h('h2', null, o.title), h('form', { onsubmit: function (ev) {
         ev.preventDefault();
+        var byName = who.value.trim();
+        // o mesmo nome mantém a pessoa; outro nome liga-se ao utilizador que o tiver, se houver
+        var user = o.people.filter(function (u) { return u.name === byName; })[0];
+        var values = { text: text.value, body: body.value, by: e && byName === e.byName ? e.by : user ? user.id : '', byName: byName };
+        if (date.value !== was.date || time.value !== was.time) {
+          var when = readWhen(date.value, time.value);
+          if (!when) { ui.toast(t('Data/hora inválida.'), 'error'); return; }
+          Object.assign(values, when);
+        }
         // um texto recusado fica no formulário
-        if (o.add(text.value, body.value)) dlg.close();
+        if (o.save(values)) dlg.close();
       } },
+        h('div', { class: 'journal-when' }, h('label', null, t('Data'), date), h('label', null, t('Hora (opcional)'), time)),
+        h('label', null, t('Quem fez'), who),
+        h('datalist', { id: 'journal-people' }, o.people.map(function (u) { return h('option', { value: u.name }); })),
         h('label', null, t('O que aconteceu'), text),
         h('label', null, t('Notas (opcional)'), body),
         h('div', { class: 'dlg-buttons' },
           h('button', { type: 'button', onclick: function () { dlg.close(); } }, t('Cancelar')),
-          h('button', { type: 'submit', class: 'primary' }, t('Registar')))));
+          h('button', { type: 'submit', class: 'primary' }, o.ok))));
       dlg.addEventListener('close', function () { dlg.remove(); if (current === dlg) current = null; });
       document.body.append(dlg);
       dlg.showModal();

@@ -38,6 +38,27 @@ test('addJournal: recusa texto vazio ou longo, atividade inexistente e instânci
   assert.throws(() => add(Object.assign(blank(), { cancelled: true })));
 });
 
+test('addJournal e editJournal: data, quem fez e conteúdo', () => {
+  const at = '2026-11-20T12:00:00Z';
+  const i = add(blank(), { at, dayOnly: true, byName: 'Rui' });
+  const [e] = journal(i);
+  assert.deepEqual([e.at, e.atDayOnly, e.byName], [at, true, 'Rui']);
+  const edit = (args) => run(i, 'editJournal', Object.assign({ activity: 'A', id: e.id }, args));
+  assert.equal(edit({}), i);
+  assert.equal(edit({ text: e.text, byName: 'Rui', at, dayOnly: true }), i);
+  const j = edit({ text: ' Novo ', body: 'n', by: 'ana', byName: 'Ana', at: '2026-11-21T09:30:00Z' });
+  assert.deepEqual(journal(j), [{ id: e.id, at: '2026-11-21T09:30:00Z', by: 'ana', byName: 'Ana', text: 'Novo', body: 'n' }]);
+  assert.equal(j.log.at(-1).event, 'rejournal');
+  assert.equal(journal(edit({ text: 'x' }))[0].atDayOnly, true);
+  assert.throws(() => edit({ text: ' ' }), /aconteceu/);
+  assert.throws(() => edit({ at: 'ontem' }), /inválida/);
+  assert.throws(() => edit({ id: 'nada' }), /já não existe/);
+  assert.throws(() => run(Object.assign({}, i, { cancelled: true }), 'editJournal', { activity: 'A', id: e.id }));
+  const text = serializeInstance(i);
+  assert.match(text, /at_day_only = true/);
+  assert.deepEqual(parseInstance(text).activities.A.journal, journal(i));
+});
+
 test('removeJournal: apaga só a entrada indicada; sem factos, a atividade sai do ficheiro', () => {
   const two = add(add(blank(), { text: 'um' }), { text: 'dois' });
   const [a, b] = journal(two);

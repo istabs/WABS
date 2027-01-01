@@ -85,7 +85,7 @@
   /*
    * Junta o diário de uma atividade (notes, como na instância) às entradas do journal que vieram dela.
    * ref: {workflow, instance, activity}; tenders: de read(), ou null se a pasta não está disponível.
-   * -> [{id, at, date, byName, text, body | html, state, journals, pending}], mais recentes primeiro.
+   * -> [{id, at, dayOnly, date, byName, text, body | html, state, journals, pending}], mais recentes primeiro.
    *   state: 'journal' (está no journal de `journals`), 'gone' (importada, mas já não está no journal),
    *          'pending' (por sincronizar) ou '' (sem pasta ou sem concurso ligado)
    *   pending: nomes dos concursos ligados a que ainda falta chegar
@@ -107,7 +107,7 @@
     });
     function row(id, note, hit) {
       var missing = note ? links.filter(function (x) { return !(hit && hit.ids['$' + x.id]) && !x.imported[id]; }) : [];
-      var r = { id: id, at: note ? note.at : '', date: '', byName: note ? note.byName : '', text: note ? note.text : '', body: note ? note.body : '', html: '',
+      var r = { id: id, at: note ? note.at : '', dayOnly: !!(note && note.atDayOnly), date: '', byName: note ? note.byName : '', text: note ? note.text : '', body: note ? note.body : '', html: '',
         journals: hit ? hit.names : [], pending: missing.map(function (x) { return x.name; }) };
       var gone = links.some(function (x) { return x.imported[id]; });
       r.state = hit ? 'journal' : gone ? 'gone' : missing.length ? 'pending' : '';

@@ -48,6 +48,7 @@
       case 'redate_created': return t('Data de início da instância alterada');
       case 'redate_pass': return t('Data de uma passagem alterada');
       case 'journal': return t('Entrada de diário');
+      case 'rejournal': return t('Entrada de diário alterada');
       case 'unjournal': return t('Entrada de diário apagada');
       default: return code;
     }
@@ -622,6 +623,7 @@
         ref: { workflow: wf.id, instance: inst.id, activity: n.id },
         entries: function () { return journalOf(n.id); },
         canWrite: can,
+        edit: function (id) { editJournalEntry(n, id); },
         remove: function (id) { return act('removeJournal', { activity: n.id, id: id }); },
         onFolder: ctx.paintHeader,
         open: journalOpen.has(n.id),
@@ -630,15 +632,36 @@
     }
 
     function newJournalEntry(n) {
+      var me = ui.people.me();
       ui.journal.open({
         title: t('Registar no diário de «{name}»', { name: n.name || n.id }),
-        add: function (text, body) {
-          var me = ui.people.me(), before = journalOf(n.id).length, was = journalOpen.has(n.id);
+        ok: t('Registar'),
+        by: me ? ui.people.name(me) : '',
+        people: ui.people.list(),
+        save: function (values) {
+          var before = journalOf(n.id).length, was = journalOpen.has(n.id);
           journalOpen.add(n.id);   // para a entrada nova se ver
-          act('addJournal', { activity: n.id, text: text, body: body, by: me, byName: me ? ui.people.name(me) : '' });
+          act('addJournal', Object.assign({ activity: n.id }, values));
           var added = journalOf(n.id).length > before;
           if (!added && !was) journalOpen.delete(n.id);
           return added;
+        }
+      });
+    }
+
+    function editJournalEntry(n, id) {
+      var entry = journalOf(n.id).filter(function (e) { return e.id === id; })[0];
+      if (!entry) return;
+      ui.journal.open({
+        title: t('Editar a entrada do diário de «{name}»', { name: n.name || n.id }),
+        ok: t('Guardar'),
+        entry: entry,
+        people: ui.people.list(),
+        save: function (values) {
+          try { E.actions.editJournal(graph, wf, inst, Object.assign({ activity: n.id, id: id }, values)); }
+          catch (e) { ui.toast(e.message, 'error'); return false; }
+          act('editJournal', Object.assign({ activity: n.id, id: id }, values));
+          return true;
         }
       });
     }

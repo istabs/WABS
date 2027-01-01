@@ -1267,24 +1267,54 @@
 
   var JOURNAL_TEXT_MAX = 300, JOURNAL_BODY_MAX = 10000;
 
-  // Entrada no diário de uma atividade. args: {activity, text, body?, by?, byName?}
-  // O texto é uma linha; o diário não altera o estado da instância.
-  function addJournal(graph, workflow, instance, args) {
-    notCancelled(instance);
-    activityState(graph, workflow, instance, args.activity, args.called);
-    var text = String(args.text || '').replace(/\s+/g, ' ').trim();
-    var body = String(args.body || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+  // Texto e notas de uma entrada, normalizados e validados. O texto é uma linha.
+  function journalContent(rawText, rawBody) {
+    var text = String(rawText || '').replace(/\s+/g, ' ').trim();
+    var body = String(rawBody || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '');
     if (!text) throw new Error(t('Escreva o que aconteceu.'));
     if (Array.from(text).length > JOURNAL_TEXT_MAX) throw new Error(t('O texto tem mais de {max} caracteres.', { max: JOURNAL_TEXT_MAX }));
     if (Array.from(body).length > JOURNAL_BODY_MAX) throw new Error(t('As notas têm mais de {max} caracteres.', { max: JOURNAL_BODY_MAX }));
+    return { text: text, body: body };
+  }
+
+  // Entrada no diário de uma atividade. args: {activity, text, body?, by?, byName?, at?: ISO UTC (senão, agora), dayOnly?}
+  // O diário não altera o estado da instância.
+  function addJournal(graph, workflow, instance, args) {
+    notCancelled(instance);
+    activityState(graph, workflow, instance, args.activity, args.called);
+    var content = journalContent(args.text, args.body);
+    var at = args.at ? checkedWhen(args) : '';
     var ctx = begin(instance, args);
     var a = factsOf(ctx.inst, args.activity);
     var used = {};
     Object.keys(ctx.inst.activities).forEach(function (k) { (ctx.inst.activities[k].journal || []).forEach(function (e) { used[e.id] = true; }); });
     var id;
     do { id = util.randomId('j', 9); } while (used[id]);
-    a.journal = (a.journal || []).concat({ id: id, at: ctx.now, by: String(args.by || ''), byName: String(args.byName || ''), text: text, body: body });
-    return finish(ctx, 'journal', args.activity, clip(text));
+    var entry = { id: id, at: at || ctx.now, by: String(args.by || ''), byName: String(args.byName || ''), text: content.text, body: content.body };
+    if (at && args.dayOnly) entry.atDayOnly = true;
+    a.journal = (a.journal || []).concat(entry);
+    return finish(ctx, 'journal', args.activity, clip(content.text));
+  }
+
+  // Altera uma entrada; o que não vier em args mantém-se. args: {activity, id, text?, body?, by?, byName?, at?, dayOnly?}
+  // `dayOnly` só se lê com `at`.
+  function editJournal(graph, workflow, instance, args) {
+    notCancelled(instance);
+    var list = (((instance.activities || {})[args.activity] || {}).journal) || [];
+    var old = list.filter(function (e) { return e.id === args.id; })[0];
+    if (!old) throw new Error(t('Essa entrada do diário já não existe.'));
+    var content = journalContent(args.text === undefined ? old.text : args.text, args.body === undefined ? old.body : args.body);
+    var entry = { id: old.id, at: old.at, by: old.by, byName: old.byName, text: content.text, body: content.body };
+    var dayOnly = !!old.atDayOnly;
+    if (args.at) { entry.at = checkedWhen(args); dayOnly = !!args.dayOnly; }
+    if (dayOnly) entry.atDayOnly = true;
+    if (args.by !== undefined) entry.by = String(args.by || '');
+    if (args.byName !== undefined) entry.byName = String(args.byName || '');
+    if (Object.keys(entry).concat('atDayOnly').every(function (k) { return (entry[k] || '') === (old[k] || ''); })) return instance;
+    var ctx = begin(instance, args);
+    var a = ctx.inst.activities[args.activity];
+    a.journal = a.journal.map(function (e) { return e.id === args.id ? entry : e; });
+    return finish(ctx, 'rejournal', args.activity, clip(entry.text));
   }
 
   // args: {activity, id}
@@ -1671,7 +1701,7 @@
   var rawActions = {
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
     complete: complete, fireBoundary: fireBoundary, setFired: setFired, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
-    reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes, setDescription: setDescription, addJournal: addJournal, removeJournal: removeJournal,
+    reopenDecision: reopenDecision, setDecisionDate: setDecisionDate, cancel: cancel, reactivate: reactivate, clearOrphans: clearOrphans, setNotes: setNotes, setDescription: setDescription, addJournal: addJournal, editJournal: editJournal, removeJournal: removeJournal,
     setAssignees: setAssignees, setCalled: setCalled, clearCalled: clearCalled,
     setCreated: setCreated, setEndDate: setEndDate, setPassDate: setPassDate
   };

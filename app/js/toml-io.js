@@ -190,7 +190,9 @@
       var id = str(e.id);
       if (!id || !text || seen[id]) return null;
       seen[id] = true;
-      return { id: id, at: dateStr(e.at), by: str(e.by), byName: str(e.by_name), text: text, body: notesStr(e.body) };
+      var entry = { id: id, at: dateStr(e.at), by: str(e.by), byName: str(e.by_name), text: text, body: notesStr(e.body) };
+      if (entry.at && e.at_day_only === true) entry.atDayOnly = true;
+      return entry;
     }).filter(Boolean);
   }
 
@@ -515,6 +517,7 @@
       (a.journal || []).slice().sort(function (x, y) { return x.at < y.at ? -1 : x.at > y.at ? 1 : 0; }).forEach(function (e) {
         var jl = ['[[activities.' + key(aid) + '.journal]]', kv('id', q(e.id))];
         if (e.at) jl.push(kv('at', dt(e.at)));
+        if (e.at && e.atDayOnly) jl.push('at_day_only = true');
         if (e.by) jl.push(kv('by', q(e.by)));
         if (e.byName) jl.push(kv('by_name', q(e.byName)));
         jl.push(kv('text', q(e.text)));

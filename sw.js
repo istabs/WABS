@@ -4,7 +4,7 @@
  * BUILD é a impressão digital desses ficheiros (`npm run stamp`, tools/stamp.js; tests/pwa.test.js falha enquanto
  * estiver desatualizada): alterar qualquer ficheiro altera este, por isso o browser instala o novo worker, que
  * substitui a cache antiga, e a página aberta é avisada de que há uma nova versão (app/js/boot/sw-register.js). */
-var BUILD = '166c4d007a4ebbe8';
+var BUILD = 'dd662514bab7da89';
 var PREFIX = 'wabs-';
 var CACHE = PREFIX + BUILD;
 var LEGACY = ['wf-v1']; // cache das versões até à 3.14.0 (rede primeiro)

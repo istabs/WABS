@@ -388,21 +388,22 @@ structure. The folder choice is stored in this browser only.
 
 ## Activity journal and ContractMgr
 
-Each activity card has its **journal**: what happened, when, who wrote it and optional notes. **Add journal entry…** records a new one, and
-the entries are listed in a section of the card, collapsed until you open it, newest first. They are
+Each activity card has its **journal**: what happened, when, who wrote it and optional notes. **Add journal entry…** records a new one: date (now, unless you change it; the time is optional),
+who did it (you by default; any name can be typed), what happened and the notes. **Edit** on an entry changes any of these.
+The entries are listed in a section of the card, collapsed until you open it, newest first. They are
 kept in the instance file and never change its state. They survive reopening and rework, and clearing orphans keeps them.
 
 **ContractMgr (Chrome, Edge).** ContractMgr keeps tenders in a data folder of its own, and a tender can name
 the instance that runs its procedure (its *Sync with WABS*). Choose that folder with **ContractMgr folder…** in the header, or in the journal section itself.
 Each entry then says where it stands: *not synced yet*, *in the journal of* a tender (shown as it reads there), or *imported; no longer in the journal*.
-An imported entry can no longer be deleted here.
+An imported entry can no longer be edited or deleted here.
 
 Each application writes only in its own folder: this one only **reads** the ContractMgr folder, and the entries reach the tender when ContractMgr
 imports them in its sync (this needs a version of ContractMgr that imports them; until then they stay *not synced yet*). What the two agree on:
 
 | Where | What | Written by |
 |---|---|---|
-| `instances/…/<instance>.toml` | `[[activities.<element>.journal]]`: `id` (lower-case letters, digits and hyphens, at most 40), `at`, `by`, `by_name`, `text`, `body` | this application |
+| `instances/…/<instance>.toml` | `[[activities.<element>.journal]]`: `id` (lower-case letters, digits and hyphens, at most 40), `at`, `at_day_only` (no time was given), `by`, `by_name`, `text`, `body` | this application |
 | `tenders/<id>.toml` | `sync = true`, `sync_workflow` and `sync_instance`: the instance the tender is linked to | ContractMgr |
 | `tenders/<id>.toml` | `source = "wabs:<workflow>/<instance>/<element>/<entry id>"` in a `[[journal]]` entry: where it came from | ContractMgr |
 | `tenders/<id>.toml` | `"journal.<entry id>" = "<element>"` in `[synced]`: already imported, even if deleted from the journal since | ContractMgr |
