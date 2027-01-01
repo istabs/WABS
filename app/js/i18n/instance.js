@@ -35,6 +35,7 @@
     'Escreva o que aconteceu.': { en: 'Write what happened.', fr: 'Écrivez ce qui s\'est passé.', de: 'Schreiben Sie, was geschehen ist.' },
     'O texto tem mais de {max} caracteres.': { en: 'The text is longer than {max} characters.', fr: 'Le texte dépasse {max} caractères.', de: 'Der Text ist länger als {max} Zeichen.' },
     'As notas têm mais de {max} caracteres.': { en: 'The notes are longer than {max} characters.', fr: 'Les notes dépassent {max} caractères.', de: 'Die Notizen sind länger als {max} Zeichen.' },
+    'não concluída': { en: 'not completed', fr: 'non terminée', de: 'nicht abgeschlossen' },
     'Passagem atual': { en: 'Current pass', fr: 'Passage en cours', de: 'Aktueller Durchlauf' },
     '{n}.ª passagem (até {date})': { en: 'Pass {n} (until {date})', fr: 'Passage {n} (jusqu\'au {date})', de: 'Durchlauf {n} (bis {date})' },
     'Fica na passagem atual.': { en: 'Goes in the current pass.', fr: 'Va dans le passage en cours.', de: 'Gehört zum aktuellen Durchlauf.' },

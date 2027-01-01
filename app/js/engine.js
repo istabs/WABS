@@ -1510,6 +1510,21 @@
     return { current: current, past: past, older: from >= 0 ? log[from].at : '' };
   }
 
+  // As datas de uma atividade em cada passagem de um ciclo: as guardadas (pass 1..) e, no fim, a atual (pass 0).
+  // [] se a atividade não está em nenhuma passagem guardada. `node`: a atividade derivada.
+  function activityPasses(instance, node) {
+    var out = [];
+    (instance.passes || []).forEach(function (p, i) {
+      var a = p.activities[node.id];
+      if (a) out.push({ pass: i + 1, start: a.started || '', startDayOnly: !!a.startedDayOnly, end: a.done || '', endDayOnly: !!a.doneDayOnly,
+        forced: !!a.forced, skipped: !!a.skipped });
+    });
+    if (!out.length) return out;
+    var f = (instance.activities || {})[node.id] || {};
+    return out.concat({ pass: 0, start: node.status === 'active' || node.done ? startOf(instance, node.id) : '', startDayOnly: !!f.startedDayOnly,
+      end: node.done || '', endDayOnly: !!node.doneDayOnly, forced: !!node.forced, skipped: !!node.skipped, active: node.status === 'active' });
+  }
+
   // Dados para o gráfico de Gantt: uma linha por atividade (sequência do fluxo), com os respetivos segmentos
   function timeline(graph, workflow, instance, now, called) {
     var d = derive(graph, workflow, instance, called), split = splitPasses(instance, d), segs = segments(split.current);
@@ -1749,7 +1764,7 @@
     finishedAt: finishedAt,
     startOf: startOf,
     decisionAt: decisionAt,
-    segments: segments, journalPasses: journalPasses, journalPass: journalPass,
+    segments: segments, journalPasses: journalPasses, journalPass: journalPass, activityPasses: activityPasses,
     timeline: timeline,
     route: route,
     ruleOk: ruleOk,
