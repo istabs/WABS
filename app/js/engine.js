@@ -1654,7 +1654,7 @@
    * volta atrás e daí repete-se só o que está no ciclo. `pass`: 1.. (a última é a atual), como em timeline().
    * arrive/leave: datas (ISO) de chegada e saída nessa passagem; '' se o elemento não tem data própria, ou ainda em curso.
    */
-  function route(graph, workflow, instance, called) {
+  function route(graph, workflow, instance, called, withRefs) {
     var now = derive(graph, workflow, instance, called), ids = Object.keys(now.nodes);
     var steps = [], pos = '', visited = {}, arrived = {}, exited = {};
     // um sub-processo seguido não conta: o token está no interior
@@ -1715,11 +1715,38 @@
       else if (n.kind === 'end') at = s.at;
       return [at || '', at || ''];
     }
+    // De onde vem uma data de um passo: {id, field, at, dayOnly, record} (record: a passagem guardada que a tem, 0 = a instância)
+    function ref(id, field, at, dayOnly) {
+      if (!at) return null;
+      var record = 0;
+      if (field === 'rework') record = view.pass;
+      else if (field !== 'created' && field !== 'end') {
+        for (var j = view.pass; !record && j <= passes.length; j++) if (validPass(graph, passes[j - 1]) && passNodes(graph, passes[j - 1])[id]) record = j;
+      }
+      return { id: id, field: field, at: at, dayOnly: !!dayOnly, record: record };
+    }
+    function refs(x, t) {
+      var id = x.to, s = st[id], n = graph.nodes[id], rework = view.rework;
+      if (rework && id === rework.gateway) { var r = ref(id, 'rework', t[0], rework.atDayOnly); return [r, r]; }
+      if (n.kind === 'activity') {
+        var f = (view.inst.activities || {})[id] || {};
+        var started = ref(id, 'start', startOf(view.inst, id), f.startedDayOnly), done = ref(id, 'done', s.done, s.doneDayOnly);
+        // um sub-processo seguido não tem conclusão própria: vem do interior
+        if (n.follow && !s.closedBy) return x.via === 'exit' ? [null, null] : [started, started];
+        return [started || done, done];
+      }
+      var one = n.kind === 'xor' ? ref(id, 'gateway', t[0], (view.inst.gatewayDayOnly || {})[id])
+        : n.kind === 'boundary' ? ref(id, 'boundary', t[0], s.firedDayOnly)
+        : n.kind === 'start' ? ref(id, 'created', t[0], instance.createdDayOnly)
+        : ref(id, 'end', t[0], s.atDayOnly);
+      return [one, one];
+    }
     // Atividade do ciclo que estava em curso quando o retrabalho a reabriu: o período acaba aí
     function goalOpen(id) { var a = view.rework.activities[id]; return !!a && !a.done; }
     function step(x) {
       var t = when(x);
       x.pass = view.pass; x.arrive = t[0]; x.leave = t[1];
+      if (withRefs) { var from = refs(x, t); x.arriveRef = from[0]; x.leaveRef = from[1]; }
       steps.push(x);
       pos = x.to;
     }
@@ -1762,6 +1789,35 @@
     return { steps: steps, current: current };
   }
 
+  /*
+   * Datas que fazem o percurso avançar e voltar atrás: um elemento com data posterior à de outro que vem depois dele no
+   * fluxo (ou um início posterior à própria conclusão). -> [{before, after}], cada um {id, field, at, dayOnly, record}.
+   * Ramos paralelos não contam: cada um compara-se com o que o precede, não com o passo anterior do percurso.
+   */
+  function disorder(graph, workflow, instance, called) {
+    var last = {}, out = [], seen = {};
+    function key(r) { return [r.record, r.id, r.field].join('/'); }
+    function check(before, after) {
+      if (!before || !after || !earlier(after.at, before.at, before.dayOnly || after.dayOnly)) return;
+      var k = key(before) + '>' + key(after);
+      if (!seen[k]) { seen[k] = true; out.push({ before: before, after: after }); }
+    }
+    function later(a, b) { return !a ? b : !b ? a : Date.parse(a.at) >= Date.parse(b.at) ? a : b; }
+    route(graph, workflow, instance, called, true).steps.forEach(function (x) {
+      if (x.via === 'jump') return;
+      // um evento de fronteira dispara durante a atividade: compara-se com o início dela
+      var prev = last[x.from], from = prev && (x.via === 'boundary' ? prev.arrive : prev.leave);
+      check(from, x.arriveRef);
+      if (x.via !== 'exit') check(x.arriveRef, x.leaveRef);
+      // sem data própria (junções, sub-processos à saída), o que vem antes passa adiante
+      var here = { arrive: x.arriveRef || from, leave: x.leaveRef || x.arriveRef || from };
+      var join = graph.nodes[x.to].kind === 'and' && !x.rework && last[x.to];
+      if (join) here = { arrive: later(join.arrive, here.arrive), leave: later(join.leave, here.leave) };
+      last[x.to] = here;
+    });
+    return out;
+  }
+
   var rawActions = {
     toggleCheck: toggleCheck, setCheckUri: setCheckField('uri'), setCheckNote: setCheckField('note'), setCheckValue: setCheckField('value'),
     complete: complete, fireBoundary: fireBoundary, setFired: setFired, setDone: setDone, setStart: setStart, force: forceOrSkip(false), skip: forceOrSkip(true), reopen: reopen, decide: decide,
@@ -1786,7 +1842,7 @@
     finishedAt: finishedAt,
     startOf: startOf,
     decisionAt: decisionAt,
-    segments: segments, journalPasses: journalPasses, journalPass: journalPass, activityPasses: activityPasses, reworkAfterNext: reworkAfterNext,
+    segments: segments, journalPasses: journalPasses, journalPass: journalPass, activityPasses: activityPasses, disorder: disorder, reworkAfterNext: reworkAfterNext,
     timeline: timeline,
     route: route,
     ruleOk: ruleOk,

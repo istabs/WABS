@@ -45,6 +45,16 @@ test('data do retrabalho posterior à passagem seguinte', () => {
   assert.equal(E.reworkAfterNext(g, run(i, [['setPassDate', { pass: 1, kind: 'rework', at: at(4), now: at(20) }]]), 1), false);
 });
 
+test('datas fora de ordem: a que ficou para trás, com o que vem depois dela', () => {
+  const pairs = i => E.disorder(g, w, i).map(x => [x.before, x.after].map(r => [r.record, r.id, r.field].join(':')).join(' > '));
+  let i = run(run(fresh(), round(2)), [['complete', { activity: 'A', now: at(7) }]]);
+  assert.deepEqual(pairs(i), []);
+  i = run(i, [['setPassDate', { pass: 1, kind: 'rework', at: at(20), now: at(21) }]]);
+  assert.deepEqual(pairs(i), ['1:X:rework > 0:A:start']);
+  i = run(run(fresh(), round(2)), [['complete', { activity: 'A', now: at(7) }], ['complete', { activity: 'B', now: at(8) }], ['decide', { gateway: 'X', flow: 'ok', now: at(20) }]]);
+  assert.deepEqual(pairs(i), []);
+});
+
 test('toml: passagens', () => {
   const i = run(fresh(), round(2));
   i.passes[0].atDayOnly = true;

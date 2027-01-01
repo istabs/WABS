@@ -38,6 +38,8 @@
     'não concluída': { en: 'not completed', fr: 'non terminée', de: 'nicht abgeschlossen' },
     '⚠ Posterior ao que aconteceu na passagem seguinte: reveja esta data.': { en: '⚠ Later than what happened in the next pass: check this date.', fr: '⚠ Postérieure à ce qui s\'est passé au passage suivant : vérifiez cette date.', de: '⚠ Später als das, was im nächsten Durchlauf geschah: Bitte dieses Datum prüfen.' },
     'Retrabalho': { en: 'Rework', fr: 'Reprise', de: 'Nacharbeit' },
+    'Datas fora de ordem': { en: 'Dates out of order', fr: 'Dates dans le désordre', de: 'Daten in falscher Reihenfolge' },
+    'Em cada par, a primeira data é posterior à segunda, que vem depois no fluxo: o percurso salta entre elas. Corrija a que está errada.': { en: 'In each pair, the first date is later than the second, which comes after it in the flow: the replay jumps between them. Correct the wrong one.', fr: 'Dans chaque paire, la première date est postérieure à la seconde, qui vient après dans le flux : le parcours saute entre elles. Corrigez celle qui est fausse.', de: 'In jedem Paar liegt das erste Datum nach dem zweiten, das im Ablauf später kommt: Die Wiedergabe springt dazwischen. Korrigieren Sie das falsche.' },
     'Passagem atual': { en: 'Current pass', fr: 'Passage en cours', de: 'Aktueller Durchlauf' },
     '{n}.ª passagem (até {date})': { en: 'Pass {n} (until {date})', fr: 'Passage {n} (jusqu\'au {date})', de: 'Durchlauf {n} (bis {date})' },
     'Fica na passagem atual.': { en: 'Goes in the current pass.', fr: 'Va dans le passage en cours.', de: 'Gehört zum aktuellen Durchlauf.' },

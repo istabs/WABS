@@ -463,6 +463,10 @@ pass can be edited, including that of the decision that closed it (a warning sho
 values are not saved per pass; journal entries are shown in the pass of their date.
 The activity card, the **Activities** list and the **Timeline** write the dates of each saved pass of an activity. Loops taken before passes were saved have no record: the timeline still shows their periods, the replay does not repeat them.
 
+**Dates out of order.** When dates are rewritten afterwards, one that was left behind makes the replay jump forward and back. The instance then
+lists each pair under **Dates out of order**: an element whose date is later than that of one that follows it in the flow, with **Edit date** on both.
+Parallel branches are not compared with each other.
+
 **Not supported** (the app warns you):
 
 - inclusive, event-based and complex gateways (treated as exclusive);

@@ -1066,6 +1066,34 @@
         }));
     }
 
+    var disorderOpen = true;
+    // As datas que fazem o percurso saltar, com o botão para corrigir cada uma, esteja ela onde estiver
+    function disorderSection() {
+      var list = E.disorder(graph, wf, inst, called);
+      if (!list.length) return null;
+      var fields = { start: t('Início'), done: t('Fim'), gateway: t('Decisão'), boundary: t('Evento disparado'), rework: t('Retrabalho'), created: t('Início'), end: t('Fim') };
+      function edit(r) {
+        var name = nameOf(r.id), record = r.record;
+        var title = { start: t('Data de início de «{name}»', { name: name }), done: t('Data de conclusão de «{name}»', { name: name }),
+          gateway: t('Data da decisão de «{name}»', { name: name }), boundary: t('Data do evento «{name}»', { name: name }),
+          rework: t('Data do retrabalho'), created: t('Data de início da instância'), end: t('Data do fim «{name}»', { name: name }) }[r.field];
+        if (record) return editWhen('setPassDate', { pass: record, kind: r.field, id: r.field === 'rework' ? '' : r.id }, title, r.at, r.dayOnly);
+        var action = { start: ['setStart', { activity: r.id }], done: ['setDone', { activity: r.id }], gateway: ['setDecisionDate', { gateway: r.id }],
+          boundary: ['setFired', { event: r.id }], created: ['setCreated', {}], end: ['setEndDate', { event: r.id }] }[r.field];
+        return editWhen(action[0], action[1], title, r.at, r.dayOnly);
+      }
+      function line(r) {
+        var pass = r.record || ((inst.passes || []).length ? 0 : null);
+        return h('div', { 'data-disorder': r.id + ':' + r.field }, h('strong', null, nameOf(r.id)), ' · ' + fields[r.field] + ': ' + ui.fmtWhen(r.at, r.dayOnly),
+          pass === null ? '' : ' · ' + (pass ? t('{n}.ª passagem', { n: pass }) : t('Passagem atual')), ' ',
+          can() && h('button', { type: 'button', class: 'link small', onclick: function () { edit(r); } }, t('Editar data')));
+      }
+      return h('details', { class: 'disorder', open: disorderOpen, ontoggle: function (e) { disorderOpen = e.target.open; } },
+        h('summary', null, t('Datas fora de ordem') + ' (' + list.length + ')'),
+        h('p', { class: 'muted small' }, t('Em cada par, a primeira data é posterior à segunda, que vem depois no fluxo: o percurso salta entre elas. Corrija a que está errada.')),
+        h('ul', null, list.map(function (x) { return h('li', null, line(x.before), line(x.after)); })));
+    }
+
     var passesOpen = false;
     // As passagens anteriores de um ciclo, com todas as datas editáveis
     function passesSection() {
@@ -1137,6 +1165,7 @@
         datesSection(),
         cards,
         activitiesList(),
+        disorderSection(),
         passesSection(),
         orphansSection(),
         deliverablesSection(),
